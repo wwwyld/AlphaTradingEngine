@@ -1,0 +1,21 @@
+# build output
+build/
+
+# cmake
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
+
+# binaries
+binance_trader
+
+# system files
+.DS_Store
+
+# env (重要：API key不能提交)
+.env
+
+# object files
+*.o
+*.out
