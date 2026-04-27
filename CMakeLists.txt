@@ -2,13 +2,39 @@ cmake_minimum_required(VERSION 3.16)
 project(BinanceTrader)
 
 set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
-include_directories(include)
+find_package(CURL REQUIRED)
+find_package(OpenSSL REQUIRED)
+find_package(Threads REQUIRED)
 
-file(GLOB_RECURSE SOURCES "src/*.cpp")
+file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "src/*.cpp")
 
 add_executable(binance_trader app/main.cpp ${SOURCES})
-
 target_include_directories(binance_trader PRIVATE include)
+target_link_libraries(binance_trader
+  PRIVATE
+    CURL::libcurl
+    OpenSSL::SSL
+    OpenSSL::Crypto
+    Threads::Threads
+)
 
-target_link_libraries(binance_trader PRIVATE curl ssl crypto pthread)
+enable_testing()
+add_executable(core_tests
+  tests/core_tests.cpp
+  src/core/Execution.cpp
+  src/core/RiskManager.cpp
+  src/core/RiskConfigLoader.cpp
+  src/strategies/FundingRateStrategy.cpp
+  src/core/ReplayGuard.cpp
+  src/exchange/FuturesAPI.cpp
+  src/exchange/BinanceUserStream.cpp
+  src/exchange/WebSocketConnector.cpp
+  src/utils/HttpClient.cpp
+  src/utils/Signer.cpp
+)
+target_include_directories(core_tests PRIVATE include)
+target_link_libraries(core_tests PRIVATE CURL::libcurl OpenSSL::Crypto)
+add_test(NAME core_tests COMMAND core_tests)

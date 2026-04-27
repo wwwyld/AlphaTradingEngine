@@ -1,7 +1,8 @@
 #pragma once
 #include "Event.h"
-#include <vector>
 #include <functional>
+#include <mutex>
+#include <vector>
 
 class EventBus {
 public:
@@ -11,5 +12,6 @@ public:
     void publish(const Event& event);
 
 private:
+    std::mutex mutex;
     std::vector<Handler> handlers;
 };

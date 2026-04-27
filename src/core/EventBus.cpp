@@ -1,11 +1,18 @@
 #include "core/EventBus.h"
 
 void EventBus::subscribe(Handler handler) {
-    handlers.push_back(handler);
+    std::lock_guard<std::mutex> lock(mutex);
+    handlers.push_back(std::move(handler));
 }
 
 void EventBus::publish(const Event& event) {
-    for (auto& h : handlers) {
+    std::vector<Handler> snapshot;
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        snapshot = handlers;
+    }
+
+    for (auto& h : snapshot) {
         h(event);
     }
 }
