@@ -1,0 +1,314 @@
+#include "core/Execution.h"
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+Execution::Execution(const std::string& stateFilePath)
+    : stateFilePath(stateFilePath), nextOrderId(1), netPositionQty(0.0), avgEntryPriceOpen(0.0) {
+    loadState();
+}
+
+ExecutionReport Execution::submitOrder(const Signal& signal, const std::string& timestamp) {
+    OrderRecord rec;
+    rec.orderId = nextOrderId++;
+    rec.symbol = signal.symbol;
+    rec.side = (signal.action == SignalAction::BUY) ? "BUY" : "SELL";
+    rec.originalQty = signal.qty;
+    rec.createdAt = timestamp;
+    rec.status = OrderStatus::NEW;
+
+    orders[rec.orderId] = rec;
+    saveState();
+
+    ExecutionReport report;
+    report.orderId = rec.orderId;
+    report.orderStatus = OrderStatus::NEW;
+    report.positionQtyAfter = netPositionQty;
+    report.avgEntryPriceAfter = avgEntryPriceOpen;
+
+    report.orderEvent.type = EventType::ORDER;
+    report.orderEvent.symbol = rec.symbol;
+    report.orderEvent.action = rec.side + "|NEW|id=" + std::to_string(rec.orderId);
+    report.orderEvent.price = 0.0;
+    report.orderEvent.qty = rec.originalQty;
+    report.orderEvent.timestamp = timestamp;
+
+    report.tradeEvent.type = EventType::TRADE;
+    report.tradeEvent.symbol = rec.symbol;
+    report.tradeEvent.action = "NONE|id=" + std::to_string(rec.orderId);
+    report.tradeEvent.price = 0.0;
+    report.tradeEvent.qty = 0.0;
+    report.tradeEvent.timestamp = timestamp;
+    return report;
+}
+
+ExecutionReport Execution::onFill(long long orderId, double fillQty, double fillPrice, const std::string& timestamp) {
+    ExecutionReport report;
+    auto it = orders.find(orderId);
+    if (it == orders.end() || fillQty <= 0.0 || fillPrice <= 0.0) {
+        report.orderEvent.type = EventType::RISK;
+        report.orderEvent.action = "invalid fill report";
+        report.tradeEvent.type = EventType::RISK;
+        report.tradeEvent.action = "invalid fill report";
+        return report;
+    }
+
+    auto& order = it->second;
+    const double fill = std::min(fillQty, order.originalQty - order.filledQty);
+    if (fill <= 0.0) {
+        report.orderEvent.type = EventType::RISK;
+        report.orderEvent.action = "overfill rejected";
+        report.tradeEvent.type = EventType::RISK;
+        report.tradeEvent.action = "overfill rejected";
+        return report;
+    }
+
+    const double side = (order.side == "BUY") ? 1.0 : -1.0;
+    const double oldPos = netPositionQty;
+    double realizedPnl = 0.0;
+
+    if (oldPos == 0.0 || (oldPos > 0 && side > 0) || (oldPos < 0 && side < 0)) {
+        const double oldAbs = std::abs(oldPos);
+        const double newAbs = oldAbs + fill;
+        avgEntryPriceOpen = (oldAbs == 0.0)
+                                ? fillPrice
+                                : ((avgEntryPriceOpen * oldAbs) + (fillPrice * fill)) / newAbs;
+        netPositionQty = oldPos + side * fill;
+    } else {
+        const double closingQty = std::min(std::abs(oldPos), fill);
+        const double posSign = (oldPos > 0) ? 1.0 : -1.0;
+        realizedPnl = (fillPrice - avgEntryPriceOpen) * closingQty * posSign;
+
+        netPositionQty = oldPos + side * fill;
+        if (netPositionQty == 0.0) {
+            avgEntryPriceOpen = 0.0;
+        } else if ((oldPos > 0 && netPositionQty < 0) || (oldPos < 0 && netPositionQty > 0)) {
+            avgEntryPriceOpen = fillPrice;
+        }
+    }
+
+    const double prevFilled = order.filledQty;
+    order.filledQty += fill;
+    order.avgFillPrice = (prevFilled == 0.0)
+                             ? fillPrice
+                             : ((order.avgFillPrice * prevFilled) + (fillPrice * fill)) / order.filledQty;
+
+    order.status = (order.filledQty + 1e-12 >= order.originalQty)
+                       ? OrderStatus::FILLED
+                       : OrderStatus::PARTIALLY_FILLED;
+
+    report.orderId = order.orderId;
+    report.orderStatus = order.status;
+    report.realizedPnl = realizedPnl;
+    report.positionQtyAfter = netPositionQty;
+    report.avgEntryPriceAfter = avgEntryPriceOpen;
+
+    report.orderEvent.type = EventType::ORDER;
+    report.orderEvent.symbol = order.symbol;
+    report.orderEvent.action = order.side + "|" + statusToString(order.status) + "|id=" + std::to_string(order.orderId);
+    report.orderEvent.price = order.avgFillPrice;
+    report.orderEvent.qty = order.filledQty;
+    report.orderEvent.timestamp = timestamp;
+
+    report.tradeEvent.type = EventType::TRADE;
+    report.tradeEvent.symbol = order.symbol;
+    report.tradeEvent.action = order.side + "|id=" + std::to_string(order.orderId);
+    report.tradeEvent.price = fillPrice;
+    report.tradeEvent.qty = fill;
+    report.tradeEvent.timestamp = timestamp;
+
+    if (order.status == OrderStatus::FILLED) {
+        orders.erase(it);
+    }
+
+    saveState();
+    return report;
+}
+
+Event Execution::cancelOrder(long long orderId, const std::string& timestamp) {
+    Event e;
+    e.type = EventType::ORDER;
+    auto it = orders.find(orderId);
+    if (it == orders.end()) {
+        e.action = "CANCEL_REJECT|id=" + std::to_string(orderId);
+        e.timestamp = timestamp;
+        return e;
+    }
+
+    it->second.status = OrderStatus::CANCELED;
+    e.symbol = it->second.symbol;
+    e.action = it->second.side + "|CANCELED|id=" + std::to_string(orderId);
+    e.qty = it->second.filledQty;
+    e.price = it->second.avgFillPrice;
+    e.timestamp = timestamp;
+
+    orders.erase(it);
+    saveState();
+    return e;
+}
+
+Event Execution::rejectOrder(long long orderId, const std::string& reason, const std::string& timestamp) {
+    Event e;
+    e.type = EventType::ORDER;
+    auto it = orders.find(orderId);
+    if (it == orders.end()) {
+        e.action = "REJECT_UNKNOWN|id=" + std::to_string(orderId);
+        e.timestamp = timestamp;
+        return e;
+    }
+
+    it->second.status = OrderStatus::REJECTED;
+    e.symbol = it->second.symbol;
+    e.action = it->second.side + "|REJECTED|id=" + std::to_string(orderId) + "|" + reason;
+    e.qty = it->second.filledQty;
+    e.price = it->second.avgFillPrice;
+    e.timestamp = timestamp;
+
+    orders.erase(it);
+    saveState();
+    return e;
+}
+
+std::vector<Event> Execution::reconcileWithExchangeReports(const std::vector<ExchangeOrderReport>& reports,
+                                                           const std::string& timestamp) {
+    std::vector<Event> events;
+    for (const auto& r : reports) {
+        auto it = orders.find(r.orderId);
+        if (it == orders.end()) {
+            Event e;
+            e.type = EventType::RISK;
+            e.symbol = r.symbol;
+            e.action = "reconcile_unknown_order|id=" + std::to_string(r.orderId);
+            e.timestamp = timestamp;
+            events.push_back(e);
+            continue;
+        }
+
+        if (r.status == OrderStatus::CANCELED) {
+            events.push_back(cancelOrder(r.orderId, timestamp));
+            continue;
+        }
+        if (r.status == OrderStatus::REJECTED) {
+            events.push_back(rejectOrder(r.orderId, "exchange_reject", timestamp));
+            continue;
+        }
+
+        const double localFilled = it->second.filledQty;
+        if (r.filledQty > localFilled + 1e-12) {
+            const double delta = r.filledQty - localFilled;
+            auto fillReport = onFill(r.orderId, delta, r.avgFillPrice, timestamp);
+            events.push_back(fillReport.orderEvent);
+            events.push_back(fillReport.tradeEvent);
+        }
+    }
+    return events;
+}
+
+double Execution::positionQty() const {
+    return netPositionQty;
+}
+
+double Execution::avgEntryPrice() const {
+    return avgEntryPriceOpen;
+}
+
+std::vector<OrderRecord> Execution::openOrders() const {
+    std::vector<OrderRecord> out;
+    out.reserve(orders.size());
+    for (const auto& kv : orders) {
+        out.push_back(kv.second);
+    }
+    return out;
+}
+
+std::string Execution::statusToString(OrderStatus s) {
+    switch (s) {
+        case OrderStatus::NEW: return "NEW";
+        case OrderStatus::PARTIALLY_FILLED: return "PARTIALLY_FILLED";
+        case OrderStatus::FILLED: return "FILLED";
+        case OrderStatus::CANCELED: return "CANCELED";
+        case OrderStatus::REJECTED: return "REJECTED";
+    }
+    return "NEW";
+}
+
+OrderStatus Execution::statusFromString(const std::string& s) {
+    if (s == "PARTIALLY_FILLED") return OrderStatus::PARTIALLY_FILLED;
+    if (s == "FILLED") return OrderStatus::FILLED;
+    if (s == "CANCELED") return OrderStatus::CANCELED;
+    if (s == "REJECTED") return OrderStatus::REJECTED;
+    return OrderStatus::NEW;
+}
+
+void Execution::loadState() {
+    std::ifstream ifs(stateFilePath);
+    if (!ifs.is_open()) return;
+
+    orders.clear();
+
+    std::string line;
+    while (std::getline(ifs, line)) {
+        if (line.rfind("META,", 0) == 0) {
+            std::stringstream ss(line);
+            std::string tag, sid, sqty, sprice;
+            std::getline(ss, tag, ',');
+            std::getline(ss, sid, ',');
+            std::getline(ss, sqty, ',');
+            std::getline(ss, sprice, ',');
+            nextOrderId = std::stoll(sid);
+            netPositionQty = std::stod(sqty);
+            avgEntryPriceOpen = std::stod(sprice);
+            continue;
+        }
+        if (line.rfind("ORDER,", 0) == 0) {
+            std::stringstream ss(line);
+            std::string tag;
+            OrderRecord rec;
+            std::string status;
+            std::getline(ss, tag, ',');
+            std::string id;
+            std::getline(ss, id, ',');
+            std::getline(ss, rec.symbol, ',');
+            std::getline(ss, rec.side, ',');
+            std::string oq, fq, ap;
+            std::getline(ss, oq, ',');
+            std::getline(ss, fq, ',');
+            std::getline(ss, ap, ',');
+            std::getline(ss, status, ',');
+            std::getline(ss, rec.createdAt, ',');
+
+            rec.orderId = std::stoll(id);
+            rec.originalQty = std::stod(oq);
+            rec.filledQty = std::stod(fq);
+            rec.avgFillPrice = std::stod(ap);
+            rec.status = statusFromString(status);
+            orders[rec.orderId] = rec;
+        }
+    }
+}
+
+void Execution::saveState() const {
+    const std::filesystem::path p(stateFilePath);
+    if (!p.parent_path().empty()) {
+        std::filesystem::create_directories(p.parent_path());
+    }
+
+    std::ofstream ofs(stateFilePath, std::ios::trunc);
+    if (!ofs.is_open()) return;
+
+    ofs << "META," << nextOrderId << "," << netPositionQty << "," << avgEntryPriceOpen << "\n";
+    for (const auto& kv : orders) {
+        const auto& o = kv.second;
+        ofs << "ORDER,"
+            << o.orderId << ","
+            << o.symbol << ","
+            << o.side << ","
+            << o.originalQty << ","
+            << o.filledQty << ","
+            << o.avgFillPrice << ","
+            << statusToString(o.status) << ","
+            << o.createdAt << "\n";
+    }
+}

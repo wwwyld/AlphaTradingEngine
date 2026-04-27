@@ -21,3 +21,7 @@ Initial skeleton completed. Core engine under development.
 ## Disclaimer
 
 For research and educational purposes only.
+## Next Steps
+
+- See actionable improvement roadmap: `docs/IMPROVEMENT_SUGGESTIONS.md`.
+

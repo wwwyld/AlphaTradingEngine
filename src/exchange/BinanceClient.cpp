@@ -1,87 +1,41 @@
 #include "exchange/BinanceClient.h"
-#include <curl/curl.h>
-#include <openssl/hmac.h>
-#include <openssl/evp.h>
-#include <iostream>
-#include <sstream>
-#include <nlohmann/json.hpp>
-
-using json = nlohmann::json;
-
-static size_t WriteCallback(void* contents, size_t size, size_t nmemb, void* userp) {
-    ((std::string*)userp)->append((char*)contents, size * nmemb);
-    return size * nmemb;
-}
+#include "utils/HttpClient.h"
+#include "utils/Signer.h"
+#include "utils/SimpleJson.h"
 
 BinanceClient::BinanceClient(const std::string& apiKey, const std::string& secretKey)
     : apiKey(apiKey), secretKey(secretKey) {}
 
 long long BinanceClient::getServerTime() {
-    CURL* curl = curl_easy_init();
-    std::string buffer;
+    const auto buffer = HttpClient::get("https://api.binance.com/api/v3/time");
+    if (buffer.empty()) {
+        return 0;
+    }
 
-    curl_easy_setopt(curl, CURLOPT_URL, "https://api.binance.com/api/v3/time");
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &buffer);
-
-    curl_easy_perform(curl);
-    curl_easy_cleanup(curl);
-
-    auto j = json::parse(buffer);
-    return j["serverTime"].get<long long>();
+    const auto value = SimpleJson::extractInt64(buffer, "serverTime");
+    return value.value_or(0);
 }
 
 std::string BinanceClient::sign(const std::string& data) {
-    unsigned char* digest;
-    digest = HMAC(EVP_sha256(),
-                  secretKey.c_str(), secretKey.length(),
-                  (unsigned char*)data.c_str(), data.length(),
-                  NULL, NULL);
+    return Signer::hmacSha256Hex(secretKey, data);
+}
 
-    std::ostringstream oss;
-    for(int i = 0; i < 32; i++) {
-        oss << std::hex << std::setw(2) << std::setfill('0') << (int)digest[i];
+std::string BinanceClient::getAccountBalance() {
+    const long long ts = getServerTime();
+    if (ts == 0) {
+        return R"({"error":"failed to get server time"})";
     }
-    return oss.str();
-}
 
-nlohmann::json BinanceClient::getAccountBalance() {
-    long long ts = getServerTime();
+    const std::string query = "timestamp=" + std::to_string(ts);
+    const std::string signature = sign(query);
 
-    std::string query = "timestamp=" + std::to_string(ts);
-    std::string signature = sign(query);
+    const std::string url =
+        "https://api.binance.com/api/v3/account?" + query + "&signature=" + signature;
 
-    std::string url = "https://api.binance.com/api/v3/account?" + query + "&signature=" + signature;
-
-    CURL* curl = curl_easy_init();
-    std::string buffer;
-
-    struct curl_slist* headers = nullptr;
-    headers = curl_slist_append(headers, ("X-MBX-APIKEY: " + apiKey).c_str());
-
-    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
-    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &buffer);
-
-    curl_easy_perform(curl);
-
-    curl_slist_free_all(headers);
-    curl_easy_cleanup(curl);
-
+    const auto buffer = HttpClient::get(url, {"X-MBX-APIKEY: " + apiKey});
     if (buffer.empty()) {
-    std::cerr << "Empty response from Binance" << std::endl;
-    return json();
-}
+        return R"({"error":"empty response from Binance"})";
+    }
 
-json j;
-try {
-    j = json::parse(buffer);
-} catch (...) {
-    std::cerr << "JSON parse failed: " << buffer << std::endl;
-    return json();
+    return buffer;
 }
-return j;
-}
-
-

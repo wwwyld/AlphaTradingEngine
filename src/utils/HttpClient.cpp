@@ -1,0 +1,64 @@
+#include "utils/HttpClient.h"
+#include <curl/curl.h>
+
+namespace {
+size_t writeCallback(void* contents, size_t size, size_t nmemb, void* userp) {
+    auto* output = static_cast<std::string*>(userp);
+    output->append(static_cast<char*>(contents), size * nmemb);
+    return size * nmemb;
+}
+}
+
+std::string HttpClient::request(const std::string& method,
+                                const std::string& url,
+                                const std::string& body,
+                                const std::vector<std::string>& headers) {
+    CURL* curl = curl_easy_init();
+    if (!curl) {
+        return {};
+    }
+
+    std::string response;
+    struct curl_slist* curlHeaders = nullptr;
+    for (const auto& h : headers) {
+        curlHeaders = curl_slist_append(curlHeaders, h.c_str());
+    }
+
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, curlHeaders);
+
+    if (method == "POST") {
+        curl_easy_setopt(curl, CURLOPT_POST, 1L);
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.c_str());
+    } else if (method == "PUT") {
+        curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, "PUT");
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.c_str());
+    }
+
+    const auto rc = curl_easy_perform(curl);
+    if (rc != CURLE_OK) {
+        response.clear();
+    }
+
+    curl_slist_free_all(curlHeaders);
+    curl_easy_cleanup(curl);
+    return response;
+}
+
+std::string HttpClient::get(const std::string& url, const std::vector<std::string>& headers) {
+    return request("GET", url, "", headers);
+}
+
+std::string HttpClient::post(const std::string& url,
+                             const std::string& body,
+                             const std::vector<std::string>& headers) {
+    return request("POST", url, body, headers);
+}
+
+std::string HttpClient::put(const std::string& url,
+                            const std::string& body,
+                            const std::vector<std::string>& headers) {
+    return request("PUT", url, body, headers);
+}

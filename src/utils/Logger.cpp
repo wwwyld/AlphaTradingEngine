@@ -1,9 +1,12 @@
 #include "utils/Logger.h"
 #include <fstream>
 
+Logger::Logger(std::string filePath) : filePath(std::move(filePath)) {}
+
 void Logger::onEvent(const Event& e)
 {
-    std::ofstream ofs("event_log.csv", std::ios::app);
+    std::lock_guard<std::mutex> lock(mutex);
+    std::ofstream ofs(filePath, std::ios::app);
 
     if (!ofs.is_open()) return;
 
@@ -13,6 +16,4 @@ void Logger::onEvent(const Event& e)
         << e.action << ","
         << e.price << ","
         << e.qty << "\n";
-
-    ofs.close();
 }
