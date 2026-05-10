@@ -9,6 +9,8 @@ public:
     std::string getServerTime() const;
     std::string getAccountSnapshot() const;
     std::string getOrderRaw(const std::string& symbol, long long orderId) const;
+    std::string placeMarketOrderRaw(const std::string& symbol, const std::string& side, double qty, const std::string& clientOrderId = "") const;
+    bool validateOrderParams(const std::string& symbol, const std::string& side, double qty, std::string& reason) const;
     ExchangeOrderReport parseOrderReport(const std::string& raw) const;
 
     std::string startUserDataStream() const;

@@ -1,12 +1,16 @@
 #include "core/Execution.h"
 #include "core/RiskConfigLoader.h"
 #include "core/RiskManager.h"
+#include "core/RunMode.h"
+#include "core/TradePermissionGate.h"
+#include "core/ErrorModel.h"
 #include "exchange/FuturesAPI.h"
 #include "exchange/BinanceUserStream.h"
 #include "strategies/FundingRateStrategy.h"
 #include "utils/Signer.h"
 #include "utils/SimpleJson.h"
 #include <cmath>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -330,6 +334,46 @@ int testRiskConfigLoader() {
 
 } // namespace
 
+
+int testRunModeAndPermissionGate() {
+    if (runModeFromString("paper") != RunMode::PAPER) return 1;
+    if (runModeFromString("live_trade") != RunMode::LIVE_TRADE) return 2;
+    if (tryParseRunMode("bad_mode").has_value()) return 5;
+    TradePermissionGate paperGate(RunMode::PAPER);
+    if (paperGate.allowWrite()) return 3;
+    TradePermissionGate liveGate(RunMode::LIVE_TRADE);
+    if (!liveGate.allowWrite()) return 4;
+    return 0;
+}
+
+int testErrorModelFormat() {
+    ErrorModel err{"execution", "WRITE_BLOCKED", "blocked", "trace-1", false};
+    const auto text = err.toAction();
+    if (text.find("module=execution") == std::string::npos) return 1;
+    if (text.find("code=WRITE_BLOCKED") == std::string::npos) return 2;
+    if (text.find("traceId=trace-1") == std::string::npos) return 3;
+    if (text.find("retryable=false") == std::string::npos) return 4;
+    return 0;
+}
+
+int testRiskConfigLoaderProfile() {
+    std::filesystem::create_directories("test_config/live");
+    {
+        std::ofstream ofs("test_config/risk.conf");
+        ofs << "max_orders_per_minute=3\n";
+    }
+    {
+        std::ofstream ofs("test_config/live/risk.conf");
+        ofs << "max_orders_per_minute=9\n";
+    }
+
+    auto liveCfg = RiskConfigLoader::loadFromProfile("live", RiskConfig{}, "test_config");
+    if (liveCfg.maxOrdersPerMinute != 9) return 1;
+
+    auto missingCfg = RiskConfigLoader::loadFromProfile("paper", RiskConfig{}, "test_config");
+    if (missingCfg.maxOrdersPerMinute != 3) return 2;
+    return 0;
+}
 int main() {
     if (int rc = testRiskManager(); rc != 0) {
         std::cerr << "testRiskManager failed: " << rc << "\n";

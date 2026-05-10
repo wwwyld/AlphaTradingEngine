@@ -53,6 +53,31 @@ std::string FuturesAPI::getOrderRaw(const std::string& symbol, long long orderId
     return text;
 }
 
+
+std::string FuturesAPI::placeMarketOrderRaw(const std::string& symbol, const std::string& side, double qty, const std::string& clientOrderId) const {
+    const auto server = getServerTime();
+    const auto serverTime = SimpleJson::extractInt64(server, "serverTime");
+    if (!serverTime.has_value()) {
+        return R"({"error":"failed to fetch server time"})";
+    }
+
+    std::string query = "symbol=" + symbol + "&side=" + side +
+                        "&type=MARKET&quantity=" + std::to_string(qty);
+    if (!clientOrderId.empty()) query += "&newClientOrderId=" + clientOrderId;
+    query += "&timestamp=" + std::to_string(serverTime.value());
+    const std::string signature = Signer::hmacSha256Hex(secretKey, query);
+    const std::string body = query + "&signature=" + signature;
+
+    const auto text = HttpClient::post("https://fapi.binance.com/fapi/v1/order",
+                                       body,
+                                       {"X-MBX-APIKEY: " + apiKey,
+                                        "Content-Type: application/x-www-form-urlencoded"});
+    if (text.empty()) {
+        return R"({"error":"empty response"})";
+    }
+    return text;
+}
+
 ExchangeOrderReport FuturesAPI::parseOrderReport(const std::string& raw) const {
     ExchangeOrderReport report;
     report.orderId = SimpleJson::extractInt64(raw, "orderId").value_or(0);
@@ -85,4 +110,12 @@ bool FuturesAPI::keepAliveListenKey(const std::string& listenKey) const {
     const std::string body = "listenKey=" + listenKey;
     const auto text = HttpClient::put("https://fapi.binance.com/fapi/v1/listenKey", body, {"X-MBX-APIKEY: " + apiKey});
     return !text.empty() && SimpleJson::hasKey(text, "listenKey");
+}
+
+
+bool FuturesAPI::validateOrderParams(const std::string& symbol, const std::string& side, double qty, std::string& reason) const {
+    if (symbol.empty()) { reason = "symbol empty"; return false; }
+    if (side != "BUY" && side != "SELL") { reason = "side invalid"; return false; }
+    if (!(qty > 0.0) || qty > 1000000.0) { reason = "qty invalid"; return false; }
+    return true;
 }
