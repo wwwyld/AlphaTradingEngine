@@ -46,3 +46,18 @@ RiskConfig RiskConfigLoader::loadFromFile(const std::string& path, const RiskCon
 
     return cfg;
 }
+
+RiskConfig RiskConfigLoader::loadFromProfile(const std::string& profile,
+                                           const RiskConfig& defaults,
+                                           const std::string& configRoot) {
+    const std::string profilePath = configRoot + "/" + profile + "/risk.conf";
+    auto cfg = loadFromFile(profilePath, defaults);
+    if (cfg.maxAbsPositionQty == defaults.maxAbsPositionQty &&
+        cfg.maxOrderNotional == defaults.maxOrderNotional &&
+        cfg.maxOrdersPerMinute == defaults.maxOrdersPerMinute &&
+        cfg.maxConsecutiveLosses == defaults.maxConsecutiveLosses &&
+        cfg.maxDailyLoss == defaults.maxDailyLoss) {
+        return loadFromFile(configRoot + "/risk.conf", defaults);
+    }
+    return cfg;
+}

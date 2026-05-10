@@ -10,7 +10,7 @@ Execution::Execution(const std::string& stateFilePath)
     loadState();
 }
 
-ExecutionReport Execution::submitOrder(const Signal& signal, const std::string& timestamp) {
+ExecutionReport Execution::submitOrder(const Signal& signal, const std::string& timestamp, const std::string& traceId) {
     OrderRecord rec;
     rec.orderId = nextOrderId++;
     rec.symbol = signal.symbol;
@@ -30,7 +30,7 @@ ExecutionReport Execution::submitOrder(const Signal& signal, const std::string& 
 
     report.orderEvent.type = EventType::ORDER;
     report.orderEvent.symbol = rec.symbol;
-    report.orderEvent.action = rec.side + "|NEW|id=" + std::to_string(rec.orderId);
+    report.orderEvent.action = rec.side + "|NEW|id=" + std::to_string(rec.orderId) + (traceId.empty() ? "" : "|traceId=" + traceId);
     report.orderEvent.price = 0.0;
     report.orderEvent.qty = rec.originalQty;
     report.orderEvent.timestamp = timestamp;
