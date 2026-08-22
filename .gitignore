@@ -8,14 +8,31 @@ cmake_install.cmake
 Makefile
 
 # binaries
-binance_trader
+alpha_trading_engine
+core_tests
 
 # system files
 .DS_Store
 
-# env (重要：API key不能提交)
+# env (API keys must never be committed)
 .env
 
 # object files
 *.o
 *.out
+
+# runtime state
+runtime/
+*.csv
+
+# test artifacts
+test_*.csv
+test_config/
+event_log.csv
+test_*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
