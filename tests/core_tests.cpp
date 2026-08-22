@@ -84,29 +84,24 @@ int testExecutionStateMachineAndRecovery() {
         auto f1 = exec.onFill(newOrder.orderId, 0.4, 100.0, "2026-04-27");
         if (f1.orderStatus != OrderStatus::PARTIALLY_FILLED) return 2;
 
-        // restart recovery: unfinished order should reload
         Execution recovered(statePath);
         auto opens = recovered.openOrders();
         if (opens.size() != 1) return 3;
         if (opens[0].status != OrderStatus::PARTIALLY_FILLED) return 4;
 
-        // reconcile to FILLED using exchange report
         std::vector<ExchangeOrderReport> reports{{newOrder.orderId, "BTCUSDT", "BUY", 1.0, 110.0, OrderStatus::FILLED}};
         auto events = recovered.reconcileWithExchangeReports(reports, "2026-04-27");
         if (events.size() < 2) return 5;
         if (!recovered.openOrders().empty()) return 6;
 
-        // cancel flow
         auto order2 = recovered.submitOrder(buy, "2026-04-27");
         auto cancelEvent = recovered.cancelOrder(order2.orderId, "2026-04-27");
         if (cancelEvent.action.find("CANCELED") == std::string::npos) return 7;
 
-        // reject flow
         auto order3 = recovered.submitOrder(buy, "2026-04-27");
         auto rejectEvent = recovered.rejectOrder(order3.orderId, "exchange_reject", "2026-04-27");
         if (rejectEvent.action.find("REJECTED") == std::string::npos) return 8;
 
-        // unknown order reconciliation should emit risk event
         std::vector<ExchangeOrderReport> unknown{{99999, "BTCUSDT", "BUY", 0.1, 100.0, OrderStatus::FILLED}};
         auto ev2 = recovered.reconcileWithExchangeReports(unknown, "2026-04-27");
         if (ev2.empty() || ev2[0].type != EventType::RISK) return 9;
@@ -229,7 +224,7 @@ int testListenKeyRotateOnKeepaliveFailure() {
     if (keepAliveCalls != 1) return 1;
     if (renewCalls != 1) return 2;
     if (!rotated) return 3;
-    if (mockPtr->connectCalls < 2) return 4; // initial + switched key reconnect
+    if (mockPtr->connectCalls < 2) return 4;
 
     return 0;
 }
@@ -255,7 +250,6 @@ int testBufferedReplayOrderingDuringSwitch() {
         auto o1 = exec.submitOrder(buy, "2026-04-27");
         auto o2 = exec.submitOrder(buy, "2026-04-27");
 
-        // trigger keepalive failure -> switching state
         ws.maintain(1801, "2026-04-27");
 
         const std::string m3 = std::string("{\"e\":\"ORDER_TRADE_UPDATE\",\"o\":{\"s\":\"BTCUSDT\",\"S\":\"BUY\",\"X\":\"FILLED\",\"i\":" + std::to_string(o2.orderId) + ",\"t\":3,\"z\":\"1.0\",\"ap\":\"101\"}}");
@@ -272,7 +266,6 @@ int testBufferedReplayOrderingDuringSwitch() {
         if (!warned) return 1;
     }
 
-    // restart: load buffered messages from disk and replay after reconnect
     ReplayGuard guard2("test_replay_guard_buffer.log");
     auto mock2 = std::make_unique<MockWebSocketConnector>();
     BinanceUserStream ws2(exec,
@@ -284,8 +277,8 @@ int testBufferedReplayOrderingDuringSwitch() {
                           "test_replay_buffer.csv");
 
     ws2.attachListenKey("lk", 0);
-    ws2.maintain(70, "2026-04-27");  // stale -> switching
-    auto replayed = ws2.maintain(80, "2026-04-27"); // reconnect + replay from disk
+    ws2.maintain(70, "2026-04-27");
+    auto replayed = ws2.maintain(80, "2026-04-27");
 
     bool sawResub = false;
     bool sawOrderEvent = false;
@@ -336,27 +329,23 @@ int testRiskConfigLoader() {
 
 int testPaperExecution() {
     Execution exec("test_paper_state.csv");
-    PaperConfig cfg{10.0, 5.0, 2.0}; // 10bps slippage, 5bps taker, 2bps maker
+    PaperConfig cfg{10.0, 5.0, 2.0};
     PaperExecution paper(exec, cfg);
 
     Signal buy{"BTCUSDT", SignalAction::BUY, 1.0, 1.0, ""};
     auto order = exec.submitOrder(buy, "2026-04-27");
 
-    // BUY at market 100.0 with 10bps slippage => fill price 100.1
     auto fill = paper.simulateFill(order.orderId, 100.0, 1.0, "BUY", "2026-04-27");
     if (fill.orderStatus != OrderStatus::FILLED) return 1;
     if (std::fabs(fill.tradeEvent.price - 100.1) > 1e-9) return 2;
 
-    // Fee should be positive: 1.0 * 100.1 * 5/10000 = 0.05005
     if (paper.totalFeesPaid() <= 0.0) return 3;
 
-    // SELL at market 100.0 with 10bps slippage => fill price 99.9
     Signal sell{"BTCUSDT", SignalAction::SELL, 1.0, 1.0, ""};
     auto order2 = exec.submitOrder(sell, "2026-04-27");
     auto fill2 = paper.simulateFill(order2.orderId, 100.0, 1.0, "SELL", "2026-04-27");
     if (std::fabs(fill2.tradeEvent.price - 99.9) > 1e-9) return 4;
 
-    // Invalid inputs should return empty report
     auto badFill = paper.simulateFill(order2.orderId, 0.0, 1.0, "SELL", "2026-04-27");
     if (badFill.orderStatus != OrderStatus::NEW) return 5;
 
@@ -377,7 +366,11 @@ int testRunModeAndPermissionGate() {
     if (runModeFromString("live_trade") != RunMode::LIVE_TRADE) return 2;
     if (tryParseRunMode("bad_mode").has_value()) return 5;
     TradePermissionGate paperGate(RunMode::PAPER);
-    if (paperGate.allowWrite()) return 3;
+    if (!paperGate.allowWrite()) return 3;
+    TradePermissionGate shadowGate(RunMode::SHADOW);
+    if (!shadowGate.allowWrite()) return 6;
+    TradePermissionGate readonlyGate(RunMode::LIVE_READONLY);
+    if (readonlyGate.allowWrite()) return 7;
     TradePermissionGate liveGate(RunMode::LIVE_TRADE);
     if (!liveGate.allowWrite()) return 4;
     return 0;
