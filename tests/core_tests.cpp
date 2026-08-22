@@ -4,6 +4,8 @@
 #include "core/RunMode.h"
 #include "core/TradePermissionGate.h"
 #include "core/ErrorModel.h"
+#include "core/PaperExecution.h"
+#include "core/ShutdownHandler.h"
 #include "exchange/FuturesAPI.h"
 #include "exchange/BinanceUserStream.h"
 #include "strategies/FundingRateStrategy.h"
@@ -332,6 +334,41 @@ int testRiskConfigLoader() {
     return 0;
 }
 
+int testPaperExecution() {
+    Execution exec("test_paper_state.csv");
+    PaperConfig cfg{10.0, 5.0, 2.0}; // 10bps slippage, 5bps taker, 2bps maker
+    PaperExecution paper(exec, cfg);
+
+    Signal buy{"BTCUSDT", SignalAction::BUY, 1.0, 1.0, ""};
+    auto order = exec.submitOrder(buy, "2026-04-27");
+
+    // BUY at market 100.0 with 10bps slippage => fill price 100.1
+    auto fill = paper.simulateFill(order.orderId, 100.0, 1.0, "BUY", "2026-04-27");
+    if (fill.orderStatus != OrderStatus::FILLED) return 1;
+    if (std::fabs(fill.tradeEvent.price - 100.1) > 1e-9) return 2;
+
+    // Fee should be positive: 1.0 * 100.1 * 5/10000 = 0.05005
+    if (paper.totalFeesPaid() <= 0.0) return 3;
+
+    // SELL at market 100.0 with 10bps slippage => fill price 99.9
+    Signal sell{"BTCUSDT", SignalAction::SELL, 1.0, 1.0, ""};
+    auto order2 = exec.submitOrder(sell, "2026-04-27");
+    auto fill2 = paper.simulateFill(order2.orderId, 100.0, 1.0, "SELL", "2026-04-27");
+    if (std::fabs(fill2.tradeEvent.price - 99.9) > 1e-9) return 4;
+
+    // Invalid inputs should return empty report
+    auto badFill = paper.simulateFill(order2.orderId, 0.0, 1.0, "SELL", "2026-04-27");
+    if (badFill.orderStatus != OrderStatus::NEW) return 5;
+
+    return 0;
+}
+
+int testShutdownHandler() {
+    ShutdownHandler::install();
+    if (ShutdownHandler::requested()) return 1;
+    return 0;
+}
+
 } // namespace
 
 
@@ -374,6 +411,7 @@ int testRiskConfigLoaderProfile() {
     if (missingCfg.maxOrdersPerMinute != 3) return 2;
     return 0;
 }
+
 int main() {
     if (int rc = testRiskManager(); rc != 0) {
         std::cerr << "testRiskManager failed: " << rc << "\n";
@@ -409,6 +447,26 @@ int main() {
     }
     if (int rc = testRiskConfigLoader(); rc != 0) {
         std::cerr << "testRiskConfigLoader failed: " << rc << "\n";
+        return rc;
+    }
+    if (int rc = testRunModeAndPermissionGate(); rc != 0) {
+        std::cerr << "testRunModeAndPermissionGate failed: " << rc << "\n";
+        return rc;
+    }
+    if (int rc = testErrorModelFormat(); rc != 0) {
+        std::cerr << "testErrorModelFormat failed: " << rc << "\n";
+        return rc;
+    }
+    if (int rc = testRiskConfigLoaderProfile(); rc != 0) {
+        std::cerr << "testRiskConfigLoaderProfile failed: " << rc << "\n";
+        return rc;
+    }
+    if (int rc = testPaperExecution(); rc != 0) {
+        std::cerr << "testPaperExecution failed: " << rc << "\n";
+        return rc;
+    }
+    if (int rc = testShutdownHandler(); rc != 0) {
+        std::cerr << "testShutdownHandler failed: " << rc << "\n";
         return rc;
     }
 
