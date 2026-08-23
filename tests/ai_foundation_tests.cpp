@@ -5,6 +5,7 @@
 #include "simulation/SimulationEngine.h"
 
 #include <cassert>
+#include <cmath>
 #include <vector>
 
 int main()
@@ -22,6 +23,11 @@ int main()
     assert(task->id == "task-1");
     assert(scheduler.complete(task->id));
 
+    // A completed high-priority task must not hide remaining pending work.
+    const auto nextTask = scheduler.next();
+    assert(nextTask.has_value());
+    assert(nextTask->id == "task-2");
+
     research::Experiment experiment;
     experiment.id = "exp-1";
     experiment.hypothesis = "positive observations should have positive average return";
@@ -34,6 +40,15 @@ int main()
     assert(result.valid);
     assert(result.observations == 3);
     assert(result.winRate > 0.66 && result.winRate < 0.67);
+    assert(result.maxDrawdown > 0.0);
+
+    research::Experiment emptyId = experiment;
+    emptyId.id.clear();
+    assert(!research::ResearchPipeline{}.evaluate(emptyId).valid);
+
+    research::Experiment invalid = experiment;
+    invalid.observations[0].value = std::nan("");
+    assert(!research::ResearchPipeline{}.evaluate(invalid).valid);
 
     const std::vector<simulation::MarketTick> ticks = {
         {"BTCUSDT", 100.0, 1.0, "t1"},
