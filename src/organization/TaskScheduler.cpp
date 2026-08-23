@@ -19,6 +19,9 @@ std::optional<Task> TaskScheduler::next()
 {
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = std::max_element(tasks_.begin(), tasks_.end(), [](const Task& a, const Task& b) {
+        const bool aPending = a.status == TaskStatus::PENDING;
+        const bool bPending = b.status == TaskStatus::PENDING;
+        if (aPending != bPending) return !aPending;
         return a.priority < b.priority;
     });
     if (it == tasks_.end() || it->status != TaskStatus::PENDING) return std::nullopt;
