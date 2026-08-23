@@ -1,5 +1,6 @@
 #include "organization/TaskScheduler.h"
 #include <algorithm>
+#include <utility>
 
 namespace organization {
 
@@ -18,13 +19,19 @@ bool TaskScheduler::submit(Task task)
 std::optional<Task> TaskScheduler::next()
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    auto it = std::max_element(tasks_.begin(), tasks_.end(), [](const Task& a, const Task& b) {
-        const bool aPending = a.status == TaskStatus::PENDING;
-        const bool bPending = b.status == TaskStatus::PENDING;
-        if (aPending != bPending) return !aPending;
-        return a.priority < b.priority;
-    });
-    if (it == tasks_.end() || it->status != TaskStatus::PENDING) return std::nullopt;
+
+    // Only PENDING tasks are candidates. Using max_element over the full
+    // collection can accidentally select a completed/running task and then
+    // return nullopt even when lower-priority pending work exists.
+    auto it = tasks_.end();
+    for (auto candidate = tasks_.begin(); candidate != tasks_.end(); ++candidate) {
+        if (candidate->status != TaskStatus::PENDING) continue;
+        if (it == tasks_.end() || candidate->priority > it->priority) {
+            it = candidate;
+        }
+    }
+
+    if (it == tasks_.end()) return std::nullopt;
     it->status = TaskStatus::RUNNING;
     return *it;
 }
