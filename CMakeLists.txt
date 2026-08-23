@@ -22,6 +22,7 @@ target_link_libraries(binance_trader
 )
 
 enable_testing()
+
 add_executable(core_tests
   tests/core_tests.cpp
   src/core/Execution.cpp
@@ -37,4 +38,14 @@ add_executable(core_tests
 )
 target_include_directories(core_tests PRIVATE include)
 target_link_libraries(core_tests PRIVATE CURL::libcurl OpenSSL::Crypto)
+
+add_executable(domain_tests
+  tests/domain_tests.cpp
+  src/domain/Account.cpp
+  src/domain/Position.cpp
+  src/domain/Portfolio.cpp
+)
+target_include_directories(domain_tests PRIVATE include)
+
 add_test(NAME core_tests COMMAND core_tests)
+add_test(NAME domain_tests COMMAND domain_tests)
