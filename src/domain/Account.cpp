@@ -16,7 +16,16 @@ double Account::equity() const {
 void Account::updateTrade(const Trade& trade) {
     auto& position = positions_[trade.symbol];
     position.symbol = trade.symbol;
+
+    const double totalValue =
+        position.averagePrice * position.quantity +
+        trade.price * trade.quantity;
+
     position.quantity += trade.quantity;
+
+    if (position.quantity > 0) {
+        position.averagePrice = totalValue / position.quantity;
+    }
 }
 
 const std::unordered_map<std::string, Position>& Account::positions() const {
