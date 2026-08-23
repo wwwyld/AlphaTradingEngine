@@ -7,6 +7,7 @@
 #include "research/RiskEvaluator.h"
 #include "research/StrategyEvaluator.h"
 #include "research/StrategyRegistry.h"
+#include "research/WalkForwardEngine.h"
 #include "simulation/AgentTrader.h"
 #include "simulation/SimulationEngine.h"
 
@@ -104,6 +105,20 @@ int main()
     });
     assert(allocations.size() == 2);
     assert(std::abs(allocations[0].weight + allocations[1].weight - 1.0) < 1e-9);
+
+    const std::vector<research::BacktestPoint> points = {
+        {"t1", 0.01}, {"t2", -0.005}, {"t3", 0.02},
+        {"t4", -0.01}, {"t5", 0.015}, {"t6", 0.01}
+    };
+    const auto ranges = research::WalkForwardEngine{}.windows(points.size(), 3, 2);
+    assert(ranges.size() == 2);
+    assert(ranges[0].trainStart == 0 && ranges[0].trainEnd == 3);
+    assert(ranges[0].testStart == 3 && ranges[0].testEnd == 5);
+    const auto walkForward = research::WalkForwardEngine{}.evaluate(points, 3, 2);
+    assert(walkForward.valid);
+    assert(walkForward.windows == 2);
+    assert(walkForward.aggregate.observations == 4);
+    assert(research::WalkForwardEngine{}.windows(5, 0, 2).empty());
 
     const std::vector<simulation::MarketTick> ticks = {
         {"BTCUSDT", 100.0, 1.0, "t1"},
