@@ -1,6 +1,8 @@
 #include "organization/AgentManager.h"
 #include "organization/TaskScheduler.h"
+#include "research/BacktestEngine.h"
 #include "research/ResearchPipeline.h"
+#include "research/StrategyRegistry.h"
 #include "simulation/AgentTrader.h"
 #include "simulation/SimulationEngine.h"
 
@@ -22,8 +24,6 @@ int main()
     assert(task.has_value());
     assert(task->id == "task-1");
     assert(scheduler.complete(task->id));
-
-    // A completed high-priority task must not hide remaining pending work.
     const auto nextTask = scheduler.next();
     assert(nextTask.has_value());
     assert(nextTask->id == "task-2");
@@ -49,6 +49,27 @@ int main()
     research::Experiment invalid = experiment;
     invalid.observations[0].value = std::nan("");
     assert(!research::ResearchPipeline{}.evaluate(invalid).valid);
+
+    const auto backtest = research::BacktestEngine{}.run({
+        {"t1", 0.02}, {"t2", -0.01}, {"t3", 0.03}
+    });
+    assert(backtest.valid);
+    assert(backtest.observations == 3);
+    assert(backtest.totalReturn > 0.039);
+    assert(backtest.volatility > 0.0);
+    assert(backtest.winRate > 0.66 && backtest.winRate < 0.67);
+
+    const auto invalidBacktest = research::BacktestEngine{}.run({{"t1", -1.0}});
+    assert(!invalidBacktest.valid);
+
+    research::StrategyRegistry registry;
+    assert(registry.registerStrategy({"momentum-v1", "Momentum", 0.8, true}));
+    assert(!registry.registerStrategy({"momentum-v1", "Duplicate", 0.5, true}));
+    assert(registry.find("momentum-v1") != nullptr);
+    assert(registry.setEnabled("momentum-v1", false));
+    assert(registry.enabledStrategies().empty());
+    assert(registry.setEnabled("momentum-v1", true));
+    assert(registry.enabledStrategies().size() == 1);
 
     const std::vector<simulation::MarketTick> ticks = {
         {"BTCUSDT", 100.0, 1.0, "t1"},
