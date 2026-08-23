@@ -1,7 +1,9 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -36,20 +38,25 @@ public:
         ExperimentResult result;
         result.experimentId = experiment.id;
         result.observations = experiment.observations.size();
-        if (experiment.observations.empty()) return result;
+        if (experiment.id.empty() || experiment.observations.empty()) return result;
 
         double sum = 0.0;
         std::size_t wins = 0;
-        double peak = 0.0;
-        double equity = 0.0;
+        double equity = 1.0;
+        double peak = 1.0;
         double maxDrawdown = 0.0;
 
         for (const auto& observation : experiment.observations) {
+            if (!std::isfinite(observation.value)) return result;
+
             sum += observation.value;
             if (observation.value > 0.0) ++wins;
-            equity += observation.value;
+
+            // Treat value as a simple return and compound equity. This avoids
+            // the invalid "drawdown from zero" produced by cumulative returns.
+            equity *= (1.0 + observation.value);
             peak = std::max(peak, equity);
-            if (peak > 0.0) {
+            if (peak > std::numeric_limits<double>::epsilon()) {
                 maxDrawdown = std::max(maxDrawdown, (peak - equity) / peak);
             }
         }
