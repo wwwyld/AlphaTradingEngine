@@ -1,7 +1,9 @@
 #include "organization/AgentManager.h"
 #include "organization/TaskScheduler.h"
 #include "research/BacktestEngine.h"
+#include "research/FactorEngine.h"
 #include "research/ResearchPipeline.h"
+#include "research/StrategyEvaluator.h"
 #include "research/StrategyRegistry.h"
 #include "simulation/AgentTrader.h"
 #include "simulation/SimulationEngine.h"
@@ -61,6 +63,20 @@ int main()
 
     const auto invalidBacktest = research::BacktestEngine{}.run({{"t1", -1.0}});
     assert(!invalidBacktest.valid);
+
+    const auto factor = research::FactorEngine{}.evaluate({
+        {"BTCUSDT", "t1", 1.0, 0.02},
+        {"BTCUSDT", "t2", 2.0, 0.04},
+        {"BTCUSDT", "t3", 3.0, 0.06}
+    });
+    assert(factor.valid);
+    assert(factor.observations == 3);
+    assert(std::abs(factor.correlation - 1.0) < 1e-9);
+
+    const auto score = research::StrategyEvaluator{}.evaluate(backtest);
+    assert(score.valid);
+    assert(score.totalReturn == backtest.totalReturn);
+    assert(std::isfinite(score.score));
 
     research::StrategyRegistry registry;
     assert(registry.registerStrategy({"momentum-v1", "Momentum", 0.8, true}));
