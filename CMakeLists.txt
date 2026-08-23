@@ -38,3 +38,7 @@ add_executable(core_tests
 target_include_directories(core_tests PRIVATE include)
 target_link_libraries(core_tests PRIVATE CURL::libcurl OpenSSL::Crypto)
 add_test(NAME core_tests COMMAND core_tests)
+
+add_executable(ai_foundation_tests tests/ai_foundation_tests.cpp)
+target_include_directories(ai_foundation_tests PRIVATE include)
+add_test(NAME ai_foundation_tests COMMAND ai_foundation_tests)

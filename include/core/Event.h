@@ -6,7 +6,9 @@ enum class EventType {
     SIGNAL,     // 策略信号
     ORDER,      // 下单
     TRADE,      // 成交
-    RISK        // 风控
+    RISK,       // 风控
+    RESEARCH,   // 研究实验
+    DECISION    // AI/系统决策
 };
 
 struct Event {
