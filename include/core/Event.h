@@ -9,7 +9,14 @@ enum class EventType {
     ORDER_UPDATE,
     TRADE_EXECUTED,
     ACCOUNT_UPDATE,
-    RISK_ALERT
+    RISK_ALERT,
+
+    // backward compatibility for existing engine flow
+    MARKET = MARKET_DATA,
+    SIGNAL = SIGNAL_GENERATED,
+    ORDER = ORDER_REQUEST,
+    TRADE = TRADE_EXECUTED,
+    RISK = RISK_ALERT
 };
 
 struct Event {
