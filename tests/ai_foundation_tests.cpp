@@ -2,7 +2,9 @@
 #include "organization/TaskScheduler.h"
 #include "research/BacktestEngine.h"
 #include "research/FactorEngine.h"
+#include "research/PortfolioAllocator.h"
 #include "research/ResearchPipeline.h"
+#include "research/RiskEvaluator.h"
 #include "research/StrategyEvaluator.h"
 #include "research/StrategyRegistry.h"
 #include "simulation/AgentTrader.h"
@@ -78,6 +80,16 @@ int main()
     assert(score.totalReturn == backtest.totalReturn);
     assert(std::isfinite(score.score));
 
+    const auto risk = research::RiskEvaluator{}.evaluate(
+        backtest.maxDrawdown, backtest.volatility, backtest.winRate,
+        {.maxDrawdown = 0.20, .maxVolatility = 0.10, .minWinRate = 0.45});
+    assert(risk.acceptable);
+
+    const auto rejectedRisk = research::RiskEvaluator{}.evaluate(
+        0.30, backtest.volatility, backtest.winRate);
+    assert(!rejectedRisk.acceptable);
+    assert(!rejectedRisk.drawdownOk);
+
     research::StrategyRegistry registry;
     assert(registry.registerStrategy({"momentum-v1", "Momentum", 0.8, true}));
     assert(!registry.registerStrategy({"momentum-v1", "Duplicate", 0.5, true}));
@@ -86,6 +98,12 @@ int main()
     assert(registry.enabledStrategies().empty());
     assert(registry.setEnabled("momentum-v1", true));
     assert(registry.enabledStrategies().size() == 1);
+
+    const auto allocations = research::PortfolioAllocator{}.allocate({
+        {"momentum-v1", 0.8}, {"mean-reversion-v1", 0.2}
+    });
+    assert(allocations.size() == 2);
+    assert(std::abs(allocations[0].weight + allocations[1].weight - 1.0) < 1e-9);
 
     const std::vector<simulation::MarketTick> ticks = {
         {"BTCUSDT", 100.0, 1.0, "t1"},
