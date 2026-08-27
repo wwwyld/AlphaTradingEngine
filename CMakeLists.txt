@@ -42,3 +42,7 @@ add_test(NAME core_tests COMMAND core_tests)
 add_executable(ai_foundation_tests tests/ai_foundation_tests.cpp)
 target_include_directories(ai_foundation_tests PRIVATE include)
 add_test(NAME ai_foundation_tests COMMAND ai_foundation_tests)
+
+add_executable(account_tests tests/account_tests.cpp)
+target_include_directories(account_tests PRIVATE include)
+add_test(NAME account_tests COMMAND account_tests)
