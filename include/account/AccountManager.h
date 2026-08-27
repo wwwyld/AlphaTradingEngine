@@ -1,0 +1,52 @@
+#pragma once
+
+#include "Account.h"
+#include "FillEvent.h"
+#include "PositionManager.h"
+
+#include <string>
+
+namespace account {
+
+class AccountManager
+{
+public:
+    explicit AccountManager(double initialCash = 0.0)
+    {
+        account_.cash = initialCash;
+        account_.equity = initialCash;
+        account_.available = initialCash;
+    }
+
+    void onFill(const FillEvent& fill)
+    {
+        const double cashDelta = fill.isBuy
+            ? -(fill.quantity * fill.price)
+            : (fill.quantity * fill.price);
+        account_.cash += cashDelta;
+        positionManager_.onFill(fill);
+        markToMarket(fill.symbol, fill.price);
+    }
+
+    void markToMarket(const std::string& symbol, double price)
+    {
+        const Position* position = positionManager_.get(symbol);
+        if (position == nullptr) {
+            account_.equity = account_.cash;
+            account_.available = account_.cash - account_.margin;
+            return;
+        }
+        const double marketValue = position->quantity * price;
+        account_.equity = account_.cash + marketValue;
+        account_.available = account_.equity - account_.margin;
+    }
+
+    const Account& account() const { return account_; }
+    const PositionManager& positions() const { return positionManager_; }
+
+private:
+    Account account_;
+    PositionManager positionManager_;
+};
+
+}
