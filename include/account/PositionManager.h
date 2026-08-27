@@ -1,19 +1,14 @@
 #pragma once
 
+#include "FillEvent.h"
 #include "Position.h"
 
+#include <algorithm>
+#include <cmath>
 #include <string>
 #include <unordered_map>
 
 namespace account {
-
-struct FillEvent
-{
-    std::string symbol;
-    double quantity = 0.0;
-    double price = 0.0;
-    bool isBuy = true;
-};
 
 class PositionManager
 {
@@ -36,7 +31,6 @@ public:
             return;
         }
 
-        const double closeQuantity = std::min(std::abs(oldQuantity), std::abs(signedQuantity));
         position.quantity = oldQuantity + signedQuantity;
         if (position.quantity == 0.0) {
             position.averagePrice = 0.0;
@@ -44,7 +38,6 @@ public:
                    (oldQuantity < 0.0 && position.quantity > 0.0)) {
             position.averagePrice = fill.price;
         }
-        (void)closeQuantity;
     }
 
     const Position* get(const std::string& symbol) const
