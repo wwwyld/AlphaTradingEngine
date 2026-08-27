@@ -3,8 +3,6 @@
 #include "FillEvent.h"
 #include "Position.h"
 
-#include <algorithm>
-#include <cmath>
 #include <string>
 #include <unordered_map>
 
