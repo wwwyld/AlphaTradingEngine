@@ -2,6 +2,7 @@
 
 #include "Account.h"
 #include "FillEvent.h"
+#include "PnLEngine.h"
 #include "PositionManager.h"
 
 #include <string>
@@ -25,6 +26,7 @@ public:
             : (fill.quantity * fill.price);
         account_.cash += cashDelta;
         positionManager_.onFill(fill);
+        pnlEngine_.onFill(fill, positionManager_);
         markToMarket(fill.symbol, fill.price);
     }
 
@@ -33,20 +35,24 @@ public:
         const Position* position = positionManager_.get(symbol);
         if (position == nullptr) {
             account_.equity = account_.cash;
-            account_.available = account_.cash - account_.margin;
+            account_.available = account_.equity - account_.margin;
             return;
         }
+
         const double marketValue = position->quantity * price;
         account_.equity = account_.cash + marketValue;
         account_.available = account_.equity - account_.margin;
+        pnlEngine_.markToMarket(positionManager_, symbol, price);
     }
 
     const Account& account() const { return account_; }
     const PositionManager& positions() const { return positionManager_; }
+    const PnLEngine& pnl() const { return pnlEngine_; }
 
 private:
     Account account_;
     PositionManager positionManager_;
+    PnLEngine pnlEngine_;
 };
 
 }
