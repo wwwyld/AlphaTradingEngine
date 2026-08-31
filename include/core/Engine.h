@@ -5,6 +5,8 @@
 #include "core/RiskManager.h"
 #include "core/RunMode.h"
 #include "core/TradePermissionGate.h"
+#include "account/AccountEventHandler.h"
+#include "account/AccountManager.h"
 #include "exchange/BinanceUserStream.h"
 #include <unordered_set>
 #include "exchange/FuturesAPI.h"
@@ -32,4 +34,6 @@ private:
     BinanceUserStream userStream;
     EngineMetrics engineMetrics;
     std::unordered_set<std::string> submittedClientOrderIds;
+    account::AccountManager accountManager;
+    account::AccountEventHandler accountEventHandler;
 };
