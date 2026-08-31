@@ -20,7 +20,7 @@ enum class OrderState {
 class OrderManager {
 public:
     bool create(const Order& order) {
-        if (order.id.empty() || states_.contains(order.id)) return false;
+        if (order.id.empty() || states_.find(order.id) != states_.end()) return false;
         states_[order.id] = OrderState::CREATED;
         return true;
     }
