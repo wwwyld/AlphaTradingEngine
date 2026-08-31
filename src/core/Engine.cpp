@@ -20,13 +20,12 @@ Engine::Engine(std::string profile, RunMode runMode)
       userStream(execution,
                  ReplayGuard("runtime/replay_guard.log"),
                  [this](const std::string& key) { return futuresApi.keepAliveListenKey(key); },
-                 [this]() { return futuresApi.startUserDataStream(); }) {}
-
+                 [this]() { return futuresApi.startUserDataStream(); }),
+      accountManager(0.0),
+      accountEventHandler(accountManager) {}
 
 bool Engine::checkIdempotency(const std::string& clientOrderId) {
-    if (submittedClientOrderIds.find(clientOrderId) != submittedClientOrderIds.end()) {
-        return false;
-    }
+    if (submittedClientOrderIds.find(clientOrderId) != submittedClientOrderIds.end()) return false;
     submittedClientOrderIds.insert(clientOrderId);
     return true;
 }
@@ -67,7 +66,6 @@ void Engine::run()
 {
     const double prices[] = {65000, 65120, 64980, 65210, 65090};
     const double fundingRates[] = {-0.0008, -0.0002, 0.0009, 0.0003, -0.0011};
-
     const std::int64_t t0 = 1714176000;
     if (runMode == RunMode::LIVE_TRADE) {
         if (!runLivePreflight("2026-04-27")) return;
@@ -77,19 +75,14 @@ void Engine::run()
 
     for (int i = 0; i < 5; i++) {
         const std::string traceId = "sim-" + std::to_string(i);
-
         MarketData tick{"BTCUSDT", prices[i], fundingRates[i], "2026-04-27"};
         eventBus.publish({EventType::MARKET, tick.symbol, "TICK|traceId=" + traceId, tick.markPrice, 0.0, tick.timestamp});
-
-        for (const auto& e : userStream.maintain(t0 + i * 10, tick.timestamp)) {
-            eventBus.publish(e);
-        }
+        for (const auto& e : userStream.maintain(t0 + i * 10, tick.timestamp)) eventBus.publish(e);
 
         auto signalOpt = strategy.onMarketData(tick);
         if (!signalOpt.has_value()) continue;
-
         const auto& signal = signalOpt.value();
-        const std::string signalAction = (signal.action == SignalAction::BUY) ? "BUY" : (signal.action == SignalAction::SELL ? "SELL" : "HOLD");
+        const std::string signalAction = signal.action == SignalAction::BUY ? "BUY" : (signal.action == SignalAction::SELL ? "SELL" : "HOLD");
         eventBus.publish({EventType::SIGNAL, signal.symbol, signalAction + "|traceId=" + traceId, tick.markPrice, signal.qty, tick.timestamp});
 
         const auto decision = riskManager.evaluate(signal, tick.markPrice, execution.positionQty(), t0 + i * 10);
@@ -99,7 +92,6 @@ void Engine::run()
             eventBus.publish({EventType::RISK, signal.symbol, err.toAction(), tick.markPrice, signal.qty, tick.timestamp});
             continue;
         }
-
         if (!permissionGate.allowWrite()) {
             engineMetrics.ordersDenied++;
             ErrorModel err{"execution", "WRITE_BLOCKED", permissionGate.denyReason(), traceId, false};
@@ -115,7 +107,7 @@ void Engine::run()
         eventBus.publish(newOrder.orderEvent);
 
         if (runMode == RunMode::LIVE_TRADE) {
-            const std::string side = (signal.action == SignalAction::BUY) ? "BUY" : "SELL";
+            const std::string side = signal.action == SignalAction::BUY ? "BUY" : "SELL";
             std::string reason;
             if (!futuresApi.validateOrderParams(signal.symbol, side, signal.qty, reason)) {
                 ErrorModel err{"exchange", "ORDER_PARAM_INVALID", reason, traceId, false};
@@ -160,8 +152,8 @@ void Engine::run()
         }
 
         if (i == 0) {
-            const std::string side = (signal.action == SignalAction::BUY) ? "BUY" : "SELL";
-            const std::string wsMsg = "{\"e\":\"ORDER_TRADE_UPDATE\",\"o\":{"
+            const std::string side = signal.action == SignalAction::BUY ? "BUY" : "SELL";
+            const std::string wsMsg = "{\"e\":\"ORDER_TRADE_UPDATE\",\"o\":{" 
                                       "\"s\":\"" + tick.symbol + "\"," 
                                       "\"S\":\"" + side + "\"," 
                                       "\"X\":\"FILLED\"," 
@@ -185,13 +177,10 @@ void Engine::run()
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
 
-    eventBus.publish({EventType::RISK,
-                      "ENGINE",
+    eventBus.publish({EventType::RISK, "ENGINE",
                       "metrics|orders_submitted=" + std::to_string(engineMetrics.ordersSubmitted) +
                           "|orders_denied=" + std::to_string(engineMetrics.ordersDenied) +
                           "|risk_rejections=" + std::to_string(engineMetrics.riskRejections) +
                           "|avg_submit_latency_ms=" + std::to_string(engineMetrics.avgSubmitLatencyMs()),
-                      0.0,
-                      0.0,
-                      "2026-04-27"});
+                      0.0, 0.0, "2026-04-27"});
 }
