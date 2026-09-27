@@ -22,7 +22,7 @@ Engine::Engine(std::string profile, RunMode runMode)
                  [this](const std::string& key) { return futuresApi.keepAliveListenKey(key); },
                  [this]() { return futuresApi.startUserDataStream(); }),
       accountManager(0.0),
-      accountEventHandler(accountManager) {}
+      accountEventHandler(eventBus, accountManager) {}
 
 bool Engine::checkIdempotency(const std::string& clientOrderId) {
     if (submittedClientOrderIds.find(clientOrderId) != submittedClientOrderIds.end()) return false;
@@ -112,18 +112,21 @@ void Engine::run()
             if (!futuresApi.validateOrderParams(signal.symbol, side, signal.qty, reason)) {
                 ErrorModel err{"exchange", "ORDER_PARAM_INVALID", reason, traceId, false};
                 eventBus.publish({EventType::RISK, signal.symbol, err.toAction(), tick.markPrice, signal.qty, tick.timestamp});
+                eventBus.publish(execution.rejectOrder(newOrder.orderId, "order_param_invalid", tick.timestamp));
                 continue;
             }
             const std::string clientOrderId = "ate-" + traceId + "-" + std::to_string(newOrder.orderId);
             if (!checkIdempotency(clientOrderId)) {
                 ErrorModel err{"execution", "IDEMPOTENCY_DUPLICATE", clientOrderId, traceId, false};
                 eventBus.publish({EventType::RISK, signal.symbol, err.toAction(), tick.markPrice, signal.qty, tick.timestamp});
+                eventBus.publish(execution.rejectOrder(newOrder.orderId, "idempotency_duplicate", tick.timestamp));
                 continue;
             }
             const auto placeResp = futuresApi.placeMarketOrderRaw(signal.symbol, side, signal.qty, clientOrderId);
             if (placeResp.find("\"error\"") != std::string::npos) {
                 ErrorModel err{"exchange", "PLACE_ORDER_FAILED", placeResp, traceId, true};
                 eventBus.publish({EventType::RISK, signal.symbol, err.toAction(), tick.markPrice, signal.qty, tick.timestamp});
+                eventBus.publish(execution.rejectOrder(newOrder.orderId, "exchange_reject", tick.timestamp));
                 continue;
             }
             const auto exOrderId = SimpleJson::extractInt64(placeResp, "orderId").value_or(0);
