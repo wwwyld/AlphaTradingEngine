@@ -1,6 +1,7 @@
 #include "account/AccountEventHandler.h"
 #include "account/AccountManager.h"
 #include "account/FillEvent.h"
+#include "core/EventBus.h"
 
 #include <cmath>
 #include <iostream>
@@ -33,8 +34,9 @@ int testAccountFlow() {
 }
 
 int testTradeEventBridge() {
+    EventBus bus;
     account::AccountManager manager(10000.0);
-    account::AccountEventHandler handler(manager);
+    account::AccountEventHandler handler(bus, manager);
 
     Event event;
     event.type = EventType::TRADE;
@@ -42,7 +44,7 @@ int testTradeEventBridge() {
     event.action = "BUY";
     event.price = 2000.0;
     event.qty = 2.0;
-    handler.onEvent(event);
+    bus.publish(event);
 
     const auto* position = manager.positions().get("ETHUSDT");
     if (!position || !closeTo(position->quantity, 2.0)) return 1;
