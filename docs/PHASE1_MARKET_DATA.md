@@ -26,6 +26,22 @@ No second HTTP stack or JSON package is introduced.
 - `src/market/BinanceKlineClient.cpp`: REST request, parsing and validation.
 - `tests/market_data_tests.cpp`: deterministic parser and validation tests.
 
+## Run
+
+After building the existing project, run:
+
+```bash
+./build/binance_trader --market-snapshot
+```
+
+The command fetches 500 candles for each of 15m, 1h and 4h and prints the latest close and volume. It is read-only and does not require exchange credentials.
+
+To request another symbol:
+
+```bash
+./build/binance_trader --market-snapshot --symbol=ETHUSDT
+```
+
 ## Data contract
 
 Each Binance kline row maps to:
