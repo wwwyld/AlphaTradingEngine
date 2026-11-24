@@ -46,7 +46,7 @@ PortfolioBacktestResult PortfolioBacktestEngine::run(
         out.error = "invalid input series, signals, or backtest configuration";
         return out;
     }
-    if (!funding.rates.empty() && !funding.isValid()) {
+    if (!funding.rates.empty() && (!funding.isValid() || funding.symbol != series.symbol)) {
         out.error = "invalid funding-rate series";
         return out;
     }
@@ -125,7 +125,8 @@ PortfolioBacktestResult PortfolioBacktestEngine::run(
             if (levelsValid && balance > 0.0) {
                 const double riskBudget = balance * config_.riskFraction;
                 const double riskPerUnit = std::abs(entry - stop);
-                const double qtyByRisk = riskBudget / riskPerUnit;
+                const double estimatedCostPerUnit = entry * config_.takerFeeRate + stop * config_.takerFeeRate + (entry + stop) * config_.slippageBps / 10000.0;
+                const double qtyByRisk = riskBudget / (riskPerUnit + estimatedCostPerUnit);
                 const double qtyByLeverage = balance * config_.maxLeverage / entry;
                 const double qty = std::min(qtyByRisk, qtyByLeverage);
                 const double entryFee = qty * entry * config_.takerFeeRate;
@@ -143,9 +144,14 @@ PortfolioBacktestResult PortfolioBacktestEngine::run(
                 }
             }
         }
-        out.equityCurve.push_back(balance);
-        peak = std::max(peak, balance);
-        if (peak > 0.0) out.maxDrawdown = std::max(out.maxDrawdown, (peak - balance) / peak);
+        double markedEquity = balance;
+        if (position.open) {
+            const double direction = static_cast<double>(static_cast<int>(position.side));
+            markedEquity += direction * position.qty * (candle.close - position.entry);
+        }
+        out.equityCurve.push_back(markedEquity);
+        peak = std::max(peak, markedEquity);
+        if (peak > 0.0) out.maxDrawdown = std::max(out.maxDrawdown, (peak - markedEquity) / peak);
     }
 
     if (position.open) {
