@@ -1,0 +1,87 @@
+name: C++ Build and Tests
+
+on:
+  push:
+    branches:
+      - main
+      - feature/btcusdt-paper-market-data-v1
+      - feature/btcusdt-paper-market-data-v2
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      history_days:
+        description: Historical data window for BTCUSDT
+        required: true
+        type: choice
+        options:
+          - "365"
+          - "730"
+          - "1095"
+        default: "365"
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ make libcurl4-openssl-dev libssl-dev
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Build
+        run: cmake --build build --parallel 2
+
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure
+
+  run-paper-backtest:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-paper-backtest]'))
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ make libcurl4-openssl-dev libssl-dev
+
+      - name: Configure and build release binary
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+
+      - name: Download public Binance history
+        run: echo "Starting public Binance history retrieval (paper only)"
+      - name: Fetch historical market data
+        env:
+          HISTORY_DAYS: ${{ inputs.history_days || '365' }}
+        run: |
+          ./build/binance_trader --download-history --history-days="$HISTORY_DAYS"
+
+      - name: Run historical backtest and walk-forward training
+        run: |
+          mkdir -p runtime/reports
+          ./build/binance_trader --backtest 2>&1 | tee runtime/reports/backtest.txt
+          ./build/binance_trader --walk-forward 2>&1 | tee runtime/reports/walk_forward.txt
+
+      - name: Upload data and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BTCUSDT-paper-backtest-${{ inputs.history_days || '365' }}-days
+          path: |
+            runtime/market_data/*.csv
+            runtime/reports/*.txt
+          if-no-files-found: warn
+          retention-days: 30

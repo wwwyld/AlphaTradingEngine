@@ -108,7 +108,7 @@ int main()
 
     const std::vector<research::BacktestPoint> points = {
         {"t1", 0.01}, {"t2", -0.005}, {"t3", 0.02},
-        {"t4", -0.01}, {"t5", 0.015}, {"t6", 0.01}
+        {"t4", -0.01}, {"t5", 0.015}, {"t6", 0.01}, {"t7", 0.005}
     };
     const auto ranges = research::WalkForwardEngine{}.windows(points.size(), 3, 2);
     assert(ranges.size() == 2);

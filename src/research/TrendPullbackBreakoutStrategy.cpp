@@ -44,16 +44,17 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
     std::vector<BacktestSignal> signals(m15.candles.size());
     if (!m15.isValid() || !h1.isValid() || !h4.isValid() ||
         m15.symbol != h1.symbol || m15.symbol != h4.symbol ||
-        config_.trendFastEma == 0 || config_.trendSlowEma <= config_.trendFastEma ||
+        config_.h1FastEma == 0 || config_.h1SlowEma <= config_.h1FastEma ||
+        config_.h4FastEma == 0 || config_.h4SlowEma <= config_.h4FastEma ||
         config_.pullbackEma == 0 || config_.atrPeriod == 0 ||
         config_.pullbackLookback == 0 || config_.breakoutLookback == 0 ||
         config_.atrStopMultiplier <= 0.0 || config_.rewardRisk <= 0.0 ||
         config_.minAtrPercent < 0.0) return signals;
 
-    const auto h1Fast = ema(h1.candles, config_.trendFastEma);
-    const auto h1Slow = ema(h1.candles, config_.trendSlowEma);
-    const auto h4Fast = ema(h4.candles, config_.trendFastEma);
-    const auto h4Slow = ema(h4.candles, config_.trendSlowEma);
+    const auto h1Fast = ema(h1.candles, config_.h1FastEma);
+    const auto h1Slow = ema(h1.candles, config_.h1SlowEma);
+    const auto h4Fast = ema(h4.candles, config_.h4FastEma);
+    const auto h4Slow = ema(h4.candles, config_.h4SlowEma);
     const auto m15Ema = ema(m15.candles, config_.pullbackEma);
     const auto m15Atr = atr(m15.candles, config_.atrPeriod);
     std::size_t p1 = 0, p4 = 0;
@@ -101,3 +102,5 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
     }
     return signals;
 }
+
+} // namespace research

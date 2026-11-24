@@ -6,8 +6,10 @@
 
 namespace research {
 struct TrendPullbackBreakoutConfig {
-    std::size_t trendFastEma = 20;
-    std::size_t trendSlowEma = 50;
+    std::size_t h1FastEma = 20;
+    std::size_t h1SlowEma = 50;
+    std::size_t h4FastEma = 50;
+    std::size_t h4SlowEma = 200;
     std::size_t pullbackEma = 20;
     std::size_t atrPeriod = 14;
     std::size_t pullbackLookback = 8;
