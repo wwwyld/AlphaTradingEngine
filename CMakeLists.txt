@@ -100,3 +100,12 @@ add_executable(trend_strategy_tests
 target_include_directories(trend_strategy_tests PRIVATE include)
 target_link_libraries(trend_strategy_tests PRIVATE CURL::libcurl Threads::Threads)
 add_test(NAME trend_strategy_tests COMMAND trend_strategy_tests)
+
+add_executable(walk_forward_trainer_tests
+  tests/walk_forward_trainer_tests.cpp
+  src/research/WalkForwardTrainer.cpp
+  src/research/PortfolioBacktestEngine.cpp
+  src/research/TrendPullbackBreakoutStrategy.cpp
+)
+target_include_directories(walk_forward_trainer_tests PRIVATE include)
+add_test(NAME walk_forward_trainer_tests COMMAND walk_forward_trainer_tests)
