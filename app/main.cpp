@@ -4,6 +4,7 @@
 #include "market/BinanceKlineClient.h"
 #include "market/CandleCsvStore.h"
 #include "utils/Logger.h"
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
