@@ -83,7 +83,7 @@ Funding records preserve the exchange funding timestamp, funding rate and mark p
 
 - The current client performs REST snapshot retrieval; it is not a streaming market-data service.
 - CSV files are full snapshots, not incremental append logs. Each successful download replaces the corresponding historical file.
-- Funding-rate retrieval is historical data collection only; funding cash flows are not yet applied by a backtest.
+- Funding-rate records are applied by the historical portfolio backtest when a position is open at a funding timestamp; exact intrabar ordering within a 15m candle remains an approximation.
 - The existing WebSocket connector is not modified in this phase.
 - The existing Engine::run still contains demonstration ticks; this phase does not claim to replace that loop.
 - HTTP status codes and exchange error bodies are not yet exposed by the existing HttpClient abstraction.
@@ -102,7 +102,7 @@ After downloading all four historical CSV files, run:
 ./build/binance_trader --backtest
 ```
 
-The command reads the 15m, 1h and 4h candle files plus the funding-rate file from `runtime/market_data/`. It refuses candle files with fixed-interval timestamp gaps. The multi-timeframe signal uses only 1h/4h candles whose close time is no later than the current 15m candle close. Signals are filled at the next 15m candle open.
+The command reads the 15m, 1h and 4h candle files plus the funding-rate file from `runtime/market_data/`. It refuses candle files with fixed-interval timestamp gaps. The multi-timeframe signal uses 4h EMA 50/200 for the primary trend, 1h EMA 20/50 for confirmation, and only higher-timeframe candles whose close time is no later than the current 15m candle close. Signals are filled at the next 15m candle open.
 
 The initial execution model is deliberately conservative:
 - One position at a time; 100 USDT initial balance; 1% equity risk budget per trade; 1x notional cap.
