@@ -9,7 +9,7 @@
 
 namespace research {
 
-struct FactorObservation {
+struct ExperimentObservation {
     std::string symbol;
     std::string factor;
     double value = 0.0;
@@ -19,7 +19,7 @@ struct FactorObservation {
 struct Experiment {
     std::string id;
     std::string hypothesis;
-    std::vector<FactorObservation> observations;
+    std::vector<ExperimentObservation> observations;
 };
 
 struct ExperimentResult {
