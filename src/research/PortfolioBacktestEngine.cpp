@@ -87,12 +87,46 @@ PortfolioBacktestResult PortfolioBacktestEngine::run(
     for (std::size_t i = 0; i < series.candles.size(); ++i) {
         const auto& candle = series.candles[i];
 
-        // Apply funding events only to positions open at the actual settlement timestamp.
+        // A signal from the previous fully closed candle is filled at this candle's open.
+        if (!position.open && i > 0 && signals[i - 1].valid) {
+            const auto& signal = signals[i - 1];
+            const auto side = signal.side;
+            const double entry = adversePrice(candle.open, side, true, config_.slippageBps);
+            const double stop = signal.stopLossPrice;
+            const double target = signal.takeProfitPrice;
+            const bool levelsValid = side == TradeSide::Long
+                ? (stop > 0.0 && stop < entry && target > entry)
+                : (stop > entry && target > 0.0 && target < entry);
+            if (levelsValid && balance > 0.0) {
+                const double riskBudget = balance * config_.riskFraction;
+                const double riskPerUnit = std::abs(entry - stop);
+                const double estimatedCostPerUnit = entry * config_.takerFeeRate +
+                    stop * config_.takerFeeRate +
+                    (entry + stop) * config_.slippageBps / 10000.0;
+                const double qtyByRisk = riskBudget / (riskPerUnit + estimatedCostPerUnit);
+                const double qtyByLeverage = balance * config_.maxLeverage / entry;
+                const double qty = std::min(qtyByRisk, qtyByLeverage);
+                const double entryFee = qty * entry * config_.takerFeeRate;
+                if (qty > 0.0 && std::isfinite(qty) &&
+                    qty * entry + entryFee <= balance) {
+                    position.open = true;
+                    position.side = side;
+                    position.qty = qty;
+                    position.entry = entry;
+                    position.stop = stop;
+                    position.target = target;
+                    position.entryTime = candle.openTimeMs;
+                    position.entryFee = entryFee;
+                    balance -= entryFee;
+                }
+            }
+        }
+
+        // Funding events are charged only while a position is open.
         while (fundingIndex < funding.rates.size() &&
                funding.rates[fundingIndex].fundingTimeMs <= candle.closeTimeMs) {
             const auto& event = funding.rates[fundingIndex++];
-            if (position.open && event.fundingTimeMs > position.entryTime &&
-                event.fundingTimeMs <= candle.closeTimeMs) {
+            if (position.open && event.fundingTimeMs >= position.entryTime) {
                 const double mark = event.markPrice > 0.0 ? event.markPrice : candle.close;
                 const double cashFlow = -static_cast<double>(static_cast<int>(position.side)) *
                     position.qty * mark * event.fundingRate;
@@ -111,39 +145,6 @@ PortfolioBacktestResult PortfolioBacktestEngine::run(
             else if (targetHit) closePosition(candle, position.target, "take_profit");
         }
 
-        // Signal formed at candle i is executed at candle i+1 open; no same-bar look-ahead.
-        if (!position.open && i + 1 < series.candles.size() && signals[i].valid) {
-            const auto& next = series.candles[i + 1];
-            const auto side = signals[i].side;
-            const double rawEntry = next.open;
-            const double entry = adversePrice(rawEntry, side, true, config_.slippageBps);
-            const double stop = signals[i].stopLossPrice;
-            const double target = signals[i].takeProfitPrice;
-            const bool levelsValid = side == TradeSide::Long
-                ? (stop > 0.0 && stop < entry && target > entry)
-                : (stop > entry && target > 0.0 && target < entry);
-            if (levelsValid && balance > 0.0) {
-                const double riskBudget = balance * config_.riskFraction;
-                const double riskPerUnit = std::abs(entry - stop);
-                const double estimatedCostPerUnit = entry * config_.takerFeeRate + stop * config_.takerFeeRate + (entry + stop) * config_.slippageBps / 10000.0;
-                const double qtyByRisk = riskBudget / (riskPerUnit + estimatedCostPerUnit);
-                const double qtyByLeverage = balance * config_.maxLeverage / entry;
-                const double qty = std::min(qtyByRisk, qtyByLeverage);
-                const double entryFee = qty * entry * config_.takerFeeRate;
-                if (qty > 0.0 && std::isfinite(qty) &&
-                    qty * entry + entryFee <= balance) {
-                    position.open = true;
-                    position.side = side;
-                    position.qty = qty;
-                    position.entry = entry;
-                    position.stop = stop;
-                    position.target = target;
-                    position.entryTime = next.openTimeMs;
-                    position.entryFee = entryFee;
-                    balance -= entryFee;
-                }
-            }
-        }
         double markedEquity = balance;
         if (position.open) {
             const double direction = static_cast<double>(static_cast<int>(position.side));
