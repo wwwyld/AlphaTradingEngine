@@ -24,7 +24,8 @@ No second HTTP stack or JSON package is introduced.
 - `include/market/Candle.h`: candle and series domain types.
 - `include/market/BinanceKlineClient.h`: public kline client interface.
 - `src/market/BinanceKlineClient.cpp`: REST request, parsing and validation.
-- `tests/market_data_tests.cpp`: deterministic parser and validation tests.
+- `include/market/CandleCsvStore.h` / `src/market/CandleCsvStore.cpp`: validated CSV persistence.
+- `tests/market_data_tests.cpp`: deterministic parser, validation and CSV round-trip tests.
 
 ## Run
 
@@ -34,7 +35,7 @@ After building the existing project, run:
 ./build/binance_trader --market-snapshot
 ```
 
-The command fetches 500 candles for each of 15m, 1h and 4h and prints the latest close and volume. It is read-only and does not require exchange credentials.
+The command fetches 500 candles for each of 15m, 1h and 4h, prints the latest close and volume, and replaces the corresponding CSV snapshots under `runtime/market_data/`. It is read-only and does not require exchange credentials.
 
 To request another symbol:
 
@@ -58,6 +59,7 @@ Validation rejects:
 ## Explicit limitations
 
 - The current client performs REST snapshot retrieval; it is not a streaming market-data service.
+- CSV files are full snapshots, not incremental append logs. Each successful refresh replaces that symbol/timeframe file.
 - The existing WebSocket connector is not modified in this phase.
 - The existing Engine::run still contains demonstration ticks; this phase does not claim to replace that loop.
 - HTTP status codes and exchange error bodies are not yet exposed by the existing HttpClient abstraction.
