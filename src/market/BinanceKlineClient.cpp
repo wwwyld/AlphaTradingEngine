@@ -284,6 +284,7 @@ KlineFetchResult BinanceKlineClient::fetchHistorical(const std::string& symbol,
     constexpr std::size_t pageLimit = 1500;
     constexpr std::size_t maxPages = 10000;
     std::int64_t cursor = startTimeMs;
+    bool reachedEnd = false;
     result.series.symbol = symbol;
     result.series.interval = interval;
 
@@ -313,15 +314,19 @@ KlineFetchResult BinanceKlineClient::fetchHistorical(const std::string& symbol,
                 candle.openTimeMs <= result.series.candles.back().openTimeMs) continue;
             result.series.candles.push_back(candle);
         }
-        if (result.series.candles.size() == previousSize) break;
+        if (result.series.candles.size() == previousSize) { reachedEnd = true; break; }
 
         const auto lastOpenTime = result.series.candles.back().openTimeMs;
-        if (lastOpenTime >= endTimeMs || pageSeries.candles.size() < pageLimit) break;
+        if (lastOpenTime >= endTimeMs || pageSeries.candles.size() < pageLimit) { reachedEnd = true; break; }
         if (lastOpenTime == std::numeric_limits<std::int64_t>::max()) {
             result.error = "historical pagination timestamp overflow";
             return result;
         }
         cursor = lastOpenTime + 1;
+    }
+    if (!reachedEnd && cursor <= endTimeMs) {
+        result.error = "historical download exceeded maximum pagination pages; refusing partial dataset";
+        return result;
     }
 
     if (result.series.candles.empty()) {
