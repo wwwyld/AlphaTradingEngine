@@ -92,6 +92,11 @@ int main(int argc, char** argv)
                 std::cerr << "[ERROR] " << interval << ": no fully closed candles in range\n";
                 continue;
             }
+            if (!result.series.hasContinuousTimestamps()) {
+                allOk = false;
+                std::cerr << "[ERROR] " << interval << ": timestamp gaps detected; refusing to save incomplete history\n";
+                continue;
+            }
 
             const std::string csvPath = dataDirectory + "/" + symbol + "_" + interval + "_history.csv";
             std::string saveError;
