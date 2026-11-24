@@ -8,6 +8,7 @@
 #include <limits>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace market {
@@ -121,6 +122,13 @@ bool splitRows(const std::string& json, std::vector<std::string>& rows) {
     return false;
 }
 
+bool validSymbol(const std::string& symbol) {
+    if (symbol.empty() || symbol.size() > 32) return false;
+    return std::all_of(symbol.begin(), symbol.end(), [](unsigned char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+    });
+}
+
 bool supportedInterval(const std::string& interval) {
     static const std::vector<std::string> supported{
         "1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h",
@@ -160,7 +168,7 @@ bool BinanceKlineClient::parseResponse(const std::string& json,
                                        std::string& error) {
     output = {};
     error.clear();
-    if (symbol.empty() || !supportedInterval(interval)) {
+    if (!validSymbol(symbol) || !supportedInterval(interval)) {
         error = "invalid symbol or unsupported interval";
         return false;
     }
@@ -222,7 +230,7 @@ KlineFetchResult BinanceKlineClient::fetch(const std::string& symbol,
                                            const std::string& interval,
                                            std::size_t limit) const {
     KlineFetchResult result;
-    if (symbol.empty() || !supportedInterval(interval) || limit == 0 || limit > 1500) {
+    if (!validSymbol(symbol) || !supportedInterval(interval) || limit == 0 || limit > 1500) {
         result.error = "invalid request: limit must be 1..1500 and interval must be supported";
         return result;
     }
