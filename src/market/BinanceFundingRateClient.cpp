@@ -41,7 +41,7 @@ bool BinanceFundingRateClient::parseResponse(const std::string& json,
                                               std::string& error) {
     output = {}; error.clear();
     if (!validSymbol(symbol)) { error = "invalid symbol"; return false; }
-    if (json.empty() || json.front() != '[') { error = "invalid funding-rate JSON array"; return false; }
+    if (json.empty() || json.front() != '[') { error = "invalid funding-rate JSON array; response prefix: " + json.substr(0, 240); return false; }
     FundingRateSeries parsed; parsed.symbol = symbol;
     const std::regex objectPattern(R"re(\{[^{}]*\})re");
     for (std::sregex_iterator it(json.begin(), json.end(), objectPattern), end; it != end; ++it) {
