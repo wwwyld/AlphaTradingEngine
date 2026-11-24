@@ -33,11 +33,11 @@ bool FundingRateCsvStore::load(const std::string& path, const std::string& symbo
             error = "invalid funding CSV row"; return false;
         }
         char* end=nullptr; const long long time=std::strtoll(timeText.c_str(),&end,10);
-        if (end==timeText.c_str() || !end || *end!='\\0') { error="invalid funding timestamp"; return false; }
+        if (end==timeText.c_str() || !end || *end!='\0') { error="invalid funding timestamp"; return false; }
         end=nullptr; const double rate=std::strtod(rateText.c_str(),&end);
-        if (end==rateText.c_str() || !end || *end!='\\0' || !std::isfinite(rate)) { error="invalid funding rate"; return false; }
+        if (end==rateText.c_str() || !end || *end!='\0' || !std::isfinite(rate)) { error="invalid funding rate"; return false; }
         end=nullptr; const double mark=std::strtod(markText.c_str(),&end);
-        if (end==markText.c_str() || !end || *end!='\\0' || !std::isfinite(mark)) { error="invalid funding mark price"; return false; }
+        if (end==markText.c_str() || !end || *end!='\0' || !std::isfinite(mark)) { error="invalid funding mark price"; return false; }
         FundingRate item{static_cast<std::int64_t>(time),rate,mark};
         if (!item.isValid() || (!parsed.rates.empty() && item.fundingTimeMs<=parsed.rates.back().fundingTimeMs)) {
             error="invalid or non-increasing funding timestamp"; return false;
