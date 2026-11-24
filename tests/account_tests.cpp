@@ -34,7 +34,8 @@ int testAccountFlow() {
 
 int testTradeEventBridge() {
     account::AccountManager manager(10000.0);
-    account::AccountEventHandler handler(manager);
+    EventBus bus;
+    account::AccountEventHandler handler(bus, manager);
 
     Event event;
     event.type = EventType::TRADE;
@@ -42,7 +43,7 @@ int testTradeEventBridge() {
     event.action = "BUY";
     event.price = 2000.0;
     event.qty = 2.0;
-    handler.onEvent(event);
+    bus.publish(event);
 
     const auto* position = manager.positions().get("ETHUSDT");
     if (!position || !closeTo(position->quantity, 2.0)) return 1;
@@ -55,16 +56,16 @@ int testTradeEventBridge() {
 int main() {
     const int accountResult = testAccountFlow();
     if (accountResult != 0) {
-        std::cerr << "account flow test failed: " << accountResult << '\n';
+        std::cerr << "account flow test failed: " << accountResult << '\\n';
         return accountResult;
     }
 
     const int bridgeResult = testTradeEventBridge();
     if (bridgeResult != 0) {
-        std::cerr << "trade event bridge test failed: " << bridgeResult << '\n';
+        std::cerr << "trade event bridge test failed: " << bridgeResult << '\\n';
         return bridgeResult;
     }
 
-    std::cout << "account tests passed\n";
+    std::cout << "account tests passed\\n";
     return 0;
 }
