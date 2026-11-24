@@ -152,6 +152,28 @@ bool Candle::isValid() const {
            takerBuyBaseVolume >= 0.0 && takerBuyQuoteVolume >= 0.0;
 }
 
+bool KlineSeries::hasContinuousTimestamps() const {
+    if (candles.empty()) return false;
+    if (interval.size() < 2) return false;
+    const char unit = interval.back();
+    const std::string countText = interval.substr(0, interval.size() - 1);
+    char* end = nullptr;
+    const long long count = std::strtoll(countText.c_str(), &end, 10);
+    if (end == countText.c_str() || !end || *end != '\\0' || count <= 0) return false;
+    std::int64_t unitMs = 0;
+    if (unit == 'm') unitMs = 60LL * 1000LL;
+    else if (unit == 'h') unitMs = 60LL * 60LL * 1000LL;
+    else if (unit == 'd') unitMs = 24LL * 60LL * 60LL * 1000LL;
+    else if (unit == 'w') unitMs = 7LL * 24LL * 60LL * 60LL * 1000LL;
+    else return false; // Calendar month intervals are intentionally not approximated.
+    if (count > std::numeric_limits<std::int64_t>::max() / unitMs) return false;
+    const std::int64_t expected = count * unitMs;
+    for (std::size_t i = 1; i < candles.size(); ++i) {
+        if (candles[i].openTimeMs - candles[i - 1].openTimeMs != expected) return false;
+    }
+    return true;
+}
+
 bool KlineSeries::isValid() const {
     if (symbol.empty() || interval.empty() || candles.empty()) return false;
     for (std::size_t i = 0; i < candles.size(); ++i) {
