@@ -22,6 +22,13 @@ int main() {
     if (series.candles.size() != 2 || !series.isValid()) return 2;
     if (std::fabs(series.candles[0].close - 103.0) > 1e-12) return 3;
     if (series.candles[1].tradeCount != 31) return 4;
+    market::KlineSeries contiguous = series;
+    contiguous.interval = "15m";
+    contiguous.candles[0].openTimeMs = 0;
+    contiguous.candles[1].openTimeMs = 900000;
+    if (!contiguous.hasContinuousTimestamps()) return 12;
+    contiguous.candles[1].openTimeMs = 900001;
+    if (contiguous.hasContinuousTimestamps()) return 13;
 
     market::KlineSeries invalid;
     if (market::BinanceKlineClient::parseResponse("{}", "BTCUSDT", "15m", invalid, error)) return 5;
