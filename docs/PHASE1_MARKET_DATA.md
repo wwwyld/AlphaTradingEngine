@@ -92,3 +92,23 @@ Funding records preserve the exchange funding timestamp, funding rate and mark p
 ## Acceptance
 
 Build and run `market_data_tests` and `funding_rate_tests`. These deterministic tests validate captured exchange-shaped responses, malformed data rejection, timestamp continuity and CSV persistence. Network availability is not required for unit tests.
+
+
+## Historical paper backtest (phase 2)
+
+After downloading all four historical CSV files, run:
+
+```bash
+./build/binance_trader --backtest
+```
+
+The command reads the 15m, 1h and 4h candle files plus the funding-rate file from `runtime/market_data/`. It refuses candle files with fixed-interval timestamp gaps. The multi-timeframe signal uses only 1h/4h candles whose close time is no later than the current 15m candle close. Signals are filled at the next 15m candle open.
+
+The initial execution model is deliberately conservative:
+- One position at a time; 100 USDT initial balance; 1% equity risk budget per trade; 1x notional cap.
+- Configured taker fee assumption: 0.05% per side; slippage assumption: 2 basis points per side. These are model assumptions, not a statement of the user's Binance fee tier.
+- Funding cash flow is applied at funding timestamps while a position is open; positive funding is paid by longs and received by shorts.
+- If stop and target are both inside one OHLC candle, stop loss is assumed first. Stop gaps are filled at the candle open when that is worse than the stop price.
+- Drawdown is marked to market at candle closes.
+
+This is a deterministic paper backtest engine, not an order router. It does not yet model exchange tick/step size, partial fills, order-book impact, liquidation tiers, or exact intrabar ordering of a funding settlement versus a stop within the same 15m candle. It is not a trained or validated profitable strategy. Walk-forward parameter selection and out-of-sample reporting remain subsequent work.
