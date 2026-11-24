@@ -29,7 +29,8 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
  const market::KlineSeries& m15,const market::KlineSeries& h1,const market::KlineSeries& h4) const {
  std::vector<BacktestSignal> out(m15.candles.size());
  if(!m15.isValid()||!h1.isValid()||!h4.isValid()||m15.symbol!=h1.symbol||m15.symbol!=h4.symbol||
-    !config_.h1FastEma||config_.h1SlowEma<=config_.h1FastEma||\n    !config_.h4FastEma||config_.h4SlowEma<=config_.h4FastEma||!config_.pullbackEma||
+    !config_.h1FastEma||config_.h1SlowEma<=config_.h1FastEma||
+    !config_.h4FastEma||config_.h4SlowEma<=config_.h4FastEma||!config_.pullbackEma||
     !config_.atrPeriod||!config_.pullbackLookback||!config_.breakoutLookback||
     config_.atrStopMultiplier<=0||config_.rewardRisk<=0||config_.minAtrPercent<0) return out;
  const auto h1f=ema(h1.candles,config_.trendFastEma),h1s=ema(h1.candles,config_.trendSlowEma);
