@@ -141,7 +141,11 @@ PortfolioBacktestResult PortfolioBacktestEngine::run(
             const bool targetHit = position.side == TradeSide::Long
                 ? candle.high >= position.target : candle.low <= position.target;
             // Conservative OHLC assumption: if both barriers trade in one bar, stop wins.
-            if (stopHit) {\n                const bool gapThroughStop = position.side == TradeSide::Long\n                    ? candle.open < position.stop : candle.open > position.stop;\n                closePosition(candle, gapThroughStop ? candle.open : position.stop, "stop_loss");\n            }
+            if (stopHit) {
+                const bool gapThroughStop = position.side == TradeSide::Long
+                    ? candle.open < position.stop : candle.open > position.stop;
+                closePosition(candle, gapThroughStop ? candle.open : position.stop, "stop_loss");
+            }
             else if (targetHit) closePosition(candle, position.target, "take_profit");
         }
 
