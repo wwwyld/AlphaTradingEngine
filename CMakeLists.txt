@@ -79,3 +79,10 @@ add_executable(funding_rate_tests
 target_include_directories(funding_rate_tests PRIVATE include)
 target_link_libraries(funding_rate_tests PRIVATE CURL::libcurl Threads::Threads)
 add_test(NAME funding_rate_tests COMMAND funding_rate_tests)
+
+add_executable(portfolio_backtest_tests
+  tests/portfolio_backtest_tests.cpp
+  src/research/PortfolioBacktestEngine.cpp
+)
+target_include_directories(portfolio_backtest_tests PRIVATE include)
+add_test(NAME portfolio_backtest_tests COMMAND portfolio_backtest_tests)
