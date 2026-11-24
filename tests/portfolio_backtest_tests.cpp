@@ -32,7 +32,6 @@ int main() {
     if(!funded.valid || funded.totalFunding>=0.0) return 4;
     if(std::abs(funded.totalFunding + 0.05)>1e-9) return 6;
     if(std::abs(funded.finalBalance - 98.95)>1e-9) return 7; // funding applied once, not twice
-    std::cout<<"portfolio backtest tests passed
-";
+    std::cout<<"portfolio backtest tests passed\n";
     return 0;
 }
