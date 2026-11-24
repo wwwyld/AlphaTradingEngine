@@ -25,7 +25,11 @@ No second HTTP stack or JSON package is introduced.
 - `include/market/BinanceKlineClient.h`: public kline client interface.
 - `src/market/BinanceKlineClient.cpp`: REST request, parsing and validation.
 - `include/market/CandleCsvStore.h` / `src/market/CandleCsvStore.cpp`: validated CSV persistence.
-- `tests/market_data_tests.cpp`: deterministic parser, validation, timestamp continuity and CSV round-trip tests.\n- `include/market/FundingRate.h` and `BinanceFundingRateClient.h`: funding-rate domain model and paginated public endpoint client.\n- `src/market/BinanceFundingRateClient.cpp`: historical funding-rate retrieval and validation.\n- `include/market/FundingRateCsvStore.h` / `src/market/FundingRateCsvStore.cpp`: funding-rate CSV persistence.\n- `tests/funding_rate_tests.cpp`: deterministic funding-rate parser and CSV tests.
+- `tests/market_data_tests.cpp`: deterministic parser, validation, timestamp continuity and CSV round-trip tests.
+- `include/market/FundingRate.h` and `BinanceFundingRateClient.h`: funding-rate domain model and paginated public endpoint client.
+- `src/market/BinanceFundingRateClient.cpp`: historical funding-rate retrieval and validation.
+- `include/market/FundingRateCsvStore.h` / `src/market/FundingRateCsvStore.cpp`: funding-rate CSV persistence.
+- `tests/funding_rate_tests.cpp`: deterministic funding-rate parser and CSV tests.
 
 ## Run
 
@@ -37,7 +41,15 @@ cmake --build build -j2
 ctest --test-dir build --output-on-failure
 ```
 
-Download one year of historical candles and funding rates (the default):\n\n```bash\n./build/binance_trader --download-history --history-days=365\n```\n\nThe command pages through Binance USDⓈ-M Futures public endpoints, saves only fully closed candles, rejects fixed-interval timestamp gaps, and writes: `BTCUSDT_15m_history.csv`, `BTCUSDT_1h_history.csv`, `BTCUSDT_4h_history.csv`, and `BTCUSDT_funding_history.csv` under `runtime/market_data/`. No API key or trading permission is used. `--history-days` accepts 1..3650.\n\nThen fetch and persist the latest market snapshot:
+Download one year of historical candles and funding rates (the default):
+
+```bash
+./build/binance_trader --download-history --history-days=365
+```
+
+The command pages through Binance USDⓈ-M Futures public endpoints, saves only fully closed candles, rejects fixed-interval timestamp gaps, and writes: `BTCUSDT_15m_history.csv`, `BTCUSDT_1h_history.csv`, `BTCUSDT_4h_history.csv`, and `BTCUSDT_funding_history.csv` under `runtime/market_data/`. No API key or trading permission is used. `--history-days` accepts 1..3650.
+
+Then fetch and persist the latest market snapshot:
 
 ```bash
 ./build/binance_trader --market-snapshot
@@ -62,12 +74,16 @@ Validation rejects:
 - non-finite or non-positive OHLC values;
 - impossible OHLC relationships;
 - negative volume or trade count;
-- non-increasing open timestamps.\n- missing fixed-interval timestamps in historical 15m, 1h or 4h series.\n\nFunding records preserve the exchange funding timestamp, funding rate and mark price. Funding events are stored separately from candle bars; a later backtest must apply each event only when a position is open at that settlement timestamp.
+- non-increasing open timestamps.
+- missing fixed-interval timestamps in historical 15m, 1h or 4h series.
+
+Funding records preserve the exchange funding timestamp, funding rate and mark price. Funding events are stored separately from candle bars; a later backtest must apply each event only when a position is open at that settlement timestamp.
 
 ## Explicit limitations
 
 - The current client performs REST snapshot retrieval; it is not a streaming market-data service.
-- CSV files are full snapshots, not incremental append logs. Each successful download replaces the corresponding historical file.\n- Funding-rate retrieval is historical data collection only; funding cash flows are not yet applied by a backtest.
+- CSV files are full snapshots, not incremental append logs. Each successful download replaces the corresponding historical file.
+- Funding-rate retrieval is historical data collection only; funding cash flows are not yet applied by a backtest.
 - The existing WebSocket connector is not modified in this phase.
 - The existing Engine::run still contains demonstration ticks; this phase does not claim to replace that loop.
 - HTTP status codes and exchange error bodies are not yet exposed by the existing HttpClient abstraction.
