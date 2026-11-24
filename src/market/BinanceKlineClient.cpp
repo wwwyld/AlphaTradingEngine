@@ -159,7 +159,7 @@ bool KlineSeries::hasContinuousTimestamps() const {
     const std::string countText = interval.substr(0, interval.size() - 1);
     char* end = nullptr;
     const long long count = std::strtoll(countText.c_str(), &end, 10);
-    if (end == countText.c_str() || !end || *end != '\\0' || count <= 0) return false;
+    if (end == countText.c_str() || !end || *end != '\0' || count <= 0) return false;
     std::int64_t unitMs = 0;
     if (unit == 'm') unitMs = 60LL * 1000LL;
     else if (unit == 'h') unitMs = 60LL * 60LL * 1000LL;
