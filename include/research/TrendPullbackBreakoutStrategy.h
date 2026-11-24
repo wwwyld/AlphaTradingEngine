@@ -5,7 +5,9 @@
 #include <vector>
 namespace research {
 struct TrendPullbackBreakoutConfig {
-    std::size_t trendFastEma = 20, trendSlowEma = 50, pullbackEma = 20, atrPeriod = 14;
+    std::size_t h1FastEma = 20, h1SlowEma = 50;
+    std::size_t h4FastEma = 50, h4SlowEma = 200;
+    std::size_t pullbackEma = 20, atrPeriod = 14;
     std::size_t pullbackLookback = 8, breakoutLookback = 20;
     double atrStopMultiplier = 1.5, rewardRisk = 2.0, minAtrPercent = 0.001;
 };
