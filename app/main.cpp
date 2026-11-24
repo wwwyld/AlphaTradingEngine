@@ -5,6 +5,8 @@
 #include "market/CandleCsvStore.h"
 #include "market/BinanceFundingRateClient.h"
 #include "market/FundingRateCsvStore.h"
+#include "research/PortfolioBacktestEngine.h"
+#include "research/TrendPullbackBreakoutStrategy.h"
 #include "utils/Logger.h"
 #include <algorithm>
 #include <array>
@@ -23,6 +25,7 @@ int main(int argc, char** argv)
     bool diagnose = false;
     bool marketSnapshot = false;
     bool downloadHistory = false;
+    bool runBacktest = false;
     std::int64_t historyDays = 365;
 
     for (int i = 1; i < argc; ++i) {
@@ -30,6 +33,7 @@ int main(int argc, char** argv)
         if (arg == "--diagnose") diagnose = true;
         else if (arg == "--market-snapshot") marketSnapshot = true;
         else if (arg == "--download-history") downloadHistory = true;
+        else if (arg == "--backtest") runBacktest = true;
         else if (arg.rfind("--history-days=", 0) == 0) {
             try { historyDays = std::stoll(arg.substr(15)); }
             catch (...) { std::cerr << "invalid --history-days value\n"; return 2; }
@@ -130,6 +134,50 @@ int main(int argc, char** argv)
             }
         }
         return allOk ? 0 : 1;
+    }
+
+    if (runBacktest) {
+        const std::string dataDirectory = "runtime/market_data/";
+        market::KlineSeries m15, h1, h4;
+        market::FundingRateSeries funding;
+        std::string error;
+        if (!market::CandleCsvStore::load(dataDirectory + symbol + "_15m_history.csv", symbol, "15m", m15, error) ||
+            !market::CandleCsvStore::load(dataDirectory + symbol + "_1h_history.csv", symbol, "1h", h1, error) ||
+            !market::CandleCsvStore::load(dataDirectory + symbol + "_4h_history.csv", symbol, "4h", h4, error) ||
+            !market::FundingRateCsvStore::load(dataDirectory + symbol + "_funding_history.csv", symbol, funding, error)) {
+            std::cerr << "[ERROR] cannot load historical data: " << error << "\n";
+            return 1;
+        }
+        if (!m15.hasContinuousTimestamps() || !h1.hasContinuousTimestamps() ||
+            !h4.hasContinuousTimestamps()) {
+            std::cerr << "[ERROR] historical candles contain timestamp gaps\n";
+            return 1;
+        }
+        research::TrendPullbackBreakoutStrategy strategy;
+        const auto signals = strategy.generate(m15, h1, h4);
+        research::PortfolioBacktestConfig config;
+        config.initialBalance = 100.0;
+        config.riskFraction = 0.01;
+        config.maxLeverage = 1.0;
+        config.takerFeeRate = 0.0005;
+        config.slippageBps = 2.0;
+        const auto result = research::PortfolioBacktestEngine(config).run(m15, funding, signals);
+        if (!result.valid) {
+            std::cerr << "[ERROR] backtest failed: " << result.error << "\n";
+            return 1;
+        }
+        std::cout << std::fixed << std::setprecision(4)
+                  << "BTCUSDT trend-pullback-breakout backtest (paper / historical only)\n"
+                  << "Initial balance: " << result.initialBalance << " USDT\n"
+                  << "Final balance: " << result.finalBalance << " USDT\n"
+                  << "Net PnL: " << result.netProfit << " USDT\n"
+                  << "Return: " << result.totalReturn * 100.0 << "%\n"
+                  << "Trades: " << result.trades << " | Win rate: " << result.winRate * 100.0 << "%\n"
+                  << "Profit factor: " << result.profitFactor << " | Payoff ratio: " << result.payoffRatio << "\n"
+                  << "Max drawdown (mark-to-market): " << result.maxDrawdown * 100.0 << "%\n"
+                  << "Fees: " << result.totalFees << " USDT | Funding cash flow: " << result.totalFunding << " USDT\n"
+                  << "Assumptions: risk 1%, leverage cap 1x, taker fee 5 bps/side, slippage 2 bps/side\n";
+        return 0;
     }
 
     if (marketSnapshot) {
