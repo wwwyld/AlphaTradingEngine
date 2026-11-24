@@ -49,12 +49,12 @@ add_test(NAME account_tests COMMAND account_tests)
 
 add_executable(execution_tests tests/execution_tests.cpp)
 target_include_directories(execution_tests PRIVATE include)
-target_link_libraries(execution_tests PRIVATE CURL::libcurl)
 add_test(NAME execution_tests COMMAND execution_tests)
 
 add_executable(market_data_tests
   tests/market_data_tests.cpp
   src/market/BinanceKlineClient.cpp
+  src/market/CandleCsvStore.cpp
   src/utils/HttpClient.cpp
 )
 target_include_directories(market_data_tests PRIVATE include)
