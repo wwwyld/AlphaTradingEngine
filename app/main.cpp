@@ -7,6 +7,7 @@
 #include "market/FundingRateCsvStore.h"
 #include "research/PortfolioBacktestEngine.h"
 #include "research/TrendPullbackBreakoutStrategy.h"
+#include "research/WalkForwardTrainer.h"
 #include "utils/Logger.h"
 #include <algorithm>
 #include <array>
@@ -26,6 +27,7 @@ int main(int argc, char** argv)
     bool marketSnapshot = false;
     bool downloadHistory = false;
     bool runBacktest = false;
+    bool runWalkForward = false;
     std::int64_t historyDays = 365;
 
     for (int i = 1; i < argc; ++i) {
@@ -34,6 +36,7 @@ int main(int argc, char** argv)
         else if (arg == "--market-snapshot") marketSnapshot = true;
         else if (arg == "--download-history") downloadHistory = true;
         else if (arg == "--backtest") runBacktest = true;
+        else if (arg == "--walk-forward") runWalkForward = true;
         else if (arg.rfind("--history-days=", 0) == 0) {
             try { historyDays = std::stoll(arg.substr(15)); }
             catch (...) { std::cerr << "invalid --history-days value\n"; return 2; }
@@ -134,6 +137,63 @@ int main(int argc, char** argv)
             }
         }
         return allOk ? 0 : 1;
+    }
+
+    if (runWalkForward) {
+        const std::string dataDirectory = "runtime/market_data/";
+        market::KlineSeries m15, h1, h4;
+        market::FundingRateSeries funding;
+        std::string error;
+        if (!market::CandleCsvStore::load(dataDirectory + symbol + "_15m_history.csv", symbol, "15m", m15, error) ||
+            !market::CandleCsvStore::load(dataDirectory + symbol + "_1h_history.csv", symbol, "1h", h1, error) ||
+            !market::CandleCsvStore::load(dataDirectory + symbol + "_4h_history.csv", symbol, "4h", h4, error) ||
+            !market::FundingRateCsvStore::load(dataDirectory + symbol + "_funding_history.csv", symbol, funding, error)) {
+            std::cerr << "[ERROR] cannot load historical data: " << error << "\n";
+            return 1;
+        }
+        if (!m15.hasContinuousTimestamps() || !h1.hasContinuousTimestamps() || !h4.hasContinuousTimestamps()) {
+            std::cerr << "[ERROR] historical candles contain timestamp gaps\n";
+            return 1;
+        }
+        research::WalkForwardTrainerConfig trainerConfig;
+        trainerConfig.trainBars = 180 * 96;
+        trainerConfig.testBars = 30 * 96;
+        trainerConfig.stepBars = 30 * 96;
+        trainerConfig.minimumTrainTrades = 8;
+        research::PortfolioBacktestConfig backtestConfig;
+        backtestConfig.initialBalance = 100.0;
+        backtestConfig.riskFraction = 0.01;
+        backtestConfig.maxLeverage = 1.0;
+        backtestConfig.takerFeeRate = 0.0005;
+        backtestConfig.slippageBps = 2.0;
+        const auto result = research::WalkForwardTrainer(trainerConfig).run(m15, h1, h4, funding, backtestConfig);
+        if (!result.valid) {
+            std::cerr << "[ERROR] walk-forward training failed: " << result.error << "\n";
+            return 1;
+        }
+        std::cout << std::fixed << std::setprecision(4)
+                  << "BTCUSDT rolling walk-forward (out-of-sample only)\n"
+                  << "Train: 180 days | Test: 30 days | Step: 30 days\n";
+        for (std::size_t i = 0; i < result.folds.size(); ++i) {
+            const auto& fold = result.folds[i];
+            std::cout << "Fold " << (i + 1)
+                      << " | breakout=" << fold.selected.breakoutLookback
+                      << " ATR-stop=" << fold.selected.atrStopMultiplier
+                      << " RR=" << fold.selected.rewardRisk
+                      << " | train PF=" << fold.train.profitFactor
+                      << " train DD=" << fold.train.maxDrawdown * 100.0 << "%"
+                      << " | OOS return=" << fold.test.totalReturn * 100.0 << "%"
+                      << " OOS trades=" << fold.test.trades
+                      << " OOS PF=" << fold.test.profitFactor
+                      << " OOS DD=" << fold.test.maxDrawdown * 100.0 << "%\n";
+        }
+        std::cout << "Initial OOS equity: " << result.initialBalance << " USDT\n"
+                  << "Final compounded OOS equity: " << result.finalBalance << " USDT\n"
+                  << "Compounded OOS return: " << (result.finalBalance / result.initialBalance - 1.0) * 100.0 << "%\n"
+                  << "OOS trades: " << result.outOfSampleTrades
+                  << " | Worst fold OOS drawdown: " << result.maxOutOfSampleDrawdown * 100.0 << "%\n"
+                  << "Training score: log(PF)*0.5 + return*0.25 - drawdown*1.5; candidates with fewer than 8 trades, PF<=1 or non-positive return are rejected.\n";
+        return 0;
     }
 
     if (runBacktest) {
