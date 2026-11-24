@@ -106,6 +106,10 @@ add_executable(walk_forward_trainer_tests
   src/research/WalkForwardTrainer.cpp
   src/research/PortfolioBacktestEngine.cpp
   src/research/TrendPullbackBreakoutStrategy.cpp
+  src/market/BinanceKlineClient.cpp
+  src/market/BinanceFundingRateClient.cpp
+  src/utils/HttpClient.cpp
 )
 target_include_directories(walk_forward_trainer_tests PRIVATE include)
+target_link_libraries(walk_forward_trainer_tests PRIVATE CURL::libcurl Threads::Threads)
 add_test(NAME walk_forward_trainer_tests COMMAND walk_forward_trainer_tests)
