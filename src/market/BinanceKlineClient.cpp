@@ -197,7 +197,7 @@ bool BinanceKlineClient::parseResponse(const std::string& json,
 
     std::vector<std::string> rows;
     if (!splitRows(json, rows)) {
-        error = "invalid Binance kline JSON array";
+        error = "invalid Binance kline JSON array; response prefix: " + json.substr(0, 240);
         return false;
     }
 
