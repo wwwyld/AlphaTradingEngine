@@ -247,4 +247,71 @@ KlineFetchResult BinanceKlineClient::fetch(const std::string& symbol,
     return result;
 }
 
+
+KlineFetchResult BinanceKlineClient::fetchHistorical(const std::string& symbol,
+                                                       const std::string& interval,
+                                                       std::int64_t startTimeMs,
+                                                       std::int64_t endTimeMs) const {
+    KlineFetchResult result;
+    if (!validSymbol(symbol) || !supportedInterval(interval) ||
+        startTimeMs < 0 || endTimeMs <= startTimeMs) {
+        result.error = "invalid historical request range";
+        return result;
+    }
+
+    constexpr std::size_t pageLimit = 1500;
+    constexpr std::size_t maxPages = 10000;
+    std::int64_t cursor = startTimeMs;
+    result.series.symbol = symbol;
+    result.series.interval = interval;
+
+    for (std::size_t page = 0; page < maxPages && cursor <= endTimeMs; ++page) {
+        const std::string url = "https://fapi.binance.com/fapi/v1/klines?symbol=" +
+            symbol + "&interval=" + interval + "&startTime=" +
+            std::to_string(cursor) + "&endTime=" + std::to_string(endTimeMs) +
+            "&limit=" + std::to_string(pageLimit);
+        const std::string response = HttpClient::get(url);
+        if (response.empty()) {
+            result.error = "empty response while downloading historical klines at cursor " +
+                           std::to_string(cursor);
+            return result;
+        }
+
+        KlineSeries pageSeries;
+        std::string parseError;
+        if (!parseResponse(response, symbol, interval, pageSeries, parseError)) {
+            result.error = "historical kline page parse failed: " + parseError;
+            return result;
+        }
+
+        const auto previousSize = result.series.candles.size();
+        for (const auto& candle : pageSeries.candles) {
+            if (candle.openTimeMs < startTimeMs || candle.openTimeMs > endTimeMs) continue;
+            if (!result.series.candles.empty() &&
+                candle.openTimeMs <= result.series.candles.back().openTimeMs) continue;
+            result.series.candles.push_back(candle);
+        }
+        if (result.series.candles.size() == previousSize) break;
+
+        const auto lastOpenTime = result.series.candles.back().openTimeMs;
+        if (lastOpenTime >= endTimeMs || pageSeries.candles.size() < pageLimit) break;
+        if (lastOpenTime == std::numeric_limits<std::int64_t>::max()) {
+            result.error = "historical pagination timestamp overflow";
+            return result;
+        }
+        cursor = lastOpenTime + 1;
+    }
+
+    if (result.series.candles.empty()) {
+        result.error = "no historical klines returned for requested range";
+        return result;
+    }
+    if (!result.series.isValid()) {
+        result.error = "historical kline series failed validation";
+        return result;
+    }
+    result.ok = true;
+    return result;
+}
+
 } // namespace market
