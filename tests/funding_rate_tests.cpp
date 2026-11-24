@@ -14,6 +14,9 @@ int main() {
     if (market::BinanceFundingRateClient::parseResponse("{}", "BTCUSDT", bad, error)) return 3;
     const std::string path = "funding_rate_test.csv";
     if (!market::FundingRateCsvStore::save(path, series, error)) return 4;
+    market::FundingRateSeries loaded;
+    if (!market::FundingRateCsvStore::load(path, "BTCUSDT", loaded, error)) return 5;
+    if (loaded.rates.size() != series.rates.size()) return 6;
     std::remove(path.c_str());
     std::cout << "funding rate tests passed\n"; return 0;
 }
