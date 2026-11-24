@@ -29,7 +29,15 @@ No second HTTP stack or JSON package is introduced.
 
 ## Run
 
-After building the existing project, run:
+Build and run the unit tests:
+
+```bash
+cmake -S . -B build
+cmake --build build -j2
+ctest --test-dir build --output-on-failure
+```
+
+Then fetch and persist the market snapshot:
 
 ```bash
 ./build/binance_trader --market-snapshot
