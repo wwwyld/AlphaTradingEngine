@@ -2,8 +2,10 @@
 #include "core/Engine.h"
 #include "core/RunMode.h"
 #include "market/BinanceKlineClient.h"
+#include "market/CandleCsvStore.h"
 #include "utils/Logger.h"
 #include <array>
+#include <filesystem>
 #include <iomanip>
 #include <iostream>
 
@@ -37,6 +39,14 @@ int main(int argc, char** argv)
         market::BinanceKlineClient client;
         const std::array<std::string, 3> intervals{{"15m", "1h", "4h"}};
         bool allOk = true;
+        const std::string dataDirectory = "runtime/market_data";
+        std::error_code directoryError;
+        std::filesystem::create_directories(dataDirectory, directoryError);
+        if (directoryError) {
+            std::cerr << "[ERROR] cannot create " << dataDirectory
+                      << ": " << directoryError.message() << "\n";
+            return 1;
+        }
 
         std::cout << "Public Binance USD-M Futures market snapshot\n"
                   << "Symbol: " << symbol << "\n"
@@ -51,12 +61,20 @@ int main(int argc, char** argv)
             }
 
             const auto& latest = result.series.candles.back();
+            const std::string csvPath = dataDirectory + "/" + symbol + "_" + interval + ".csv";
+            std::string saveError;
+            if (!market::CandleCsvStore::save(csvPath, result.series, saveError)) {
+                allOk = false;
+                std::cerr << "[ERROR] " << interval << " persistence: " << saveError << "\n";
+                continue;
+            }
             std::cout << std::fixed << std::setprecision(2)
                       << "[OK] " << interval
                       << " candles=" << result.series.candles.size()
                       << " latest_close=" << latest.close
                       << " volume=" << latest.volume
-                      << " close_time_ms=" << latest.closeTimeMs << "\n";
+                      << " close_time_ms=" << latest.closeTimeMs
+                      << " saved=" << csvPath << "\n";
         }
         return allOk ? 0 : 1;
     }
