@@ -48,8 +48,12 @@ target_include_directories(ai_foundation_tests PRIVATE include)
 target_link_libraries(ai_foundation_tests PRIVATE Threads::Threads)
 add_test(NAME ai_foundation_tests COMMAND ai_foundation_tests)
 
-add_executable(account_tests tests/account_tests.cpp)
+add_executable(account_tests
+  tests/account_tests.cpp
+  src/core/EventBus.cpp
+)
 target_include_directories(account_tests PRIVATE include)
+target_link_libraries(account_tests PRIVATE Threads::Threads)
 add_test(NAME account_tests COMMAND account_tests)
 
 add_executable(execution_tests tests/execution_tests.cpp)
