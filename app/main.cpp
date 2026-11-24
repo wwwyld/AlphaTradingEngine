@@ -110,18 +110,18 @@ int main(int argc, char** argv)
         const auto funding = fundingClient.fetchHistorical(symbol, startTimeMs, endTimeMs);
         if (!funding.ok) {
             allOk = false;
-            std::cerr << "[ERROR] funding rates: " << funding.error << "\\n";
+            std::cerr << "[ERROR] funding rates: " << funding.error << "\n";
         } else {
             const std::string fundingPath = dataDirectory + "/" + symbol + "_funding_history.csv";
             std::string fundingSaveError;
             if (!market::FundingRateCsvStore::save(fundingPath, funding.series, fundingSaveError)) {
                 allOk = false;
-                std::cerr << "[ERROR] funding persistence: " << fundingSaveError << "\\n";
+                std::cerr << "[ERROR] funding persistence: " << fundingSaveError << "\n";
             } else {
                 std::cout << "[OK] funding_rates=" << funding.series.rates.size()
                           << " first_time_ms=" << funding.series.rates.front().fundingTimeMs
                           << " last_time_ms=" << funding.series.rates.back().fundingTimeMs
-                          << " saved=" << fundingPath << "\\n";
+                          << " saved=" << fundingPath << "\n";
             }
         }
         return allOk ? 0 : 1;
