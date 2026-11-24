@@ -3,6 +3,8 @@
 #include "core/RunMode.h"
 #include "market/BinanceKlineClient.h"
 #include "market/CandleCsvStore.h"
+#include "market/BinanceFundingRateClient.h"
+#include "market/FundingRateCsvStore.h"
 #include "utils/Logger.h"
 #include <algorithm>
 #include <array>
@@ -103,6 +105,24 @@ int main(int argc, char** argv)
                       << " first_open_ms=" << candles.front().openTimeMs
                       << " last_close_ms=" << candles.back().closeTimeMs
                       << " saved=" << csvPath << "\n";
+        }
+        market::BinanceFundingRateClient fundingClient;
+        const auto funding = fundingClient.fetchHistorical(symbol, startTimeMs, endTimeMs);
+        if (!funding.ok) {
+            allOk = false;
+            std::cerr << "[ERROR] funding rates: " << funding.error << "\\n";
+        } else {
+            const std::string fundingPath = dataDirectory + "/" + symbol + "_funding_history.csv";
+            std::string fundingSaveError;
+            if (!market::FundingRateCsvStore::save(fundingPath, funding.series, fundingSaveError)) {
+                allOk = false;
+                std::cerr << "[ERROR] funding persistence: " << fundingSaveError << "\\n";
+            } else {
+                std::cout << "[OK] funding_rates=" << funding.series.rates.size()
+                          << " first_time_ms=" << funding.series.rates.front().fundingTimeMs
+                          << " last_time_ms=" << funding.series.rates.back().fundingTimeMs
+                          << " saved=" << fundingPath << "\\n";
+            }
         }
         return allOk ? 0 : 1;
     }
