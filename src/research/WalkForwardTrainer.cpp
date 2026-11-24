@@ -62,8 +62,8 @@ WalkForwardTrainingResult WalkForwardTrainer::run(const market::KlineSeries& m15
   auto testConfig=base;testConfig.initialBalance=equity;
   fold.test=PortfolioBacktestEngine(testConfig).run(testBars,testFunding,sliceSignals(testSignals,testStart,testEnd));
   if(!fold.test.valid){out.error="out-of-sample backtest failed";return out;}
+  for(const double marked:fold.test.equityCurve){peak=std::max(peak,marked);if(peak>0.0)out.maxOutOfSampleDrawdown=std::max(out.maxOutOfSampleDrawdown,(peak-marked)/peak);}
   equity=fold.test.finalBalance;peak=std::max(peak,equity);
-  out.maxOutOfSampleDrawdown=std::max(out.maxOutOfSampleDrawdown,fold.test.maxDrawdown);
   out.outOfSampleTrades+=fold.test.trades;
   out.folds.push_back(fold);
  }
