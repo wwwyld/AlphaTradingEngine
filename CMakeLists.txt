@@ -36,11 +36,16 @@ add_executable(core_tests
   src/utils/Signer.cpp
 )
 target_include_directories(core_tests PRIVATE include)
-target_link_libraries(core_tests PRIVATE CURL::libcurl OpenSSL::Crypto)
+target_link_libraries(core_tests PRIVATE CURL::libcurl OpenSSL::Crypto Threads::Threads)
 add_test(NAME core_tests COMMAND core_tests)
 
-add_executable(ai_foundation_tests tests/ai_foundation_tests.cpp)
+add_executable(ai_foundation_tests
+  tests/ai_foundation_tests.cpp
+  src/organization/AgentManager.cpp
+  src/organization/TaskScheduler.cpp
+)
 target_include_directories(ai_foundation_tests PRIVATE include)
+target_link_libraries(ai_foundation_tests PRIVATE Threads::Threads)
 add_test(NAME ai_foundation_tests COMMAND ai_foundation_tests)
 
 add_executable(account_tests tests/account_tests.cpp)
@@ -58,5 +63,5 @@ add_executable(market_data_tests
   src/utils/HttpClient.cpp
 )
 target_include_directories(market_data_tests PRIVATE include)
-target_link_libraries(market_data_tests PRIVATE CURL::libcurl)
+target_link_libraries(market_data_tests PRIVATE CURL::libcurl Threads::Threads)
 add_test(NAME market_data_tests COMMAND market_data_tests)
