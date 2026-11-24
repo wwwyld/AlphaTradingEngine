@@ -112,3 +112,18 @@ The initial execution model is deliberately conservative:
 - Drawdown is marked to market at candle closes.
 
 This is a deterministic paper backtest engine, not an order router. It does not yet model exchange tick/step size, partial fills, order-book impact, liquidation tiers, or exact intrabar ordering of a funding settlement versus a stop within the same 15m candle. It is not a trained or validated profitable strategy. Walk-forward parameter selection and out-of-sample reporting remain subsequent work.
+
+
+## Rolling walk-forward parameter training (phase 3)
+
+After downloading at least 210 days of complete history, run:
+
+```bash
+./build/binance_trader --walk-forward
+```
+
+The default schedule uses a 180-day rolling training window, a 30-day out-of-sample test window, and a 30-day step. For each fold it evaluates 27 combinations of breakout lookback (12/20/32 bars), ATR stop multiplier (1.25/1.5/2.0), and reward/risk target (1.5/2.0/2.5). The trend filters remain fixed at 1h EMA 20/50 and 4h EMA 50/200.
+
+Candidate selection uses training data only. Candidates with fewer than 8 trades, non-positive training return, or profit factor no greater than 1 are rejected. The score is 0.5*log(min(PF,5)) + 0.25*return - 1.5*max_drawdown. The selected candidate is then evaluated on the following untouched 30-day segment. Out-of-sample equity is compounded across sequential test folds.
+
+This is a first deterministic grid-search baseline, not an exhaustive optimizer. The final fold outputs and the number of completed folds must be reviewed; a fold with no qualifying candidate fails the run rather than silently substituting parameters. The current training process does not yet produce confidence intervals, bootstrap significance, or a separate final holdout beyond the rolling out-of-sample windows.
