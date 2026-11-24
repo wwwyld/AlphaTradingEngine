@@ -28,6 +28,7 @@ struct KlineSeries {
     std::vector<Candle> candles;
 
     bool isValid() const;
+    bool hasContinuousTimestamps() const;
 };
 
 } // namespace market
