@@ -69,3 +69,13 @@ add_executable(market_data_tests
 target_include_directories(market_data_tests PRIVATE include)
 target_link_libraries(market_data_tests PRIVATE CURL::libcurl Threads::Threads)
 add_test(NAME market_data_tests COMMAND market_data_tests)
+
+add_executable(funding_rate_tests
+  tests/funding_rate_tests.cpp
+  src/market/BinanceFundingRateClient.cpp
+  src/market/FundingRateCsvStore.cpp
+  src/utils/HttpClient.cpp
+)
+target_include_directories(funding_rate_tests PRIVATE include)
+target_link_libraries(funding_rate_tests PRIVATE CURL::libcurl Threads::Threads)
+add_test(NAME funding_rate_tests COMMAND funding_rate_tests)
