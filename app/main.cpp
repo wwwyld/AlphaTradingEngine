@@ -5,6 +5,9 @@
 #include "market/CandleCsvStore.h"
 #include "utils/Logger.h"
 #include <array>
+#include <chrono>
+#include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
@@ -16,11 +19,22 @@ int main(int argc, char** argv)
     RunMode runMode = RunMode::PAPER;
     bool diagnose = false;
     bool marketSnapshot = false;
+    bool downloadHistory = false;
+    std::int64_t historyDays = 365;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         if (arg == "--diagnose") diagnose = true;
         else if (arg == "--market-snapshot") marketSnapshot = true;
+        else if (arg == "--download-history") downloadHistory = true;
+        else if (arg.rfind("--history-days=", 0) == 0) {
+            try { historyDays = std::stoll(arg.substr(15)); }
+            catch (...) { std::cerr << "invalid --history-days value\\n"; return 2; }
+            if (historyDays < 1 || historyDays > 3650) {
+                std::cerr << "--history-days must be between 1 and 3650\\n";
+                return 2;
+            }
+        }
         else if (arg.rfind("--symbol=", 0) == 0) symbol = arg.substr(9);
         else if (arg.rfind("--profile=", 0) == 0) profile = arg.substr(10);
         else if (arg.rfind("--run-mode=", 0) == 0) {
@@ -33,6 +47,63 @@ int main(int argc, char** argv)
             }
             runMode = parsed.value();
         }
+    }
+
+
+    if (downloadHistory) {
+        market::BinanceKlineClient client;
+        const std::array<std::string, 3> intervals{{"15m", "1h", "4h"}};
+        const auto now = std::chrono::system_clock::now().time_since_epoch();
+        const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
+        const std::int64_t endTimeMs = nowMs;
+        const std::int64_t startTimeMs = endTimeMs - historyDays * 24LL * 60LL * 60LL * 1000LL;
+        const std::string dataDirectory = "runtime/market_data";
+        std::error_code directoryError;
+        std::filesystem::create_directories(dataDirectory, directoryError);
+        if (directoryError) {
+            std::cerr << "[ERROR] cannot create " << dataDirectory
+                      << ": " << directoryError.message() << "\\n";
+            return 1;
+        }
+
+        std::cout << "Binance USD-M Futures historical data download\\n"
+                  << "Symbol: " << symbol << "\\n"
+                  << "Requested days: " << historyDays << "\\n"
+                  << "Only fully closed candles will be persisted.\\n";
+
+        bool allOk = true;
+        for (const auto& interval : intervals) {
+            auto result = client.fetchHistorical(symbol, interval, startTimeMs, endTimeMs);
+            if (!result.ok) {
+                allOk = false;
+                std::cerr << "[ERROR] " << interval << ": " << result.error << "\\n";
+                continue;
+            }
+
+            auto& candles = result.series.candles;
+            candles.erase(std::remove_if(candles.begin(), candles.end(),
+                [nowMs](const market::Candle& candle) { return candle.closeTimeMs >= nowMs; }),
+                candles.end());
+            if (candles.empty()) {
+                allOk = false;
+                std::cerr << "[ERROR] " << interval << ": no fully closed candles in range\\n";
+                continue;
+            }
+
+            const std::string csvPath = dataDirectory + "/" + symbol + "_" + interval + "_history.csv";
+            std::string saveError;
+            if (!market::CandleCsvStore::save(csvPath, result.series, saveError)) {
+                allOk = false;
+                std::cerr << "[ERROR] " << interval << " persistence: " << saveError << "\\n";
+                continue;
+            }
+            std::cout << "[OK] " << interval
+                      << " candles=" << candles.size()
+                      << " first_open_ms=" << candles.front().openTimeMs
+                      << " last_close_ms=" << candles.back().closeTimeMs
+                      << " saved=" << csvPath << "\\n";
+        }
+        return allOk ? 0 : 1;
     }
 
     if (marketSnapshot) {
