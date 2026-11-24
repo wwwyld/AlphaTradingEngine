@@ -33,8 +33,8 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
     !config_.h4FastEma||config_.h4SlowEma<=config_.h4FastEma||!config_.pullbackEma||
     !config_.atrPeriod||!config_.pullbackLookback||!config_.breakoutLookback||
     config_.atrStopMultiplier<=0||config_.rewardRisk<=0||config_.minAtrPercent<0) return out;
- const auto h1f=ema(h1.candles,config_.trendFastEma),h1s=ema(h1.candles,config_.trendSlowEma);
- const auto h4f=ema(h4.candles,config_.trendFastEma),h4s=ema(h4.candles,config_.trendSlowEma);
+ const auto h1f=ema(h1.candles,config_.h1FastEma),h1s=ema(h1.candles,config_.h1SlowEma);
+ const auto h4f=ema(h4.candles,config_.h4FastEma),h4s=ema(h4.candles,config_.h4SlowEma);
  const auto m15e=ema(m15.candles,config_.pullbackEma),m15a=atr(m15.candles,config_.atrPeriod);
  std::size_t p1=0,p4=0;
  for(std::size_t i=0;i<m15.candles.size();++i){
