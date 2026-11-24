@@ -1,6 +1,8 @@
 #include "market/BinanceKlineClient.h"
+#include "market/CandleCsvStore.h"
 
 #include <cmath>
+#include <cstdio>
 #include <iostream>
 #include <string>
 
@@ -28,6 +30,21 @@ int main() {
     const std::string badOhlc =
         "[[1000,\"100\",\"98\",\"99\",\"101\",\"1\",1999,\"100\",1,\"0.5\",\"50\",\"0\"]]";
     if (market::BinanceKlineClient::parseResponse(badOhlc, "BTCUSDT", "15m", invalid, error)) return 7;
+
+    const std::string csvPath = "market_data_roundtrip_test.csv";
+    if (!market::CandleCsvStore::save(csvPath, series, error)) {
+        std::cerr << "CSV save failed: " << error << "\n";
+        return 8;
+    }
+    market::KlineSeries loaded;
+    if (!market::CandleCsvStore::load(csvPath, "BTCUSDT", "15m", loaded, error)) {
+        std::cerr << "CSV load failed: " << error << "\n";
+        std::remove(csvPath.c_str());
+        return 9;
+    }
+    std::remove(csvPath.c_str());
+    if (loaded.candles.size() != series.candles.size()) return 10;
+    if (std::fabs(loaded.candles[1].close - series.candles[1].close) > 1e-12) return 11;
 
     std::cout << "market data tests passed\n";
     return 0;
