@@ -30,9 +30,9 @@ int main(int argc, char** argv)
         else if (arg == "--download-history") downloadHistory = true;
         else if (arg.rfind("--history-days=", 0) == 0) {
             try { historyDays = std::stoll(arg.substr(15)); }
-            catch (...) { std::cerr << "invalid --history-days value\\n"; return 2; }
+            catch (...) { std::cerr << "invalid --history-days value\n"; return 2; }
             if (historyDays < 1 || historyDays > 3650) {
-                std::cerr << "--history-days must be between 1 and 3650\\n";
+                std::cerr << "--history-days must be between 1 and 3650\n";
                 return 2;
             }
         }
@@ -63,21 +63,21 @@ int main(int argc, char** argv)
         std::filesystem::create_directories(dataDirectory, directoryError);
         if (directoryError) {
             std::cerr << "[ERROR] cannot create " << dataDirectory
-                      << ": " << directoryError.message() << "\\n";
+                      << ": " << directoryError.message() << "\n";
             return 1;
         }
 
-        std::cout << "Binance USD-M Futures historical data download\\n"
-                  << "Symbol: " << symbol << "\\n"
-                  << "Requested days: " << historyDays << "\\n"
-                  << "Only fully closed candles will be persisted.\\n";
+        std::cout << "Binance USD-M Futures historical data download\n"
+                  << "Symbol: " << symbol << "\n"
+                  << "Requested days: " << historyDays << "\n"
+                  << "Only fully closed candles will be persisted.\n";
 
         bool allOk = true;
         for (const auto& interval : intervals) {
             auto result = client.fetchHistorical(symbol, interval, startTimeMs, endTimeMs);
             if (!result.ok) {
                 allOk = false;
-                std::cerr << "[ERROR] " << interval << ": " << result.error << "\\n";
+                std::cerr << "[ERROR] " << interval << ": " << result.error << "\n";
                 continue;
             }
 
@@ -87,7 +87,7 @@ int main(int argc, char** argv)
                 candles.end());
             if (candles.empty()) {
                 allOk = false;
-                std::cerr << "[ERROR] " << interval << ": no fully closed candles in range\\n";
+                std::cerr << "[ERROR] " << interval << ": no fully closed candles in range\n";
                 continue;
             }
 
@@ -95,14 +95,14 @@ int main(int argc, char** argv)
             std::string saveError;
             if (!market::CandleCsvStore::save(csvPath, result.series, saveError)) {
                 allOk = false;
-                std::cerr << "[ERROR] " << interval << " persistence: " << saveError << "\\n";
+                std::cerr << "[ERROR] " << interval << " persistence: " << saveError << "\n";
                 continue;
             }
             std::cout << "[OK] " << interval
                       << " candles=" << candles.size()
                       << " first_open_ms=" << candles.front().openTimeMs
                       << " last_close_ms=" << candles.back().closeTimeMs
-                      << " saved=" << csvPath << "\\n";
+                      << " saved=" << csvPath << "\n";
         }
         return allOk ? 0 : 1;
     }
