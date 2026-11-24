@@ -90,3 +90,13 @@ add_executable(portfolio_backtest_tests
 target_include_directories(portfolio_backtest_tests PRIVATE include)
 target_link_libraries(portfolio_backtest_tests PRIVATE CURL::libcurl Threads::Threads)
 add_test(NAME portfolio_backtest_tests COMMAND portfolio_backtest_tests)
+
+add_executable(trend_strategy_tests
+  tests/trend_strategy_tests.cpp
+  src/research/TrendPullbackBreakoutStrategy.cpp
+  src/market/BinanceKlineClient.cpp
+  src/utils/HttpClient.cpp
+)
+target_include_directories(trend_strategy_tests PRIVATE include)
+target_link_libraries(trend_strategy_tests PRIVATE CURL::libcurl Threads::Threads)
+add_test(NAME trend_strategy_tests COMMAND trend_strategy_tests)
