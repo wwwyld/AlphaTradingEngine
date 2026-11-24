@@ -62,6 +62,8 @@ jobs:
           cmake --build build --parallel 2
 
       - name: Download public Binance history
+        run: echo "Starting public Binance history retrieval (paper only)"
+      - name: Fetch historical market data
         env:
           HISTORY_DAYS: ${{ inputs.history_days || '365' }}
         run: |
