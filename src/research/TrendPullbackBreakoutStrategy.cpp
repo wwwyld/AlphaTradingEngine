@@ -43,7 +43,8 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
     const market::KlineSeries& h4) const {
     std::vector<BacktestSignal> signals(m15.candles.size());
     if (!m15.isValid() || !h1.isValid() || !h4.isValid() ||
-        m15.symbol != h1.symbol || m15.symbol != h4.symbol ||\n        m15.interval != "15m" || h1.interval != "1h" || h4.interval != "4h" ||
+        m15.symbol != h1.symbol || m15.symbol != h4.symbol ||
+        m15.interval != "15m" || h1.interval != "1h" || h4.interval != "4h" ||
         config_.trendFastEma == 0 || config_.trendSlowEma <= config_.trendFastEma ||
         config_.pullbackEma == 0 || config_.atrPeriod == 0 ||
         config_.pullbackLookback == 0 || config_.breakoutLookback == 0 ||
