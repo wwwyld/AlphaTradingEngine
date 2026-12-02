@@ -13,7 +13,9 @@ PositionSizeResult RiskManager::calculatePositionSize(double entryPrice, double 
     if (!std::isfinite(config.accountEquity) || config.accountEquity <= 0.0 ||
         !std::isfinite(config.maxLeverage) || config.maxLeverage <= 0.0 ||
         !std::isfinite(config.maxRiskPerTrade) || config.maxRiskPerTrade <= 0.0 ||
+        !std::isfinite(config.takerFeeRate) || !std::isfinite(config.slippageRate) ||
         config.takerFeeRate < 0.0 || config.slippageRate < 0.0 ||
+        !std::isfinite(config.maxAbsPositionQty) || !std::isfinite(config.maxOrderNotional) ||
         config.maxAbsPositionQty <= 0.0 || config.maxOrderNotional <= 0.0) {
         return {false, 0.0, 0.0, 0.0, "invalid risk configuration"};
     }
@@ -63,8 +65,24 @@ RiskDecision RiskManager::evaluate(const Signal& signal,
         return {false, "hold signal"};
     }
 
-    if (signal.qty <= 0.0 || currentPrice <= 0.0) {
+    if (!std::isfinite(signal.qty) || !std::isfinite(currentPrice) ||
+        signal.qty <= 0.0 || currentPrice <= 0.0) {
         return {false, "invalid quantity or price"};
+    }
+
+    const double side = (signal.action == SignalAction::BUY) ? 1.0 : -1.0;
+    const double projected = currentPositionQty + side * signal.qty;
+    const bool increasesExposure = std::abs(projected) > std::abs(currentPositionQty) + 1e-12;
+    if (increasesExposure) {
+        if (!std::isfinite(signal.stopPrice) || signal.stopPrice <= 0.0 ||
+            (signal.action == SignalAction::BUY && signal.stopPrice >= currentPrice) ||
+            (signal.action == SignalAction::SELL && signal.stopPrice <= currentPrice)) {
+            return {false, "opening order requires a valid protective stop"};
+        }
+        const auto sizing = calculatePositionSize(currentPrice, signal.stopPrice);
+        if (!sizing.approved || signal.qty > sizing.quantity + 1e-12) {
+            return {false, sizing.approved ? "per-trade risk budget exceeded" : sizing.reason};
+        }
     }
 
     pruneOrderWindow(nowEpochSec);
@@ -72,15 +90,14 @@ RiskDecision RiskManager::evaluate(const Signal& signal,
         return {false, "order rate limit exceeded"};
     }
 
-    const double side = (signal.action == SignalAction::BUY) ? 1.0 : -1.0;
-    const double projected = currentPositionQty + side * signal.qty;
     if (std::abs(projected) > config.maxAbsPositionQty) {
         return {false, "position limit exceeded"};
     }
 
     const double notional = signal.qty * currentPrice;
-    if (notional > config.maxOrderNotional) {
-        return {false, "order notional limit exceeded"};
+    if (notional > config.maxOrderNotional ||
+        notional > config.accountEquity * config.maxLeverage) {
+        return {false, "order notional/leverage limit exceeded"};
     }
 
     orderTimes.push_back(nowEpochSec);
