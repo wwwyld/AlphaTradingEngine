@@ -35,6 +35,36 @@ public:
     bool connected = false;
 };
 
+
+int testStopDistancePositionSizing() {
+    RiskConfig cfg;
+    cfg.accountEquity = 100.0;
+    cfg.maxLeverage = 1.0;
+    cfg.maxRiskPerTrade = 1.0;
+    cfg.maxAbsPositionQty = 0.0015;
+    cfg.maxOrderNotional = 100.0;
+    cfg.takerFeeRate = 0.0004;
+    cfg.slippageRate = 0.0002;
+    RiskManager risk(cfg);
+
+    const auto sized = risk.calculatePositionSize(65000.0, 64500.0);
+    if (!sized.approved) return 1;
+    if (sized.quantity <= 0.0 || sized.quantity > 0.0015 + 1e-12) return 2;
+    if (sized.notional > 100.0 + 1e-9) return 3;
+    if (sized.estimatedMaxLoss > 1.0 + 1e-9) return 4;
+
+    const auto invalid = risk.calculatePositionSize(65000.0, 65000.0);
+    if (invalid.approved) return 5;
+    const auto invalidPrice = risk.calculatePositionSize(0.0, 64500.0);
+    if (invalidPrice.approved) return 6;
+
+    // A wider stop must not increase position size.
+    const auto widerStop = risk.calculatePositionSize(65000.0, 64000.0);
+    if (!widerStop.approved || widerStop.quantity >= sized.quantity) return 7;
+
+    return 0;
+}
+
 int testRiskManager() {
     RiskManager risk(RiskConfig{0.01, 100.0, 2, 2, 50.0});
 
@@ -392,7 +422,7 @@ int main() {
         std::cerr << "testRunModeAndPermissionGate failed: " << rc << "\\n";
         return rc;
     }
-    if (int rc = testRiskManager(); rc != 0) {
+    if (int rc = testStopDistancePositionSizing(); rc != 0) {\n        std::cerr << "testStopDistancePositionSizing failed: " << rc << "\\n";\n        return rc;\n    }\n    if (int rc = testRiskManager(); rc != 0) {
         std::cerr << "testRiskManager failed: " << rc << "\n";
         return rc;
     }
