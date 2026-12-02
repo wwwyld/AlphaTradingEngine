@@ -8,7 +8,7 @@ int main() {
     const std::string one=R"([[0,"100","102","99","101","3",59999,"0",10,"1","0","0"]])";
     auto parsed=BinanceKlineParser::parse(one,"BTCUSDT","1m",60001);
     assert(parsed.ok()); assert(parsed.series.candles.size()==1);
-    assert(parsed.series.candles[0].close==101.0);
+    assert(parsed.series.candles[0].close==101.0);\n    assert(parsed.series.interval=="1m");
     const std::string pretty=R"([
       [0, "100", "102", "99", "101", "3", 59999, "0", 10, "1", "0", "0"]
     ])";
