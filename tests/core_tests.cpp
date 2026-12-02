@@ -336,6 +336,7 @@ int testRiskConfigLoader() {
 
 
 int testRunModeAndPermissionGate() {
+    if (liveTradingSupported()) return 6;
     if (runModeFromString("paper") != RunMode::PAPER) return 1;
     if (runModeFromString("live_trade") != RunMode::LIVE_TRADE) return 2;
     if (tryParseRunMode("bad_mode").has_value()) return 5;
@@ -375,6 +376,10 @@ int testRiskConfigLoaderProfile() {
     return 0;
 }
 int main() {
+    if (int rc = testRunModeAndPermissionGate(); rc != 0) {
+        std::cerr << "testRunModeAndPermissionGate failed: " << rc << "\\n";
+        return rc;
+    }
     if (int rc = testRiskManager(); rc != 0) {
         std::cerr << "testRiskManager failed: " << rc << "\n";
         return rc;
