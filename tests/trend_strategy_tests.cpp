@@ -19,7 +19,7 @@ market::Candle makeCandle(long long openTime, long long duration,
 void buildTrendingData(market::KlineSeries& m15,
                        market::KlineSeries& h1,
                        market::KlineSeries& h4) {
-    m15.symbol = h1.symbol = h4.symbol = "BTCUSDT";
+    m15.symbol = h1.symbol = h4.symbol = "BTCUSDT";\n    m15.interval = "15m"; h1.interval = "1h"; h4.interval = "4h";
     for (int i = 0; i < 1200; ++i) {
         const double close = 100.0 + 0.1 * i;
         m15.candles.push_back(makeCandle(
@@ -48,7 +48,7 @@ void buildTrendingData(market::KlineSeries& m15,
 int main() {
     // Insufficient history must not produce trades.
     market::KlineSeries shortM15, shortH1, shortH4;
-    shortM15.symbol = shortH1.symbol = shortH4.symbol = "BTCUSDT";
+    shortM15.symbol = shortH1.symbol = shortH4.symbol = "BTCUSDT";\n    shortM15.interval = "15m"; shortH1.interval = "1h"; shortH4.interval = "4h";
     for (int i = 0; i < 30; ++i) {
         const double close = 100.0 + i;
         shortM15.candles.push_back(makeCandle(i * 900000LL, 900000LL,
