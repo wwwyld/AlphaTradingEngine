@@ -1,4 +1,5 @@
 #include "exchange/FuturesAPI.h"
+#include "core/RunMode.h"
 #include "utils/HttpClient.h"
 #include "utils/Signer.h"
 #include "utils/SimpleJson.h"
@@ -55,6 +56,8 @@ std::string FuturesAPI::getOrderRaw(const std::string& symbol, long long orderId
 
 
 std::string FuturesAPI::placeMarketOrderRaw(const std::string& symbol, const std::string& side, double qty, const std::string& clientOrderId) const {
+    // Defense in depth: reject direct exchange writes even if a caller bypasses Engine.
+    if (!liveTradingSupported()) return R"({"error":"LIVE_TRADING_DISABLED"})";
     const auto server = getServerTime();
     const auto serverTime = SimpleJson::extractInt64(server, "serverTime");
     if (!serverTime.has_value()) {

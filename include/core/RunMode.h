@@ -9,6 +9,10 @@ enum class RunMode {
     LIVE_TRADE
 };
 
+// Fail closed: the current Engine still uses synthetic market data.
+// Enable only after a verified live feed and end-to-end safety tests exist.
+inline constexpr bool liveTradingSupported() { return false; }
+
 inline std::string runModeToString(RunMode mode) {
     switch (mode) {
         case RunMode::PAPER: return "paper";

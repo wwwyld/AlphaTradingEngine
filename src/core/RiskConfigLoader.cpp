@@ -41,6 +41,16 @@ RiskConfig RiskConfigLoader::loadFromFile(const std::string& path, const RiskCon
             iss >> cfg.maxConsecutiveLosses;
         } else if (key == "max_daily_loss") {
             iss >> cfg.maxDailyLoss;
+        } else if (key == "account_equity") {
+            iss >> cfg.accountEquity;
+        } else if (key == "max_leverage") {
+            iss >> cfg.maxLeverage;
+        } else if (key == "max_risk_per_trade") {
+            iss >> cfg.maxRiskPerTrade;
+        } else if (key == "taker_fee_rate") {
+            iss >> cfg.takerFeeRate;
+        } else if (key == "slippage_rate") {
+            iss >> cfg.slippageRate;
         }
     }
 
@@ -56,7 +66,12 @@ RiskConfig RiskConfigLoader::loadFromProfile(const std::string& profile,
         cfg.maxOrderNotional == defaults.maxOrderNotional &&
         cfg.maxOrdersPerMinute == defaults.maxOrdersPerMinute &&
         cfg.maxConsecutiveLosses == defaults.maxConsecutiveLosses &&
-        cfg.maxDailyLoss == defaults.maxDailyLoss) {
+        cfg.maxDailyLoss == defaults.maxDailyLoss &&
+        cfg.accountEquity == defaults.accountEquity &&
+        cfg.maxLeverage == defaults.maxLeverage &&
+        cfg.maxRiskPerTrade == defaults.maxRiskPerTrade &&
+        cfg.takerFeeRate == defaults.takerFeeRate &&
+        cfg.slippageRate == defaults.slippageRate) {
         return loadFromFile(configRoot + "/risk.conf", defaults);
     }
     return cfg;

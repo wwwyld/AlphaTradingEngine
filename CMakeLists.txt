@@ -39,14 +39,49 @@ target_include_directories(core_tests PRIVATE include)
 target_link_libraries(core_tests PRIVATE CURL::libcurl OpenSSL::Crypto)
 add_test(NAME core_tests COMMAND core_tests)
 
-add_executable(ai_foundation_tests tests/ai_foundation_tests.cpp)
+add_executable(ai_foundation_tests
+  tests/ai_foundation_tests.cpp
+  src/organization/TaskScheduler.cpp
+)
 target_include_directories(ai_foundation_tests PRIVATE include)
 add_test(NAME ai_foundation_tests COMMAND ai_foundation_tests)
 
-add_executable(account_tests tests/account_tests.cpp)
+add_executable(account_tests
+  tests/account_tests.cpp
+  src/core/EventBus.cpp
+)
 target_include_directories(account_tests PRIVATE include)
 add_test(NAME account_tests COMMAND account_tests)
 
 add_executable(execution_tests tests/execution_tests.cpp)
 target_include_directories(execution_tests PRIVATE include)
 add_test(NAME execution_tests COMMAND execution_tests)
+
+add_executable(engine_safety_tests
+  tests/engine_safety_tests.cpp
+  ${SOURCES}
+)
+target_include_directories(engine_safety_tests PRIVATE include)
+target_link_libraries(engine_safety_tests
+  PRIVATE
+    CURL::libcurl
+    OpenSSL::SSL
+    OpenSSL::Crypto
+    Threads::Threads
+)
+add_test(NAME engine_safety_tests COMMAND engine_safety_tests)
+
+add_executable(trend_strategy_tests
+  tests/trend_strategy_tests.cpp
+  src/research/TrendPullbackBreakoutStrategy.cpp
+  src/strategies/TrendStrategyAdapter.cpp
+)
+target_include_directories(trend_strategy_tests PRIVATE include)
+add_test(NAME trend_strategy_tests COMMAND trend_strategy_tests)
+
+add_executable(binance_kline_tests
+  tests/binance_kline_tests.cpp
+  src/market/BinanceKlineParser.cpp
+)
+target_include_directories(binance_kline_tests PRIVATE include)
+add_test(NAME binance_kline_tests COMMAND binance_kline_tests)

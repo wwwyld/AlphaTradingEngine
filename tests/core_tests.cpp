@@ -35,6 +35,36 @@ public:
     bool connected = false;
 };
 
+
+int testStopDistancePositionSizing() {
+    RiskConfig cfg;
+    cfg.accountEquity = 100.0;
+    cfg.maxLeverage = 1.0;
+    cfg.maxRiskPerTrade = 1.0;
+    cfg.maxAbsPositionQty = 0.0015;
+    cfg.maxOrderNotional = 100.0;
+    cfg.takerFeeRate = 0.0004;
+    cfg.slippageRate = 0.0002;
+    RiskManager risk(cfg);
+
+    const auto sized = risk.calculatePositionSize(65000.0, 64500.0);
+    if (!sized.approved) return 1;
+    if (sized.quantity <= 0.0 || sized.quantity > 0.0015 + 1e-12) return 2;
+    if (sized.notional > 100.0 + 1e-9) return 3;
+    if (sized.estimatedMaxLoss > 1.0 + 1e-9) return 4;
+
+    const auto invalid = risk.calculatePositionSize(65000.0, 65000.0);
+    if (invalid.approved) return 5;
+    const auto invalidPrice = risk.calculatePositionSize(0.0, 64500.0);
+    if (invalidPrice.approved) return 6;
+
+    // A wider stop must not increase position size.
+    const auto widerStop = risk.calculatePositionSize(65000.0, 64000.0);
+    if (!widerStop.approved || widerStop.quantity >= sized.quantity) return 7;
+
+    return 0;
+}
+
 int testRiskManager() {
     RiskManager risk(RiskConfig{0.01, 100.0, 2, 2, 50.0});
 
@@ -42,19 +72,42 @@ int testRiskManager() {
     auto d1 = risk.evaluate(hold, 65000.0, 0.0, 1000);
     if (d1.approved) return 1;
 
+    Signal noStop{"BTCUSDT", SignalAction::BUY, 1.0, 0.001, ""};
+    auto missingStop = risk.evaluate(noStop, 65000.0, 0.0, 1000);
+    if (missingStop.approved ||
+        missingStop.reason != "opening order requires a valid protective stop") return 9;
+
+    Signal reversal{"BTCUSDT", SignalAction::SELL, 1.0, 0.031, "cross through flat"};
+    auto reversalWithoutStop = risk.evaluate(reversal, 65000.0, 0.03, 1000);
+    if (reversalWithoutStop.approved ||
+        reversalWithoutStop.reason != "opening order requires a valid protective stop") return 12;
+
     Signal oversize{"BTCUSDT", SignalAction::BUY, 1.0, 0.02, ""};
+    oversize.stopPrice = 64000.0;
     auto d2 = risk.evaluate(oversize, 65000.0, 0.0, 1001);
     if (d2.approved || d2.reason != "position limit exceeded") return 2;
 
     Signal ok{"BTCUSDT", SignalAction::BUY, 1.0, 0.001, ""};
+    ok.stopPrice = 64500.0;
     auto d3 = risk.evaluate(ok, 65000.0, 0.0, 1002);
     if (!d3.approved) return 3;
 
     auto d4 = risk.evaluate(ok, 65000.0, 0.001, 1003);
     if (!d4.approved) return 4;
 
+    Signal tooRisky{"BTCUSDT", SignalAction::BUY, 1.0, 0.001, ""};
+    tooRisky.stopPrice = 60000.0;
+    auto riskBudgetReject = risk.evaluate(tooRisky, 65000.0, 0.0, 1003);
+    if (riskBudgetReject.approved ||
+        riskBudgetReject.reason != "per-trade risk budget exceeded") return 10;
+
     auto d5 = risk.evaluate(ok, 65000.0, 0.002, 1004);
     if (d5.approved || d5.reason != "order rate limit exceeded") return 5;
+
+    RiskManager closeRisk(RiskConfig{0.01, 100.0, 10, 2, 50.0});
+    Signal reduce{"BTCUSDT", SignalAction::SELL, 1.0, 0.02, "reduce-only"};
+    auto reduceDecision = closeRisk.evaluate(reduce, 65000.0, 0.03, 1005);
+    if (!reduceDecision.approved) return 11;
 
     risk.recordTradePnl(-30.0);
     risk.recordTradePnl(-25.0);
@@ -298,6 +351,13 @@ int testBufferedReplayOrderingDuringSwitch() {
     return 0;
 }
 
+int testFuturesApiLiveWriteDisabled() {
+    FuturesAPI api("test-key", "test-secret");
+    const auto response = api.placeMarketOrderRaw("BTCUSDT", "BUY", 0.001);
+    if (response.find("LIVE_TRADING_DISABLED") == std::string::npos) return 1;
+    return 0;
+}
+
 int testExchangeReportParsing() {
     FuturesAPI api("k", "s");
     const std::string raw = R"({"orderId":42,"symbol":"BTCUSDT","side":"BUY","executedQty":"0.250","avgPrice":"65010.5","status":"PARTIALLY_FILLED"})";
@@ -336,13 +396,19 @@ int testRiskConfigLoader() {
 
 
 int testRunModeAndPermissionGate() {
+    if (liveTradingSupported()) return 6;
     if (runModeFromString("paper") != RunMode::PAPER) return 1;
     if (runModeFromString("live_trade") != RunMode::LIVE_TRADE) return 2;
     if (tryParseRunMode("bad_mode").has_value()) return 5;
     TradePermissionGate paperGate(RunMode::PAPER);
     if (paperGate.allowWrite()) return 3;
+    TradePermissionGate shadowGate(RunMode::SHADOW);
+    if (shadowGate.allowWrite()) return 4;
+    TradePermissionGate readOnlyGate(RunMode::LIVE_READONLY);
+    if (readOnlyGate.allowWrite()) return 5;
     TradePermissionGate liveGate(RunMode::LIVE_TRADE);
-    if (!liveGate.allowWrite()) return 4;
+    if (liveGate.allowWrite()) return 7;
+    if (liveGate.denyReason().find("mode=live_trade") == std::string::npos) return 8;
     return 0;
 }
 
@@ -375,6 +441,14 @@ int testRiskConfigLoaderProfile() {
     return 0;
 }
 int main() {
+    if (int rc = testRunModeAndPermissionGate(); rc != 0) {
+        std::cerr << "testRunModeAndPermissionGate failed: " << rc << "\\n";
+        return rc;
+    }
+    if (int rc = testStopDistancePositionSizing(); rc != 0) {
+        std::cerr << "testStopDistancePositionSizing failed: " << rc << "\\n";
+        return rc;
+    }
     if (int rc = testRiskManager(); rc != 0) {
         std::cerr << "testRiskManager failed: " << rc << "\n";
         return rc;
@@ -401,6 +475,10 @@ int main() {
     }
     if (int rc = testBufferedReplayOrderingDuringSwitch(); rc != 0) {
         std::cerr << "testBufferedReplayOrderingDuringSwitch failed: " << rc << "\n";
+        return rc;
+    }
+    if (int rc = testFuturesApiLiveWriteDisabled(); rc != 0) {
+        std::cerr << "testFuturesApiLiveWriteDisabled failed: " << rc << "\\n";
         return rc;
     }
     if (int rc = testExchangeReportParsing(); rc != 0) {
