@@ -56,3 +56,17 @@ add_test(NAME account_tests COMMAND account_tests)
 add_executable(execution_tests tests/execution_tests.cpp)
 target_include_directories(execution_tests PRIVATE include)
 add_test(NAME execution_tests COMMAND execution_tests)
+
+add_executable(engine_safety_tests
+  tests/engine_safety_tests.cpp
+  ${SOURCES}
+)
+target_include_directories(engine_safety_tests PRIVATE include)
+target_link_libraries(engine_safety_tests
+  PRIVATE
+    CURL::libcurl
+    OpenSSL::SSL
+    OpenSSL::Crypto
+    Threads::Threads
+)
+add_test(NAME engine_safety_tests COMMAND engine_safety_tests)
