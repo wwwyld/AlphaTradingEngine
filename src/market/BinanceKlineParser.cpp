@@ -9,7 +9,7 @@ namespace market {
 namespace {
 bool splitRows(const std::string& s, std::vector<std::vector<std::string>>& rows) {
     std::size_t i=0;
-    auto ws=[&](){ while(i<s.size() && (s[i]==' '||s[i]=='\\n'||s[i]=='\\r'||s[i]=='\\t')) ++i; };
+    auto ws=[&](){ while(i<s.size() && (s[i]==' '||s[i]=='\n'||s[i]=='\r'||s[i]=='\t')) ++i; };
     ws(); if(i>=s.size() || s[i++]!='[') return false;
     while(true) {
         ws(); if(i<s.size() && s[i]==']') { ++i; break; }
@@ -30,7 +30,7 @@ bool splitRows(const std::string& s, std::vector<std::vector<std::string>>& rows
                 if(!closed) return false;
             } else {
                 const auto begin=i;
-                while(i<s.size() && s[i]!=',' && s[i]!=']' && s[i]!=' ' && s[i]!='\\n' && s[i]!='\\r' && s[i]!='\\t') ++i;
+                while(i<s.size() && s[i]!=',' && s[i]!=']' && s[i]!=' ' && s[i]!='\n' && s[i]!='\r' && s[i]!='\t') ++i;
                 if(begin==i) return false;
                 token=s.substr(begin,i-begin);
             }
