@@ -342,8 +342,13 @@ int testRunModeAndPermissionGate() {
     if (tryParseRunMode("bad_mode").has_value()) return 5;
     TradePermissionGate paperGate(RunMode::PAPER);
     if (paperGate.allowWrite()) return 3;
+    TradePermissionGate shadowGate(RunMode::SHADOW);
+    if (shadowGate.allowWrite()) return 4;
+    TradePermissionGate readOnlyGate(RunMode::LIVE_READONLY);
+    if (readOnlyGate.allowWrite()) return 5;
     TradePermissionGate liveGate(RunMode::LIVE_TRADE);
-    if (!liveGate.allowWrite()) return 4;
+    if (liveGate.allowWrite()) return 7;
+    if (liveGate.denyReason().find("mode=live_trade") == std::string::npos) return 8;
     return 0;
 }
 
