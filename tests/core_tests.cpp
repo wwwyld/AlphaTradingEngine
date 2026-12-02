@@ -83,7 +83,7 @@ int testRiskManager() {
     if (d2.approved || d2.reason != "position limit exceeded") return 2;
 
     Signal ok{"BTCUSDT", SignalAction::BUY, 1.0, 0.001, ""};
-    ok.stopPrice = 64000.0;
+    ok.stopPrice = 64500.0;
     auto d3 = risk.evaluate(ok, 65000.0, 0.0, 1002);
     if (!d3.approved) return 3;
 
