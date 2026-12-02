@@ -1,4 +1,5 @@
-#include "research/TrendPullbackBreakoutStrategy.h"\n#include "strategies/TrendStrategyAdapter.h"
+#include "research/TrendPullbackBreakoutStrategy.h"
+#include "strategies/TrendStrategyAdapter.h"
 #include <cmath>
 #include <iostream>
 
