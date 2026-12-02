@@ -72,16 +72,29 @@ int testRiskManager() {
     auto d1 = risk.evaluate(hold, 65000.0, 0.0, 1000);
     if (d1.approved) return 1;
 
+    Signal noStop{"BTCUSDT", SignalAction::BUY, 1.0, 0.001, ""};
+    auto missingStop = risk.evaluate(noStop, 65000.0, 0.0, 1000);
+    if (missingStop.approved ||
+        missingStop.reason != "opening order requires a valid protective stop") return 9;
+
     Signal oversize{"BTCUSDT", SignalAction::BUY, 1.0, 0.02, ""};
+    oversize.stopPrice = 64000.0;
     auto d2 = risk.evaluate(oversize, 65000.0, 0.0, 1001);
     if (d2.approved || d2.reason != "position limit exceeded") return 2;
 
     Signal ok{"BTCUSDT", SignalAction::BUY, 1.0, 0.001, ""};
+    ok.stopPrice = 64000.0;
     auto d3 = risk.evaluate(ok, 65000.0, 0.0, 1002);
     if (!d3.approved) return 3;
 
     auto d4 = risk.evaluate(ok, 65000.0, 0.001, 1003);
     if (!d4.approved) return 4;
+
+    Signal tooRisky{"BTCUSDT", SignalAction::BUY, 1.0, 0.001, ""};
+    tooRisky.stopPrice = 60000.0;
+    auto riskBudgetReject = risk.evaluate(tooRisky, 65000.0, 0.0, 1003);
+    if (riskBudgetReject.approved ||
+        riskBudgetReject.reason != "per-trade risk budget exceeded") return 10;
 
     auto d5 = risk.evaluate(ok, 65000.0, 0.002, 1004);
     if (d5.approved || d5.reason != "order rate limit exceeded") return 5;
