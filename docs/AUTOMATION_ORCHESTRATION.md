@@ -60,15 +60,15 @@
 - [x] 固定模拟/实盘安全约束。
 - [x] CI 构建基线通过：主程序及全部测试目标编译成功，CTest 5/5 通过。
 - [ ] 阶段 0 完整基线审计通过（仍需完成源码/配置/功能清单复核）。
-- [ ] 阶段 1 安全隔离完整验收（已完成 Engine 启动前 fail-closed、统一写权限门禁和集成测试；仍需逐一审查所有交易所写调用路径）。
+- [ ] 阶段 1 安全隔离完整验收（已完成 Engine 启动前 fail-closed、统一写权限门禁、FuturesAPI 直接下单接口 fail-closed 和集成测试；仍需进行最终代码路径复核）。
 
 ### 最近一次验证记录
 
 - 分支：`automation/phase-orchestration-20261203`
-- 提交：`43a8e9835aadcbfbbbeb20dac8cf1f970dc4aa5e`
+- 提交：`178a9e7d2ce8813a024247e0cbe04c9aa16a28e9`
 - GitHub Actions：成功（构建全部目标 + CTest 5/5）。
-- 验证链接：https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/46965536042
-- 安全测试：以 `LIVE_TRADE` 模式启动 Engine 时，只产生 `LIVE_TRADING_DISABLED` 风险事件并立即退出；不会进入模拟行情循环或下单分支。
+- 验证链接：https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/46966132277
+- 安全测试：以 `LIVE_TRADE` 模式启动 Engine 时，只产生 `LIVE_TRADING_DISABLED` 风险事件并立即退出；不会进入模拟行情循环或下单分支；直接调用 FuturesAPI 下单接口也会返回 LIVE_TRADING_DISABLED。
 - 限制：此验证不代表策略收益、真实行情接入或实盘交易已完成。
 
 ## 后续扩展
