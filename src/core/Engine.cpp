@@ -99,7 +99,7 @@ void Engine::run()
         const bool increasesExposure = signal.action != SignalAction::HOLD &&
             std::abs(projectedPosition) > std::abs(currentPosition) + 1e-12;
         if (increasesExposure) {
-            const double entryPrice = signal.entryPrice > 0.0 ? signal.entryPrice : tick.markPrice;
+            const double entryPrice = tick.markPrice;
             if (!std::isfinite(signal.stopPrice) || signal.stopPrice <= 0.0 ||
                 (signal.action == SignalAction::BUY && signal.stopPrice >= entryPrice) ||
                 (signal.action == SignalAction::SELL && signal.stopPrice <= entryPrice)) {
