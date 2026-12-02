@@ -74,6 +74,7 @@ add_test(NAME engine_safety_tests COMMAND engine_safety_tests)
 add_executable(trend_strategy_tests
   tests/trend_strategy_tests.cpp
   src/research/TrendPullbackBreakoutStrategy.cpp
+  src/strategies/TrendStrategyAdapter.cpp
 )
 target_include_directories(trend_strategy_tests PRIVATE include)
 add_test(NAME trend_strategy_tests COMMAND trend_strategy_tests)
