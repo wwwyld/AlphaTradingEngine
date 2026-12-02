@@ -99,6 +99,11 @@ int testRiskManager() {
     auto d5 = risk.evaluate(ok, 65000.0, 0.002, 1004);
     if (d5.approved || d5.reason != "order rate limit exceeded") return 5;
 
+    RiskManager closeRisk(RiskConfig{0.01, 100.0, 10, 2, 50.0});
+    Signal reduce{"BTCUSDT", SignalAction::SELL, 1.0, 0.02, "reduce-only"};
+    auto reduceDecision = closeRisk.evaluate(reduce, 65000.0, 0.03, 1005);
+    if (!reduceDecision.approved) return 11;
+
     risk.recordTradePnl(-30.0);
     risk.recordTradePnl(-25.0);
     if (!risk.isHalted()) return 6;
