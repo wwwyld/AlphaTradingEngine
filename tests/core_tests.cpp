@@ -422,7 +422,11 @@ int main() {
         std::cerr << "testRunModeAndPermissionGate failed: " << rc << "\\n";
         return rc;
     }
-    if (int rc = testStopDistancePositionSizing(); rc != 0) {\n        std::cerr << "testStopDistancePositionSizing failed: " << rc << "\\n";\n        return rc;\n    }\n    if (int rc = testRiskManager(); rc != 0) {
+    if (int rc = testStopDistancePositionSizing(); rc != 0) {
+        std::cerr << "testStopDistancePositionSizing failed: " << rc << "\\n";
+        return rc;
+    }
+    if (int rc = testRiskManager(); rc != 0) {
         std::cerr << "testRiskManager failed: " << rc << "\n";
         return rc;
     }
