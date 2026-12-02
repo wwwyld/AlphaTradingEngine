@@ -13,4 +13,8 @@ struct Signal {
     double confidence = 0.0;
     double qty = 0.0;
     std::string reason;
+    // Required for any order that increases absolute exposure.
+    double entryPrice = 0.0;
+    double stopPrice = 0.0;
+    double takeProfit = 0.0;
 };
