@@ -18,6 +18,7 @@ struct Candle {
 
 struct KlineSeries {
     std::string symbol;
+    std::string interval;
     std::vector<Candle> candles;
 
     bool isValid() const
