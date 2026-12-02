@@ -83,9 +83,11 @@ KlineParseResult BinanceKlineParser::parse(const std::string& json,const std::st
         if(!integer(r[0],c.openTimeMs) || !number(r[1],c.open) || !number(r[2],c.high) ||
            !number(r[3],c.low) || !number(r[4],c.close) || !number(r[5],c.volume) ||
            !integer(r[6],c.closeTimeMs)) { result.error="invalid numeric kline field"; return result; }
-        if(c.openTimeMs<0 || c.openTimeMs > std::numeric_limits<long long>::max() - (intervalMs - 1) ||\n           c.openTimeMs%intervalMs!=0 ||
+        if(c.openTimeMs<0 || c.openTimeMs > std::numeric_limits<long long>::max() - (intervalMs - 1) ||
+           c.openTimeMs%intervalMs!=0 ||
            c.closeTimeMs!=c.openTimeMs+intervalMs-1 ||
-           (previousOpen>=0 && (previousOpen > std::numeric_limits<long long>::max() - intervalMs ||\n                                c.openTimeMs<=previousOpen || c.openTimeMs!=previousOpen+intervalMs))) {
+           (previousOpen>=0 && (previousOpen > std::numeric_limits<long long>::max() - intervalMs ||
+                                c.openTimeMs<=previousOpen || c.openTimeMs!=previousOpen+intervalMs))) {
             result.error="kline timestamps are invalid, duplicated, or non-contiguous"; return result;
         }
         if(!std::isfinite(c.open)||!std::isfinite(c.high)||!std::isfinite(c.low)||
