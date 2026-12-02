@@ -10,7 +10,7 @@ int main() {
     assert(parsed.ok()); assert(parsed.series.candles.size()==1);
     assert(parsed.series.candles[0].close==101.0);
 
-    auto unfinished=BinanceKlineParser::parse(one,"BTCUSDT","1m",60000);
+    auto unfinished=BinanceKlineParser::parse(one,"BTCUSDT","1m",59999);
     assert(!unfinished.ok()); // closeTime must be strictly earlier than now
 
     const std::string incompleteLast=R"([[0,"100","102","99","101","3",59999,"0",10,"1","0","0"],[60000,"101","103","100","102","2",119999,"0",8,"1","0","0"]])";
