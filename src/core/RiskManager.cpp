@@ -65,16 +65,17 @@ RiskDecision RiskManager::evaluate(const Signal& signal,
         return {false, "hold signal"};
     }
 
-    if (!std::isfinite(signal.qty) || !std::isfinite(currentPrice) ||
+    if (!std::isfinite(signal.qty) || !std::isfinite(currentPrice) || !std::isfinite(currentPositionQty) ||
         signal.qty <= 0.0 || currentPrice <= 0.0) {
         return {false, "invalid quantity or price"};
     }
 
     const double side = (signal.action == SignalAction::BUY) ? 1.0 : -1.0;
     const double projected = currentPositionQty + side * signal.qty;
-    const bool increasesExposure = std::abs(projected) > std::abs(currentPositionQty) + 1e-12;
-    const bool reducingExposure = std::abs(projected) < std::abs(currentPositionQty) - 1e-12 &&
-        (std::abs(projected) <= 1e-12 || projected * currentPositionQty > 0.0);
+    // Opposite-side orders that cross through flat also open new exposure.
+    const bool increasesExposure = currentPositionQty * side >= -1e-12 ||
+        signal.qty > std::abs(currentPositionQty) + 1e-12;
+    const bool reducingExposure = !increasesExposure;
     if (increasesExposure && std::abs(projected) > config.maxAbsPositionQty) {
         return {false, "position limit exceeded"};
     }
