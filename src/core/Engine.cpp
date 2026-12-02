@@ -4,6 +4,8 @@
 #include "core/RiskConfigLoader.h"
 #include "utils/SimpleJson.h"
 #include <chrono>
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <thread>
 #include <vector>
@@ -90,7 +92,34 @@ void Engine::run()
 
         auto signalOpt = strategy.onMarketData(tick);
         if (!signalOpt.has_value()) continue;
-        const auto& signal = signalOpt.value();
+        Signal signal = signalOpt.value();
+        const double currentPosition = execution.positionQty();
+        const double side = signal.action == SignalAction::BUY ? 1.0 : -1.0;
+        const double projectedPosition = currentPosition + side * signal.qty;
+        const bool increasesExposure = signal.action != SignalAction::HOLD &&
+            std::abs(projectedPosition) > std::abs(currentPosition) + 1e-12;
+        if (increasesExposure) {
+            const double entryPrice = signal.entryPrice > 0.0 ? signal.entryPrice : tick.markPrice;
+            if (!std::isfinite(signal.stopPrice) || signal.stopPrice <= 0.0 ||
+                (signal.action == SignalAction::BUY && signal.stopPrice >= entryPrice) ||
+                (signal.action == SignalAction::SELL && signal.stopPrice <= entryPrice)) {
+                engineMetrics.riskRejections++;
+                eventBus.publish({EventType::RISK, signal.symbol,
+                    "RISK_REJECT|reason=opening_signal_missing_or_invalid_stop|traceId=" + traceId,
+                    tick.markPrice, signal.qty, tick.timestamp});
+                continue;
+            }
+            const auto sizing = riskManager.calculatePositionSize(entryPrice, signal.stopPrice);
+            if (!sizing.approved) {
+                engineMetrics.riskRejections++;
+                eventBus.publish({EventType::RISK, signal.symbol,
+                    "RISK_REJECT|reason=" + sizing.reason + "|traceId=" + traceId,
+                    tick.markPrice, signal.qty, tick.timestamp});
+                continue;
+            }
+            signal.qty = std::min(signal.qty > 0.0 ? signal.qty : sizing.quantity, sizing.quantity);
+            signal.entryPrice = entryPrice;
+        }
         const std::string signalAction = signal.action == SignalAction::BUY ? "BUY" : (signal.action == SignalAction::SELL ? "SELL" : "HOLD");
         eventBus.publish({EventType::SIGNAL, signal.symbol, signalAction + "|traceId=" + traceId, tick.markPrice, signal.qty, tick.timestamp});
 
