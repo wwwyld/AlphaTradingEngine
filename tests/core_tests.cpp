@@ -298,6 +298,13 @@ int testBufferedReplayOrderingDuringSwitch() {
     return 0;
 }
 
+int testFuturesApiLiveWriteDisabled() {
+    FuturesAPI api("test-key", "test-secret");
+    const auto response = api.placeMarketOrderRaw("BTCUSDT", "BUY", 0.001);
+    if (response.find("LIVE_TRADING_DISABLED") == std::string::npos) return 1;
+    return 0;
+}
+
 int testExchangeReportParsing() {
     FuturesAPI api("k", "s");
     const std::string raw = R"({"orderId":42,"symbol":"BTCUSDT","side":"BUY","executedQty":"0.250","avgPrice":"65010.5","status":"PARTIALLY_FILLED"})";
@@ -411,6 +418,10 @@ int main() {
     }
     if (int rc = testBufferedReplayOrderingDuringSwitch(); rc != 0) {
         std::cerr << "testBufferedReplayOrderingDuringSwitch failed: " << rc << "\n";
+        return rc;
+    }
+    if (int rc = testFuturesApiLiveWriteDisabled(); rc != 0) {
+        std::cerr << "testFuturesApiLiveWriteDisabled failed: " << rc << "\\n";
         return rc;
     }
     if (int rc = testExchangeReportParsing(); rc != 0) {
