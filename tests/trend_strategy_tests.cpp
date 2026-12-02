@@ -1,4 +1,4 @@
-#include "research/TrendPullbackBreakoutStrategy.h"
+#include "research/TrendPullbackBreakoutStrategy.h"\n#include "strategies/TrendStrategyAdapter.h"
 #include <cmath>
 #include <iostream>
 
@@ -80,6 +80,15 @@ int main() {
     const double risk = m15.candles.back().close - breakout.stopLoss;
     const double reward = breakout.takeProfit - m15.candles.back().close;
     if (std::abs(reward / risk - 2.0) > 1e-9) return 8;
+    const auto executionSignals = strategies::TrendStrategyAdapter::generate(m15, h1, h4);
+    if (executionSignals.size() != m15.candles.size()) return 12;
+    const auto& executionSignal = executionSignals.back();
+    if (executionSignal.symbol != "BTCUSDT" ||
+        executionSignal.action != SignalAction::BUY ||
+        executionSignal.entryPrice != m15.candles.back().close ||
+        executionSignal.stopPrice != breakout.stopLoss ||
+        executionSignal.takeProfit != breakout.takeProfit ||
+        executionSignal.qty != 0.0) return 13;
 
     // Higher-timeframe candles that close after the execution candle must not
     // alter that candle's signal (no future higher-timeframe leakage).
