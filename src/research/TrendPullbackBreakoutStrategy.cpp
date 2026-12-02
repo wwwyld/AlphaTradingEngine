@@ -101,3 +101,5 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
     }
     return signals;
 }
+
+} // namespace research
