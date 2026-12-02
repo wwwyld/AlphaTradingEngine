@@ -77,3 +77,10 @@ add_executable(trend_strategy_tests
 )
 target_include_directories(trend_strategy_tests PRIVATE include)
 add_test(NAME trend_strategy_tests COMMAND trend_strategy_tests)
+
+add_executable(binance_kline_tests
+  tests/binance_kline_tests.cpp
+  src/market/BinanceKlineParser.cpp
+)
+target_include_directories(binance_kline_tests PRIVATE include)
+add_test(NAME binance_kline_tests COMMAND binance_kline_tests)
