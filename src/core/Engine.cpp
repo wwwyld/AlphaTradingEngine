@@ -95,7 +95,6 @@ void Engine::run()
         Signal signal = signalOpt.value();
         const double currentPosition = execution.positionQty();
         const double side = signal.action == SignalAction::BUY ? 1.0 : -1.0;
-        const double projectedPosition = currentPosition + side * signal.qty;
         const bool increasesExposure = signal.action != SignalAction::HOLD &&
             (currentPosition * side >= -1e-12 ||
              signal.qty > std::abs(currentPosition) + 1e-12);
