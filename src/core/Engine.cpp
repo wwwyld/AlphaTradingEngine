@@ -117,7 +117,7 @@ void Engine::run()
                     tick.markPrice, signal.qty, tick.timestamp});
                 continue;
             }
-            signal.qty = std::min(signal.qty > 0.0 ? signal.qty : sizing.quantity, sizing.quantity);
+            signal.qty = sizing.quantity;
             signal.entryPrice = entryPrice;
         }
         const std::string signalAction = signal.action == SignalAction::BUY ? "BUY" : (signal.action == SignalAction::SELL ? "SELL" : "HOLD");
