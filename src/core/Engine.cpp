@@ -22,7 +22,7 @@ Engine::Engine(std::string profile, RunMode runMode)
                  [this](const std::string& key) { return futuresApi.keepAliveListenKey(key); },
                  [this]() { return futuresApi.startUserDataStream(); }),
       accountManager(0.0),
-      accountEventHandler(accountManager) {}
+      accountEventHandler(eventBus, accountManager) {}
 
 bool Engine::checkIdempotency(const std::string& clientOrderId) {
     if (submittedClientOrderIds.find(clientOrderId) != submittedClientOrderIds.end()) return false;
@@ -64,6 +64,15 @@ bool Engine::runLivePreflight(const std::string& timestamp) {
 
 void Engine::run()
 {
+    // Live execution is deliberately fail-closed until a verified live market-data
+    // source and production execution safeguards are implemented and tested.
+    if (runMode == RunMode::LIVE_TRADE && !liveTradingSupported()) {
+        eventBus.publish({EventType::RISK, "ENGINE",
+                          "LIVE_TRADING_DISABLED|reason=real_market_data_and_safety_validation_not_ready",
+                          0.0, 0.0, "startup"});
+        return;
+    }
+
     const double prices[] = {65000, 65120, 64980, 65210, 65090};
     const double fundingRates[] = {-0.0008, -0.0002, 0.0009, 0.0003, -0.0011};
     const std::int64_t t0 = 1714176000;
