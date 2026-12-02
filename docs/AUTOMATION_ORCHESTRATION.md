@@ -58,9 +58,18 @@
 - [x] 建立独立自动化分支。
 - [x] 添加基础 C++ CI 工作流。
 - [x] 固定模拟/实盘安全约束。
-- [ ] 首次 CI 运行成功（初次构建发现研究模块类型重复定义及缺失头文件；已提交修复，等待完整 CI 复验）。
-- [ ] 阶段 0 基线审计通过。
-- [ ] 阶段 1 安全隔离通过。
+- [x] CI 构建基线通过：主程序及全部测试目标编译成功，CTest 5/5 通过。
+- [ ] 阶段 0 完整基线审计通过（仍需完成源码/配置/功能清单复核）。
+- [ ] 阶段 1 安全隔离完整验收（已完成 Engine 启动前 fail-closed、统一写权限门禁和集成测试；仍需逐一审查所有交易所写调用路径）。
+
+### 最近一次验证记录
+
+- 分支：`automation/phase-orchestration-20261203`
+- 提交：`43a8e9835aadcbfbbbeb20dac8cf1f970dc4aa5e`
+- GitHub Actions：成功（构建全部目标 + CTest 5/5）。
+- 验证链接：https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/46965536042
+- 安全测试：以 `LIVE_TRADE` 模式启动 Engine 时，只产生 `LIVE_TRADING_DISABLED` 风险事件并立即退出；不会进入模拟行情循环或下单分支。
+- 限制：此验证不代表策略收益、真实行情接入或实盘交易已完成。
 
 ## 后续扩展
 
