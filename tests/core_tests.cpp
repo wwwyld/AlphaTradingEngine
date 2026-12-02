@@ -77,7 +77,7 @@ int testRiskManager() {
     if (missingStop.approved ||
         missingStop.reason != "opening order requires a valid protective stop") return 9;
 
-    Signal reversal{"BTCUSDT", SignalAction::SELL, 1.0, 0.04, "cross through flat"};
+    Signal reversal{"BTCUSDT", SignalAction::SELL, 1.0, 0.031, "cross through flat"};
     auto reversalWithoutStop = risk.evaluate(reversal, 65000.0, 0.03, 1000);
     if (reversalWithoutStop.approved ||
         reversalWithoutStop.reason != "opening order requires a valid protective stop") return 12;
