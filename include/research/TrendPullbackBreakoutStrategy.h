@@ -1,5 +1,5 @@
 #pragma once
-#include "research/PortfolioBacktestEngine.h"
+#include "research/BacktestSignal.h"
 #include "market/Candle.h"
 #include <cstddef>
 #include <vector>
