@@ -1,0 +1,61 @@
+name: CryptoRecoveryLab CI
+
+on:
+  push:
+    branches:
+      - crypto-recovery-lab-safe
+    paths:
+      - "research/crypto-recovery-lab/**"
+      - ".github/workflows/crypto-recovery-lab-ci.yml"
+  pull_request:
+    paths:
+      - "research/crypto-recovery-lab/**"
+      - ".github/workflows/crypto-recovery-lab-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crypto-recovery-lab-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test (Ubuntu ${{ matrix.ubuntu }})
+    runs-on: ubuntu-${{ matrix.ubuntu }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ["22.04", "24.04"]
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            build-essential cmake libssl-dev
+
+      - name: Show toolchain versions
+        run: |
+          cmake --version
+          c++ --version
+          openssl version
+
+      - name: Configure
+        run: >
+          cmake -S research/crypto-recovery-lab
+          -B build/recovery-lab
+          -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build/recovery-lab --parallel 2
+
+      - name: Run CTest
+        run: ctest --test-dir build/recovery-lab --output-on-failure
+
+      - name: Run explicit self-test
+        run: ./build/recovery-lab/crypto_recovery_lab --self-test
