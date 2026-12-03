@@ -18,6 +18,7 @@ Stage 1 implementation includes:
 - 12-word BIP39 word-membership and checksum validation (128-bit entropy + 4-bit checksum).
 - Positive and negative tests for valid checksum, invalid checksum, unknown word, and incorrect word count.
 - BIP39 PBKDF2-HMAC-SHA512 mnemonic-to-seed known-answer test (2048 rounds, 64-byte output).
+- BIP32 master private key and chain-code derivation using HMAC-SHA512, checked against official test vector 1.
 
 Tests use published public vectors and synthetic invalid inputs only. The validator checks a supplied phrase; it does not generate or enumerate candidate phrases.
 
