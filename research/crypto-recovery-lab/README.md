@@ -12,11 +12,14 @@ An isolated C++17 research prototype for Ethereum/ ERC20 test-wallet cryptograph
 
 ## Current stage
 
-Stage 0/1 source implementation includes:
+Stage 1 implementation includes:
 - OpenSSL SHA-256 known-answer test.
+- The official 2048-word BIP39 English wordlist, checked for count and duplicate entries.
+- 12-word BIP39 word-membership and checksum validation (128-bit entropy + 4-bit checksum).
+- Positive and negative tests for valid checksum, invalid checksum, unknown word, and incorrect word count.
 - BIP39 PBKDF2-HMAC-SHA512 mnemonic-to-seed known-answer test (2048 rounds, 64-byte output).
 
-The tests use a published public test vector, not a user's wallet. This branch has been updated on GitHub, but compilation and execution have not yet been performed in a local build environment.
+Tests use published public vectors and synthetic invalid inputs only. The validator checks a supplied phrase; it does not generate or enumerate candidate phrases.
 
 ## Continuous integration
 
