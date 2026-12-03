@@ -10,6 +10,7 @@ find_package(Threads REQUIRED)
 
 add_executable(crypto_recovery_lab src/main.cpp)
 target_link_libraries(crypto_recovery_lab PRIVATE OpenSSL::Crypto Threads::Threads)
+target_compile_definitions(crypto_recovery_lab PRIVATE BIP39_WORDLIST_PATH="${CMAKE_CURRENT_SOURCE_DIR}/data/english.txt")
 target_compile_options(crypto_recovery_lab PRIVATE -Wall -Wextra -Wpedantic)
 
 enable_testing()
