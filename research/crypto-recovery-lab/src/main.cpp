@@ -43,7 +43,7 @@ std::array<unsigned char, 32> sha256_bytes(const unsigned char* data,
         EVP_DigestFinal_ex(ctx, digest.data(), &digest_len) == 1;
     EVP_MD_CTX_free(ctx);
 
-    if (!ok || digest_len != digest.size()) {
+    if (!ok || digest_len != static_cast<unsigned int>(digest.size())) {
         throw std::runtime_error("OpenSSL SHA-256 operation failed");
     }
     return digest;
