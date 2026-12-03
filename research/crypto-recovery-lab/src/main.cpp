@@ -250,10 +250,10 @@ bool self_test() {
         "873dff81c02f525623fd1fe5167eac3a55a049de3d314bb42ee227ffed37d508";
     if (to_hex(master.private_key.data(), master.private_key.size()) != expected_master_private ||
         to_hex(master.chain_code.data(), master.chain_code.size()) != expected_master_chain) {
-        std::cerr << "BIP32 master-key test FAILED\\n";
+        std::cerr << "BIP32 master-key test FAILED\n";
         return false;
     }
-    std::cout << "BIP32 master private key and chain code test PASSED\\n";
+    std::cout << "BIP32 master private key and chain code test PASSED\n";
     std::cout << "Tests use public vectors only; no wallet input or candidate search.\n";
     return true;
 }
