@@ -9,7 +9,9 @@
 #include <unordered_map>
 #include <vector>
 
+#include <algorithm>
 #include <openssl/evp.h>
+#include <openssl/hmac.h>
 
 #ifndef BIP39_WORDLIST_PATH
 #error "BIP39_WORDLIST_PATH must point to the bundled English wordlist"
@@ -121,6 +123,45 @@ bool validate_bip39_12(const std::string& mnemonic, const WordIndex& word_index)
     return supplied_checksum == expected_checksum;
 }
 
+using Bytes64 = std::array<unsigned char, 64>;
+
+Bytes64 hmac_sha512(const unsigned char* key, std::size_t key_size,
+                    const unsigned char* data, std::size_t data_size) {
+    Bytes64 output{};
+    unsigned int output_size = 0;
+    if (HMAC(EVP_sha512(), key, static_cast<int>(key_size), data, data_size,
+             output.data(), &output_size) == nullptr ||
+        output_size != output.size()) {
+        throw std::runtime_error("HMAC-SHA512 failed");
+    }
+    return output;
+}
+
+std::vector<unsigned char> from_hex(const std::string& hex) {
+    if (hex.size() % 2 != 0) throw std::runtime_error("Odd-length hex input");
+    std::vector<unsigned char> bytes;
+    bytes.reserve(hex.size() / 2);
+    for (std::size_t i = 0; i < hex.size(); i += 2) {
+        bytes.push_back(static_cast<unsigned char>(
+            std::stoul(hex.substr(i, 2), nullptr, 16)));
+    }
+    return bytes;
+}
+
+struct Bip32ExtendedPrivateKey {
+    std::array<unsigned char, 32> private_key{};
+    std::array<unsigned char, 32> chain_code{};
+};
+
+Bip32ExtendedPrivateKey bip32_master_key(const std::vector<unsigned char>& seed) {
+    static constexpr unsigned char key[] = "Bitcoin seed";
+    const Bytes64 digest = hmac_sha512(key, sizeof(key) - 1, seed.data(), seed.size());
+    Bip32ExtendedPrivateKey result;
+    std::copy_n(digest.begin(), 32, result.private_key.begin());
+    std::copy_n(digest.begin() + 32, 32, result.chain_code.begin());
+    return result;
+}
+
 // BIP39 mnemonic-to-seed primitive, exercised only with a published test vector.
 std::string bip39_test_seed_hex(const std::string& mnemonic,
                                 const std::string& passphrase) {
@@ -199,6 +240,20 @@ bool self_test() {
         return false;
     }
     std::cout << "BIP39 PBKDF2-HMAC-SHA512 test PASSED\n";
+
+    // Official BIP32 test vector 1: master node derived from seed 000102...0f.
+    const auto bip32_seed = from_hex("000102030405060708090a0b0c0d0e0f");
+    const auto master = bip32_master_key(bip32_seed);
+    constexpr char expected_master_private[] =
+        "e8f32e723decf4051aefac8e2c93c9c5b214313817cdb01a1494b917c8436b35";
+    constexpr char expected_master_chain[] =
+        "873dff81c02f525623fd1fe5167eac3a55a049de3d314bb42ee227ffed37d508";
+    if (to_hex(master.private_key.data(), master.private_key.size()) != expected_master_private ||
+        to_hex(master.chain_code.data(), master.chain_code.size()) != expected_master_chain) {
+        std::cerr << "BIP32 master-key test FAILED\\n";
+        return false;
+    }
+    std::cout << "BIP32 master private key and chain code test PASSED\\n";
     std::cout << "Tests use public vectors only; no wallet input or candidate search.\n";
     return true;
 }
@@ -210,7 +265,7 @@ int main(int argc, char** argv) {
         if (argc == 2 && std::string(argv[1]) == "--self-test") {
             return self_test() ? 0 : 1;
         }
-        std::cout << "CryptoRecoveryLab 0.3.0\n"
+        std::cout << "CryptoRecoveryLab 0.4.0\n"
                   << "Usage: crypto_recovery_lab --self-test\n"
                   << "Validates public BIP39 vectors and the bundled 12-word checksum implementation.\n";
         return 0;
