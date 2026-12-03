@@ -18,6 +18,12 @@ Stage 0/1 source implementation includes:
 
 The tests use a published public test vector, not a user's wallet. This branch has been updated on GitHub, but compilation and execution have not yet been performed in a local build environment.
 
+## Continuous integration
+
+GitHub Actions workflow: `.github/workflows/crypto-recovery-lab-ci.yml`.
+
+It builds on Ubuntu 22.04 and 24.04, then runs CTest and the explicit self-test on pushes to this branch, pull requests, or manual dispatch.
+
 ## Build
 
 ```bash
