@@ -286,7 +286,13 @@ void ControlHttpServer::serve(std::intptr_t listenerValue) noexcept {
         if (tooLarge) {
             reply = response(413, "Payload Too Large",
                 errorJson("REQUEST_TOO_LARGE", "request headers exceed configured limit"), {}, false);
-        } else if (!headersComplete) {\n            reply = response(400, "Bad Request",\n                errorJson("MALFORMED_REQUEST", "complete HTTP headers are required"), {}, false);\n        } else if (version != "HTTP/1.1" && version != "HTTP/1.0") {\n            reply = response(400, "Bad Request",\n                errorJson("INVALID_HTTP_VERSION", "unsupported HTTP version"), {}, false);\n        } else if (!originAllowed) {
+        } else if (!headersComplete) {
+            reply = response(400, "Bad Request",
+                errorJson("MALFORMED_REQUEST", "complete HTTP headers are required"), {}, false);
+        } else if (version != "HTTP/1.1" && version != "HTTP/1.0") {
+            reply = response(400, "Bad Request",
+                errorJson("INVALID_HTTP_VERSION", "unsupported HTTP version"), {}, false);
+        } else if (!originAllowed) {
             reply = response(403, "Forbidden",
                 errorJson("ORIGIN_NOT_ALLOWED", "request origin is not allowed"), {}, false);
         } else if (method == "OPTIONS" && target == "/api/v1/system/status") {
