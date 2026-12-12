@@ -24,12 +24,20 @@ struct RecoveryAuthorization {
     std::string approvedBy;
     std::string candidateHash;
     std::string validationReportId;
+    std::string signature;
+};
+
+class IRecoveryAuthorizationVerifier {
+public:
+    virtual ~IRecoveryAuthorizationVerifier() = default;
+    virtual bool verify(const RecoveryAuthorization& authorization) const = 0;
 };
 
 class CircuitBreaker {
 public:
     // A missing state file means first start. A malformed existing file fails startup.
-    explicit CircuitBreaker(std::string stateFile);
+    explicit CircuitBreaker(std::string stateFile,
+                            const IRecoveryAuthorizationVerifier* recoveryVerifier = nullptr);
 
     CircuitBreaker(const CircuitBreaker&) = delete;
     CircuitBreaker& operator=(const CircuitBreaker&) = delete;
@@ -49,6 +57,7 @@ private:
     void load();
 
     std::string stateFile_;
+    const IRecoveryAuthorizationVerifier* recoveryVerifier_;
     mutable std::mutex mutex_;
     CircuitSnapshot snapshot_;
 };
