@@ -40,3 +40,29 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 export function getSystemStatus(signal?: AbortSignal): Promise<SystemStatus> {
   return getJson<SystemStatus>('/api/v1/system/status', signal);
 }
+
+
+/** Read-only event stream. VITE_WS_URL overrides the local default port. */
+export function getEventStreamUrl(): string | null {
+  const configuredUrl = import.meta.env.VITE_WS_URL?.trim();
+  if (configuredUrl) {
+    try {
+      const endpoint = new URL(configuredUrl);
+      if (endpoint.protocol !== 'ws:' && endpoint.protocol !== 'wss:') return null;
+      return endpoint.toString();
+    } catch {
+      return null;
+    }
+  }
+
+  if (!apiBaseUrl) return null;
+  try {
+    const endpoint = new URL('/api/v1/events', apiBaseUrl);
+    endpoint.protocol = endpoint.protocol === 'https:' ? 'wss:' : 'ws:';
+    // The local C++ CLI deliberately separates REST and WebSocket listeners.
+    if (endpoint.port === '8080') endpoint.port = '8081';
+    return endpoint.toString();
+  } catch {
+    return null;
+  }
+}
