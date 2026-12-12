@@ -1,52 +1,61 @@
 cmake_minimum_required(VERSION 3.16)
-project(BinanceTrader)
+project(AlphaTradingEngine VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+option(ALPHA_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(ALPHA_ENABLE_WARNINGS "Enable strict compiler warnings" ON)
+
 find_package(CURL REQUIRED)
 find_package(OpenSSL REQUIRED)
 find_package(Threads REQUIRED)
 
-file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "src/*.cpp")
-
-add_executable(binance_trader app/main.cpp ${SOURCES})
-target_include_directories(binance_trader PRIVATE include)
-target_link_libraries(binance_trader
-  PRIVATE
-    CURL::libcurl
-    OpenSSL::SSL
-    OpenSSL::Crypto
-    Threads::Threads
+file(GLOB_RECURSE ALPHA_CORE_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
 )
 
-enable_testing()
-add_executable(core_tests
-  tests/core_tests.cpp
-  src/core/Execution.cpp
-  src/core/RiskManager.cpp
-  src/core/RiskConfigLoader.cpp
-  src/strategies/FundingRateStrategy.cpp
-  src/core/ReplayGuard.cpp
-  src/exchange/FuturesAPI.cpp
-  src/exchange/BinanceUserStream.cpp
-  src/exchange/WebSocketConnector.cpp
-  src/utils/HttpClient.cpp
-  src/utils/Signer.cpp
+add_library(alpha_core STATIC ${ALPHA_CORE_SOURCES})
+target_include_directories(alpha_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(alpha_core
+    PUBLIC
+        CURL::libcurl
+        OpenSSL::SSL
+        OpenSSL::Crypto
+        Threads::Threads
 )
-target_include_directories(core_tests PRIVATE include)
-target_link_libraries(core_tests PRIVATE CURL::libcurl OpenSSL::Crypto)
-add_test(NAME core_tests COMMAND core_tests)
 
-add_executable(ai_foundation_tests tests/ai_foundation_tests.cpp)
-target_include_directories(ai_foundation_tests PRIVATE include)
-add_test(NAME ai_foundation_tests COMMAND ai_foundation_tests)
+if(ALPHA_ENABLE_WARNINGS)
+    if(MSVC)
+        target_compile_options(alpha_core PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(alpha_core PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+endif()
 
-add_executable(account_tests tests/account_tests.cpp)
-target_include_directories(account_tests PRIVATE include)
-add_test(NAME account_tests COMMAND account_tests)
+if(ALPHA_ENABLE_SANITIZERS AND NOT MSVC)
+    target_compile_options(alpha_core PUBLIC -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(alpha_core PUBLIC -fsanitize=address,undefined)
+endif()
 
-add_executable(execution_tests tests/execution_tests.cpp)
-target_include_directories(execution_tests PRIVATE include)
-add_test(NAME execution_tests COMMAND execution_tests)
+add_executable(binance_trader app/main.cpp)
+target_link_libraries(binance_trader PRIVATE alpha_core)
+
+include(CTest)
+if(BUILD_TESTING)
+    function(alpha_add_test target source)
+        add_executable(${target} ${source})
+        target_link_libraries(${target} PRIVATE alpha_core)
+        add_test(NAME ${target} COMMAND ${target})
+        set_tests_properties(${target} PROPERTIES LABELS "unit")
+    endfunction()
+
+    alpha_add_test(core_tests tests/core_tests.cpp)
+    alpha_add_test(ai_foundation_tests tests/ai_foundation_tests.cpp)
+    alpha_add_test(account_tests tests/account_tests.cpp)
+    alpha_add_test(execution_tests tests/execution_tests.cpp)
+    alpha_add_test(trend_strategy_tests tests/trend_strategy_tests.cpp)
+endif()
+
+install(TARGETS binance_trader RUNTIME DESTINATION bin)
