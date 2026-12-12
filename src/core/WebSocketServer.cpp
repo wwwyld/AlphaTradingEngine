@@ -369,12 +369,24 @@ void WebSocketServer::stop() noexcept {
 }
 bool WebSocketServer::publish(const Event& event) noexcept {
     try {
-        const std::size_t textBytes =
-            event.eventId.size() + event.correlationId.size() + event.source.size() +
-            event.strategyId.size() + event.strategyVersion.size() + event.symbol.size() +
-            event.action.size() + event.timestamp.size();
+        std::size_t textBytes = 0;
+        const auto addTextSize = [this, &textBytes](std::size_t size) {
+            if (size > config_.maxFrameBytes - textBytes) return false;
+            textBytes += size;
+            return true;
+        };
+        const bool textWithinLimit =
+            addTextSize(event.eventId.size()) &&
+            addTextSize(event.correlationId.size()) &&
+            addTextSize(event.source.size()) &&
+            addTextSize(event.strategyId.size()) &&
+            addTextSize(event.strategyVersion.size()) &&
+            addTextSize(event.symbol.size()) &&
+            addTextSize(event.action.size()) &&
+            addTextSize(event.timestamp.size());
         if (!std::isfinite(event.price) || !std::isfinite(event.qty) ||
-            textBytes + 256 > config_.maxFrameBytes || stopRequested_.load()) {
+            !textWithinLimit || textBytes + 256 > config_.maxFrameBytes ||
+            stopRequested_.load()) {
             droppedEvents_.fetch_add(1);
             return false;
         }
