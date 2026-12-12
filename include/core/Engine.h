@@ -21,10 +21,10 @@ public:
                  std::unique_ptr<Strategy> strategy=nullptr,
                  std::unique_ptr<IRiskManager> riskManager=nullptr);
  void run();
- void writePostMortemReport() const;
  EngineMetrics metrics() const { return engineMetrics; }
  EventBus eventBus;
 private:
+ void writePostMortemReport() const;
  std::string profile;
  RunMode runMode;
  std::unique_ptr<Strategy> strategy;
