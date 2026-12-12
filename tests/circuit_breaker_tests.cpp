@@ -35,7 +35,7 @@ int testLatchAndRestart() {
         if (recovered.authorizeRecovery({"wrong-id", "operator", "sha256:candidate", "report-1", "test-valid-signature"})) return 8;
         if (recovered.authorizeRecovery({"incident-1", "", "sha256:candidate", "report-1", "test-valid-signature"})) return 9;
         if (!recovered.isHalted()) return 10;
-        if (!recovered.authorizeRecovery({"incident-1", "operator", "sha256:candidate", "report-1", "bad-signature"})) return 11;
+        if (recovered.authorizeRecovery({"incident-1", "operator", "sha256:candidate", "report-1", "bad-signature"})) return 11;
         if (!recovered.isHalted()) return 12;
         if (!recovered.authorizeRecovery({"incident-1", "operator", "sha256:candidate", "report-1", "test-valid-signature"})) return 14;
         if (recovered.isHalted()) return 15;
