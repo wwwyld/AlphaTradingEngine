@@ -21,13 +21,13 @@ public:
     void wait();
 
     EngineStatusSnapshot status() const;
-    bool started() const noexcept;
+    bool started() const;
 
 private:
     std::unique_ptr<Engine> engine_;
     mutable std::mutex mutex_;
+    std::mutex joinMutex_;
     std::thread worker_;
     bool started_ = false;
-    bool finished_ = false;
     std::string workerError_;
 };
