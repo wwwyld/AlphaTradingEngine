@@ -16,3 +16,23 @@ export interface ApiError {
   message: string;
   requestId?: string;
 }
+
+
+export type EngineEventType =
+  | 'MARKET' | 'SIGNAL' | 'ORDER' | 'TRADE'
+  | 'RISK' | 'RESEARCH' | 'DECISION';
+
+export interface EngineEvent {
+  type: EngineEventType;
+  eventId: string;
+  correlationId: string;
+  schemaVersion: number;
+  source: string;
+  strategyId: string;
+  strategyVersion: string;
+  symbol: string;
+  action: string;
+  timestamp: string;
+  price: number;
+  qty: number;
+}
