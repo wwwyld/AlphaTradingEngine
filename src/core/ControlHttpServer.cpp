@@ -72,7 +72,7 @@ bool sendAll(NativeSocket socket, const std::string& data) {
         const int count = ::send(socket, data.data() + sent,
             static_cast<int>(data.size() - sent), 0);
 #else
-        const auto count = ::send(socket, data.data() + sent, data.size() - sent, 0);
+        const auto count = ::send(socket, data.data() + sent, data.size() - sent,\n#ifdef MSG_NOSIGNAL\n            MSG_NOSIGNAL\n#else\n            0\n#endif\n        );
 #endif
         if (count <= 0) return false;
         sent += static_cast<std::size_t>(count);
