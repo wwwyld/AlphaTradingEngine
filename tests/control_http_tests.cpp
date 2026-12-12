@@ -94,7 +94,7 @@ int main() {
         accepted.find("Access-Control-Allow-Origin: https://dashboard.example") == std::string::npos ||
         accepted.find("\"executionGateway\":\"PaperExecutionGateway\"") == std::string::npos) {
         server.stop();
-        std::cerr << "allowed-origin status response contract failed\n";
+        std::cerr << "allowed-origin status response contract failed: " << accepted << "\n";
         return 3;
     }
 
