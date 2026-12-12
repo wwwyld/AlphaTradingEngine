@@ -13,7 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <memory>
+#include <memory>\n#include <limits>
 #include <vector>
 
 namespace {
@@ -47,6 +47,15 @@ int testRiskManager() {
     if (d2.approved || d2.reason != "position limit exceeded") return 2;
 
     Signal ok{"BTCUSDT", SignalAction::BUY, 1.0, 0.001, ""};
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    auto badPrice = risk.evaluate(ok, nan, 0.0, 1002);
+    if (badPrice.approved) return 9;
+    auto badPosition = risk.evaluate(ok, 65000.0, nan, 1002);
+    if (badPosition.approved) return 10;
+
+    Signal badQty{"BTCUSDT", SignalAction::BUY, 1.0, nan, ""};
+    if (risk.evaluate(badQty, 65000.0, 0.0, 1002).approved) return 11;
+
     auto d3 = risk.evaluate(ok, 65000.0, 0.0, 1002);
     if (!d3.approved) return 3;
 
@@ -66,6 +75,18 @@ int testRiskManager() {
     risk.resetDaily();
     auto d7 = risk.evaluate(ok, 65000.0, 0.0, 2000);
     if (!d7.approved) return 8;
+
+    RiskManager nonFinitePnlRisk;
+    nonFinitePnlRisk.recordTradePnl(std::numeric_limits<double>::infinity());
+    if (!nonFinitePnlRisk.isHalted()) return 12;
+
+    bool invalidConfigRejected = false;
+    try {
+        RiskManager invalidRisk(RiskConfig{0.0, 100.0, 2, 2, 50.0});
+    } catch (const std::invalid_argument&) {
+        invalidConfigRejected = true;
+    }
+    if (!invalidConfigRejected) return 13;
 
     return 0;
 }
