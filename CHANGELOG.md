@@ -8,7 +8,7 @@ The format follows Keep a Changelog; versions follow Semantic Versioning.
 ### Added
 - Project architecture, deployment, configuration, testing, security, and contribution documentation.
 - Automated CMake build/test and security workflows.
-- CTest registration for all maintained test executables.
+- CTest registration for all currently buildable test executables.
 
 ### Changed
 - Build core sources as a reusable `alpha_core` library.
