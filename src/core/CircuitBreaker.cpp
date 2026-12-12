@@ -1,9 +1,9 @@
 #include "core/CircuitBreaker.h"
 
-#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <sstream>
 #include <stdexcept>
 #include <utility>
 
@@ -23,65 +23,78 @@ void CircuitBreaker::load() {
     }
 
     std::ifstream input(stateFile_);
-    std::string magic;
-    std::string state;
-    CircuitSnapshot loaded;
-    if (!input || !std::getline(input, magic) || magic != "ALPHA_CIRCUIT_BREAKER_V1" ||
-        !std::getline(input, state) ||
-        !(input >> std::quoted(loaded.incidentId) >> std::quoted(loaded.reason))) {
-        throw std::runtime_error("circuit breaker state is corrupt; refusing startup");
+    if (!input) {
+        throw std::runtime_error("cannot read circuit breaker journal; refusing startup");
     }
 
-    if (state == "HALTED") {
-        loaded.state = CircuitState::HALTED;
-        if (loaded.incidentId.empty() || loaded.reason.empty()) {
-            throw std::runtime_error("halted circuit breaker state is incomplete; refusing startup");
+    CircuitSnapshot latest;
+    std::string line;
+    bool sawRecord = false;
+    while (std::getline(input, line)) {
+        if (line.empty()) {
+            throw std::runtime_error("empty circuit breaker journal record; refusing startup");
         }
-    } else if (state == "NORMAL") {
-        loaded.state = CircuitState::NORMAL;
-        loaded.incidentId.clear();
-        loaded.reason.clear();
-    } else {
-        throw std::runtime_error("unknown circuit breaker state; refusing startup");
+        std::istringstream record(line);
+        std::string magic;
+        std::string state;
+        CircuitSnapshot parsed;
+        if (!(record >> magic >> state >> std::quoted(parsed.incidentId) >>
+              std::quoted(parsed.reason) >> std::quoted(parsed.approvedBy) >>
+              std::quoted(parsed.candidateHash) >> std::quoted(parsed.validationReportId))) {
+            throw std::runtime_error("circuit breaker journal is corrupt; refusing startup");
+        }
+        std::string extra;
+        if (record >> extra || magic != "ALPHA_CIRCUIT_BREAKER_V1") {
+            throw std::runtime_error("circuit breaker journal record is invalid; refusing startup");
+        }
+
+        if (state == "HALTED") {
+            parsed.state = CircuitState::HALTED;
+            if (parsed.incidentId.empty() || parsed.reason.empty()) {
+                throw std::runtime_error("halted journal record is incomplete; refusing startup");
+            }
+        } else if (state == "NORMAL") {
+            parsed.state = CircuitState::NORMAL;
+            if (parsed.approvedBy.empty() || parsed.candidateHash.empty() ||
+                parsed.validationReportId.empty()) {
+                throw std::runtime_error("recovery journal record lacks approval evidence; refusing startup");
+            }
+        } else {
+            throw std::runtime_error("unknown circuit breaker journal state; refusing startup");
+        }
+        latest = std::move(parsed);
+        sawRecord = true;
     }
-    snapshot_ = std::move(loaded);
+
+    if (!input.eof() || !sawRecord) {
+        throw std::runtime_error("circuit breaker journal is incomplete; refusing startup");
+    }
+    snapshot_ = std::move(latest);
 }
 
 void CircuitBreaker::persistLocked(const CircuitSnapshot& snapshot) const {
     namespace fs = std::filesystem;
     const fs::path target(stateFile_);
-    const fs::path temporary = target.string() + ".tmp";
-
     if (target.has_parent_path()) {
         fs::create_directories(target.parent_path());
     }
 
-    {
-        std::ofstream output(temporary, std::ios::trunc);
-        if (!output) {
-            throw std::runtime_error("cannot create circuit breaker state file");
-        }
-        output << "ALPHA_CIRCUIT_BREAKER_V1\n"
-               << (snapshot.halted() ? "HALTED" : "NORMAL") << "\n"
-               << std::quoted(snapshot.incidentId) << " "
-               << std::quoted(snapshot.reason) << "\n";
-        output.flush();
-        if (!output) {
-            throw std::runtime_error("cannot persist circuit breaker state");
-        }
+    // Append-only journal avoids a remove-then-rename window on Windows.
+    // Any torn/corrupt final record causes startup to fail closed.
+    std::ofstream output(stateFile_, std::ios::app);
+    if (!output) {
+        throw std::runtime_error("cannot open circuit breaker journal");
     }
-
-    std::error_code ec;
-    fs::rename(temporary, target, ec);
-    if (ec) {
-        // Windows does not replace an existing destination with rename().
-        fs::remove(target, ec);
-        ec.clear();
-        fs::rename(temporary, target, ec);
-    }
-    if (ec) {
-        fs::remove(temporary);
-        throw std::runtime_error("cannot atomically replace circuit breaker state: " + ec.message());
+    output << "ALPHA_CIRCUIT_BREAKER_V1 "
+           << (snapshot.halted() ? "HALTED" : "NORMAL") << " "
+           << std::quoted(snapshot.incidentId) << " "
+           << std::quoted(snapshot.reason) << " "
+           << std::quoted(snapshot.approvedBy) << " "
+           << std::quoted(snapshot.candidateHash) << " "
+           << std::quoted(snapshot.validationReportId) << "\n";
+    output.flush();
+    if (!output) {
+        throw std::runtime_error("cannot append circuit breaker journal");
     }
 }
 
@@ -127,6 +140,9 @@ bool CircuitBreaker::authorizeRecovery(const RecoveryAuthorization& authorizatio
 
     CircuitSnapshot next;
     next.state = CircuitState::NORMAL;
+    next.approvedBy = authorization.approvedBy;
+    next.candidateHash = authorization.candidateHash;
+    next.validationReportId = authorization.validationReportId;
     persistLocked(next);
     snapshot_ = std::move(next);
     return true;
