@@ -1,0 +1,4 @@
+# PAPER/replay input only. timestamp is Unix epoch seconds.
+symbol,mark_price,funding_rate,timestamp
+BTCUSDT,65000,-0.0008,1797033600
+BTCUSDT,65120,-0.0002,1797033660
