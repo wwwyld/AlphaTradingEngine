@@ -12,6 +12,7 @@
 #include "account/AccountEventHandler.h"
 #include "account/AccountManager.h"
 #include "core/Strategy.h"
+#include <atomic>
 #include <memory>
 #include <mutex>
 #include <string>
