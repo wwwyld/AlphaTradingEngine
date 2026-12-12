@@ -50,7 +50,7 @@ private:
     Config config_;
     mutable std::mutex mutex_;
     std::condition_variable queueChanged_;
-    std::deque<std::string> pendingEvents_;
+    std::deque<Event> pendingEvents_;
     std::vector<std::shared_ptr<Client>> clients_;
     std::thread acceptThread_;
     std::thread broadcastThread_;
