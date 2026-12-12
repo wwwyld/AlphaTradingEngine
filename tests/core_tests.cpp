@@ -13,7 +13,9 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <memory>\n#include <limits>
+#include <memory>
+#include <limits>
+#include <stdexcept>
 #include <vector>
 
 namespace {
