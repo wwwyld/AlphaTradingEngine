@@ -24,6 +24,12 @@ std::int64_t epochSeconds(const std::string& value) {
  try { std::size_t n=0; auto t=std::stoll(value,&n); return n==value.size()?t:0; }
  catch(const std::exception&) { return 0; }
 }
+void decorateEvent(Event& event,const std::string& source,const std::string& correlationId,const Strategy* strategy=nullptr) {
+ if(event.eventId.empty()) event.eventId=makeEventId();
+ event.correlationId=correlationId.empty()?event.eventId:correlationId;
+ event.source=source;
+ if(strategy) { event.strategyId=strategy->strategyId(); event.strategyVersion=strategy->strategyVersion(); }
+}
 std::string actionName(SignalAction a) {
  switch(a) { case SignalAction::BUY:return "BUY"; case SignalAction::SELL:return "SELL"; case SignalAction::HOLD:return "HOLD"; }
  return "HOLD";
@@ -72,15 +78,21 @@ void Engine::run() {
    ErrorModel err{"market_data","INVALID_TIMESTAMP","timestamp must be Unix epoch seconds","market-data",false};
    eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,0.0,tick->timestamp}); return;
   }
-  eventBus.publish({EventType::MARKET,tick->symbol,"TICK",tick->markPrice,0.0,tick->timestamp});
+  Event marketEvent{EventType::MARKET,tick->symbol,"TICK",tick->markPrice,0.0,tick->timestamp};
+  decorateEvent(marketEvent,"market_data","");
+  eventBus.publish(marketEvent);
   auto signalOpt=strategy->onMarketData(*tick); if(!signalOpt) continue;
   const auto& signal=*signalOpt;
-  eventBus.publish({EventType::SIGNAL,signal.symbol,actionName(signal.action),tick->markPrice,signal.qty,tick->timestamp});
+  Event signalEvent{EventType::SIGNAL,signal.symbol,actionName(signal.action),tick->markPrice,signal.qty,tick->timestamp};
+  decorateEvent(signalEvent,"strategy",makeEventId(),strategy.get());
+  eventBus.publish(signalEvent);
   const auto decision=riskManager->evaluate(signal,tick->markPrice,executionGateway->positionQty(),now);
   if(!decision.approved) {
    ++engineMetrics.riskRejections;
    ErrorModel err{"risk","RISK_REJECT",decision.reason,"market-data",false};
-   eventBus.publish({EventType::RISK,signal.symbol,err.toAction(),tick->markPrice,signal.qty,tick->timestamp});
+   Event riskEvent{EventType::RISK,signal.symbol,err.toAction(),tick->markPrice,signal.qty,tick->timestamp};
+   decorateEvent(riskEvent,"risk",signalEvent.correlationId,strategy.get());
+   eventBus.publish(riskEvent);
    if(riskManager->isHalted()) {
     const auto incidentId=makeEventId();
     circuitBreaker.halt(incidentId,decision.reason);
@@ -91,22 +103,29 @@ void Engine::run() {
   if(runMode!=RunMode::PAPER) {
    ++engineMetrics.ordersDenied;
    ErrorModel err{"execution","OBSERVE_ONLY","run mode does not permit order submission","market-data",false};
-   eventBus.publish({EventType::RISK,signal.symbol,err.toAction(),tick->markPrice,signal.qty,tick->timestamp}); continue;
+   Event riskEvent{EventType::RISK,signal.symbol,err.toAction(),tick->markPrice,signal.qty,tick->timestamp};
+   decorateEvent(riskEvent,"risk",signalEvent.correlationId,strategy.get());
+   eventBus.publish(riskEvent); continue;
   }
   const auto start=std::chrono::steady_clock::now();
   auto order=executionGateway->submit(signal,tick->timestamp,"paper");
   const auto finish=std::chrono::steady_clock::now();
   ++engineMetrics.ordersSubmitted;
   engineMetrics.totalSubmitLatencyMs+=std::chrono::duration<double,std::milli>(finish-start).count();
+  decorateEvent(order.orderEvent,"execution",signalEvent.correlationId,strategy.get());
   eventBus.publish(order.orderEvent);
   auto fill=executionGateway->fill(order.orderId,signal.qty,tick->markPrice,tick->timestamp);
+  decorateEvent(fill.orderEvent,"execution",signalEvent.correlationId,strategy.get());
+  decorateEvent(fill.tradeEvent,"execution",signalEvent.correlationId,strategy.get());
   eventBus.publish(fill.orderEvent); eventBus.publish(fill.tradeEvent);
   riskManager->recordTradePnl(fill.realizedPnl);
   if(riskManager->isHalted()) {
    const auto incidentId=makeEventId();
    circuitBreaker.halt(incidentId,"risk_manager_halted_after_trade");
    ErrorModel err{"risk","CIRCUIT_BREAKER","risk manager halted; persistent circuit breaker latched",incidentId,false};
-   eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,0.0,tick->timestamp}); break;
+   Event riskEvent{EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,0.0,tick->timestamp};
+   decorateEvent(riskEvent,"risk",signalEvent.correlationId,strategy.get());
+   eventBus.publish(riskEvent); break;
   }
  }
  const auto sourceError=marketDataSource->lastError();
