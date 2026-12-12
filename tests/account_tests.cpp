@@ -32,6 +32,43 @@ int testAccountFlow() {
     return 0;
 }
 
+int testPartialCloseAndPositionReversalPnl() {
+    account::AccountManager manager(10000.0);
+
+    account::FillEvent buy;
+    buy.symbol = "BTCUSDT";
+    buy.quantity = 1.0;
+    buy.price = 100.0;
+    buy.isBuy = true;
+    manager.onFill(buy);
+
+    account::FillEvent partialSell = buy;
+    partialSell.quantity = 0.4;
+    partialSell.price = 110.0;
+    partialSell.isBuy = false;
+    manager.onFill(partialSell);
+    if (!closeTo(manager.pnl().realizedPnL, 4.0)) return 1;
+    if (!closeTo(manager.positions().get("BTCUSDT")->quantity, 0.6)) return 2;
+
+    account::FillEvent reverseSell = buy;
+    reverseSell.quantity = 1.0;
+    reverseSell.price = 120.0;
+    reverseSell.isBuy = false;
+    manager.onFill(reverseSell);
+    if (!closeTo(manager.pnl().realizedPnL, 16.0)) return 3;
+    if (!closeTo(manager.positions().get("BTCUSDT")->quantity, -0.4)) return 4;
+    if (!closeTo(manager.positions().get("BTCUSDT")->averagePrice, 120.0)) return 5;
+
+    account::FillEvent reverseBuy = buy;
+    reverseBuy.quantity = 0.6;
+    reverseBuy.price = 100.0;
+    manager.onFill(reverseBuy);
+    if (!closeTo(manager.pnl().realizedPnL, 24.0)) return 6;
+    if (!closeTo(manager.positions().get("BTCUSDT")->quantity, 0.2)) return 7;
+    if (!closeTo(manager.positions().get("BTCUSDT")->averagePrice, 100.0)) return 8;
+    return 0;
+}
+
 int testExecutionTradeEventDirections() {
     account::AccountManager manager(10000.0);
     EventBus bus;
@@ -82,6 +119,12 @@ int main() {
     if (bridgeResult != 0) {
         std::cerr << "trade event direction test failed: " << bridgeResult << '\n';
         return bridgeResult;
+    }
+
+    const int pnlResult = testPartialCloseAndPositionReversalPnl();
+    if (pnlResult != 0) {
+        std::cerr << "partial close/reversal pnl test failed: " << pnlResult << '\n';
+        return pnlResult;
     }
 
     std::cout << "account tests passed\n";
