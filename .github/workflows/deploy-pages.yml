@@ -1,6 +1,11 @@
-name: Deploy Web to GitHub Pages
+name: Web CI and GitHub Pages
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - '.github/workflows/deploy-pages.yml'
   push:
     branches: [main]
     paths:
@@ -14,11 +19,12 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
   build:
+    name: Build web frontend
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -30,15 +36,17 @@ jobs:
       - name: Install dependencies
         working-directory: web
         run: npm install
-      - name: Build
+      - name: TypeScript and production build
         working-directory: web
         run: npm run build
       - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: web/dist
 
   deploy:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
