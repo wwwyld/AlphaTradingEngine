@@ -1,8 +1,11 @@
 #include "core/Diagnose.h"
 #include "core/Engine.h"
+#include "core/EngineHost.h"
 #include "core/RunMode.h"
 #include "utils/Logger.h"
 #include <iostream>
+#include <memory>
+#include <utility>
 
 int main(int argc, char** argv)
 {
@@ -35,10 +38,10 @@ int main(int argc, char** argv)
         return 0;
     }
 
-    Engine engine(profile, runMode);
+    auto engine = std::make_unique<Engine>(profile, runMode);
     Logger logger;
 
-    engine.eventBus.subscribe([&](const Event& e) {
+    engine->eventBus.subscribe([&](const Event& e) {
         logger.onEvent(e);
         std::cout << "[event] type=" << static_cast<int>(e.type)
                   << " symbol=" << e.symbol
@@ -47,7 +50,17 @@ int main(int argc, char** argv)
                   << " qty=" << e.qty << "\n";
     });
 
-    engine.run();
+    EngineHost host(std::move(engine));
+    if (!host.start()) {
+        std::cerr << "failed to start engine host\\n";
+        return 1;
+    }
+    host.wait();
+    const auto finalStatus = host.status();
+    if (finalStatus.lifecycle == EngineLifecycle::FAILED) {
+        std::cerr << "engine failed: " << finalStatus.lastError << "\\n";
+        return 1;
+    }
 
     return 0;
 }
