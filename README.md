@@ -75,7 +75,7 @@ The sample environment file contains empty placeholders only. Paper/demo mode sh
 ctest --test-dir build --output-on-failure
 ```
 
-All test executables are registered with CTest. For memory/undefined-behavior checks on GCC or Clang:
+All currently buildable test executables are registered with CTest. The experimental trend-strategy test is temporarily excluded because its source depends on a missing header/type; see [testing notes](docs/TESTING.md). For memory/undefined-behavior checks on GCC or Clang:
 
 ```bash
 cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON -DALPHA_ENABLE_SANITIZERS=ON
