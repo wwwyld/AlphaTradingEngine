@@ -1,0 +1,85 @@
+#include "core/EventBus.h"
+#include "core/EventStore.h"
+
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+
+namespace {
+int testAppendReplayAndDuplicateProtection() {
+    const std::string path = "test_events.journal";
+    std::filesystem::remove(path);
+    {
+        FileEventStore store(path);
+        Event event{EventType::TRADE, "BTCUSDT", "BUY", 100.5, 0.25, "t1"};
+        event.eventId = "event-1";
+        event.correlationId = "trade-1";
+        event.source = "test";
+        event.strategyId = "funding";
+        event.strategyVersion = "1.0";
+        store.append(event);
+
+        bool duplicateRejected = false;
+        try {
+            store.append(event);
+        } catch (const std::runtime_error&) {
+            duplicateRejected = true;
+        }
+        if (!duplicateRejected) return 1;
+    }
+    {
+        FileEventStore recovered(path);
+        const auto events = recovered.readAll();
+        if (events.size() != 1) return 2;
+        if (events[0].eventId != "event-1" || events[0].correlationId != "trade-1") return 3;
+        if (events[0].strategyId != "funding" || events[0].strategyVersion != "1.0") return 4;
+        if (events[0].price != 100.5 || events[0].qty != 0.25) return 5;
+    }
+    std::filesystem::remove(path);
+    return 0;
+}
+
+int testEventBusAddsIdentity() {
+    EventBus bus;
+    Event observed;
+    bus.subscribe([&](const Event& event) { observed = event; });
+    Event event{EventType::MARKET, "ETHUSDT", "TICK", 2000.0, 0.0, "t2"};
+    bus.publish(event);
+    if (observed.eventId.empty() || observed.correlationId.empty()) return 1;
+    return observed.schemaVersion == 1 ? 0 : 2;
+}
+
+int testCorruptJournalRejected() {
+    const std::string path = "test_events_corrupt.journal";
+    {
+        std::ofstream out(path, std::ios::trunc);
+        out << "broken-record\n";
+    }
+    bool rejected = false;
+    try {
+        FileEventStore store(path);
+    } catch (const std::runtime_error&) {
+        rejected = true;
+    }
+    std::filesystem::remove(path);
+    return rejected ? 0 : 1;
+}
+}
+
+int main() {
+    if (const int rc = testAppendReplayAndDuplicateProtection(); rc != 0) {
+        std::cerr << "testAppendReplayAndDuplicateProtection failed: " << rc << "\n";
+        return rc;
+    }
+    if (const int rc = testEventBusAddsIdentity(); rc != 0) {
+        std::cerr << "testEventBusAddsIdentity failed: " << rc << "\n";
+        return 20 + rc;
+    }
+    if (const int rc = testCorruptJournalRejected(); rc != 0) {
+        std::cerr << "testCorruptJournalRejected failed: " << rc << "\n";
+        return 30 + rc;
+    }
+    std::cout << "all event store tests passed\n";
+    return 0;
+}
