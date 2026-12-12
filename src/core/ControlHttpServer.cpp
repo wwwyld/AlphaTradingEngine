@@ -67,19 +67,22 @@ std::string lower(std::string value) {
 
 bool sendAll(NativeSocket socket, const std::string& data) {
     std::size_t sent = 0;
+    int flags = 0;
+#if !defined(_WIN32) && defined(MSG_NOSIGNAL)
+    flags = MSG_NOSIGNAL;
+#endif
     while (sent < data.size()) {
 #ifdef _WIN32
         const int count = ::send(socket, data.data() + sent,
-            static_cast<int>(data.size() - sent), 0);
+            static_cast<int>(data.size() - sent), flags);
 #else
-        const auto count = ::send(socket, data.data() + sent, data.size() - sent,\n#ifdef MSG_NOSIGNAL\n            MSG_NOSIGNAL\n#else\n            0\n#endif\n        );
+        const auto count = ::send(socket, data.data() + sent, data.size() - sent, flags);
 #endif
         if (count <= 0) return false;
         sent += static_cast<std::size_t>(count);
     }
     return true;
 }
-
 std::string response(int status, const std::string& reason,
                      const std::string& body, const std::string& origin,
                      bool allowOrigin) {
