@@ -34,7 +34,8 @@ int testAccountFlow() {
 
 int testTradeEventBridge() {
     account::AccountManager manager(10000.0);
-    account::AccountEventHandler handler(manager);
+    EventBus bus;
+    account::AccountEventHandler handler(bus, manager);
 
     Event event;
     event.type = EventType::TRADE;
