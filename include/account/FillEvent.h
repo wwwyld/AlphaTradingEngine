@@ -3,6 +3,7 @@
 #include "../core/Event.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace account {
@@ -17,13 +18,26 @@ struct FillEvent
     std::int64_t timestamp = 0;
 };
 
-inline FillEvent toFillEvent(const ::Event& event)
+inline std::optional<FillEvent> toFillEvent(const ::Event& event)
 {
+    const auto separator = event.action.find('|');
+    const auto side = event.action.substr(0, separator);
+    const bool isBuy = side == "BUY" || side == "buy";
+    const bool isSell = side == "SELL" || side == "sell";
+    if (!isBuy && !isSell) return std::nullopt;
+
     FillEvent fill;
     fill.symbol = event.symbol;
     fill.quantity = event.qty;
     fill.price = event.price;
-    fill.isBuy = event.action == "BUY" || event.action == "buy";
+    fill.isBuy = isBuy;
+
+    const auto idMarker = event.action.find("id=");
+    if (idMarker != std::string::npos) {
+        const auto idStart = idMarker + 3;
+        const auto idEnd = event.action.find('|', idStart);
+        fill.orderId = event.action.substr(idStart, idEnd - idStart);
+    }
     return fill;
 }
 
