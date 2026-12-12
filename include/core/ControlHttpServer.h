@@ -46,4 +46,5 @@ private:
     std::atomic<bool> stopRequested_{false};
     std::atomic<bool> running_{false};
     std::uint16_t boundPort_ = 0;
+    bool platformInitialized_ = false;
 };
