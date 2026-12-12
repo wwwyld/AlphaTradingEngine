@@ -1,6 +1,7 @@
 #pragma once
 #include "core/CsvMarketDataSource.h"
 #include "core/CircuitBreaker.h"
+#include "core/EventStore.h"
 #include "core/EventBus.h"
 #include "core/Execution.h"
 #include "core/IExecutionGateway.h"
@@ -32,6 +33,7 @@ private:
  std::unique_ptr<IExecutionGateway> executionGateway;
  EngineMetrics engineMetrics;
  CircuitBreaker circuitBreaker;
+ FileEventStore eventStore;
  account::AccountManager accountManager;
  account::AccountEventHandler accountEventHandler;
 };
