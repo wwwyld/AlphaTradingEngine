@@ -4,14 +4,20 @@
 #include "core/ControlHttpServer.h"
 #include "core/RunMode.h"
 #include "utils/Logger.h"
-#include <iostream>
-#include <csignal>
+
 #include <chrono>
-#include <thread>
+#include <csignal>
+#include <iostream>
 #include <memory>
+#include <thread>
 #include <utility>
 
-namespace {\nvolatile std::sig_atomic_t shutdownRequested = 0;\nvoid requestShutdown(int) { shutdownRequested = 1; }\n}\n\nint main(int argc, char** argv)
+namespace {
+volatile std::sig_atomic_t shutdownRequested = 0;
+void requestShutdown(int) { shutdownRequested = 1; }
+}
+
+int main(int argc, char** argv)
 {
     std::string profile = "default";
     RunMode runMode = RunMode::PAPER;
@@ -44,17 +50,19 @@ namespace {\nvolatile std::sig_atomic_t shutdownRequested = 0;\nvoid requestShut
 
     auto engine = std::make_unique<Engine>(profile, runMode);
     Logger logger;
-
-    engine->eventBus.subscribe([&](const Event& e) {
-        logger.onEvent(e);
-        std::cout << "[event] type=" << static_cast<int>(e.type)
-                  << " symbol=" << e.symbol
-                  << " action=" << e.action
-                  << " price=" << e.price
-                  << " qty=" << e.qty << "\n";
+    engine->eventBus.subscribe([&](const Event& event) {
+        logger.onEvent(event);
+        std::cout << "[event] type=" << static_cast<int>(event.type)
+                  << " symbol=" << event.symbol
+                  << " action=" << event.action
+                  << " price=" << event.price
+                  << " qty=" << event.qty << "\n";
     });
 
-    std::signal(SIGINT, requestShutdown);\n    std::signal(SIGTERM, requestShutdown);\n\n    EngineHost host(std::move(engine));
+    std::signal(SIGINT, requestShutdown);
+    std::signal(SIGTERM, requestShutdown);
+
+    EngineHost host(std::move(engine));
     ControlHttpServer controlServer([&host] { return host.status(); });
     if (!controlServer.start()) {
         std::cerr << "failed to bind read-only control API to 127.0.0.1:8080\n";
@@ -62,17 +70,27 @@ namespace {\nvolatile std::sig_atomic_t shutdownRequested = 0;\nvoid requestShut
     }
     std::cout << "read-only control API: http://127.0.0.1:" << controlServer.port()
               << "/api/v1/system/status\n";
+
     if (!host.start()) {
         std::cerr << "failed to start engine host\n";
         return 1;
     }
+
+    // CSV replay is finite today. Keep the status endpoint available after replay
+    // completes so the dashboard can still inspect the final engine snapshot.
     host.wait();
-    controlServer.stop();
     const auto finalStatus = host.status();
     if (finalStatus.lifecycle == EngineLifecycle::FAILED) {
         std::cerr << "engine failed: " << finalStatus.lastError << "\n";
+        controlServer.stop();
         return 1;
     }
 
+    std::cout << "engine replay finished; status API remains available until Ctrl+C\n";
+    while (!shutdownRequested) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
+
+    controlServer.stop();
     return 0;
 }
