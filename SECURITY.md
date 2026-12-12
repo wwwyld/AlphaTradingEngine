@@ -19,7 +19,7 @@ Do not publish credentials, API keys, private account data, or an exploitable vu
 
 ## Security checks
 
-Pull requests run automated build/test checks and repository secret/dependency/code scanning where supported. Automated scanners are not a substitute for code review, dependency patching, threat modeling, or operational controls.
+Pull requests run automated build/test checks, CodeQL C++ static analysis, and Gitleaks secret scanning. Dependency Review is not currently enabled for this private repository because GitHub reports that the required Dependency Graph / GitHub Advanced Security capability is unavailable. Enable the repository's dependency graph/security feature if the account plan supports it; until then, review system dependencies (libcurl/OpenSSL) and update them through the host package manager. Automated scanners are not a substitute for code review, dependency patching, threat modeling, or operational controls.
 
 ## Safe operation
 
