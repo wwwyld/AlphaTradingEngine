@@ -57,12 +57,21 @@ int testShortTradeAndInsufficientEvidence() {
 int testRiskRejectedSignal() {
     std::vector<Event> events{
         makeEvent(EventType::SIGNAL, "BTCUSDT", "BUY", 100.0, 0.5, "4000", "rejected"),
-        makeEvent(EventType::RISK, "BTCUSDT", "RISK_REJECT|position_limit", 100.0, 0.5, "4000", "rejected")
+        makeEvent(EventType::RISK, "BTCUSDT", "error|module=risk|code=RISK_REJECT|retryable=false|traceId=t1|msg=position_limit", 100.0, 0.5, "4000", "rejected")
     };
     const auto report = research::PostMortemEngine{}.analyze(events);
     if (report.summary.rejectedCount != 1) return 1;
     if (report.episodes[0].outcome != research::EpisodeOutcome::REJECTED) return 2;
     return 0;
+}
+
+int testObserveOnlyIsNotMisclassifiedAsRiskRejected() {
+    std::vector<Event> events{
+        makeEvent(EventType::SIGNAL, "BTCUSDT", "BUY", 100.0, 1.0, "4500", "observe"),
+        makeEvent(EventType::RISK, "BTCUSDT", "error|module=execution|code=OBSERVE_ONLY|retryable=false", 100.0, 1.0, "4500", "observe")
+    };
+    const auto report = research::PostMortemEngine{}.analyze(events);
+    return report.summary.rejectedCount == 0 && report.summary.unfilledCount == 1 ? 0 : 1;
 }
 
 int testDuplicateSignalCorrelationRejected() {
@@ -92,6 +101,10 @@ int main() {
     if (const int rc = testRiskRejectedSignal(); rc != 0) {
         std::cerr << "testRiskRejectedSignal failed: " << rc << "\n";
         return 20 + rc;
+    }
+    if (const int rc = testObserveOnlyIsNotMisclassifiedAsRiskRejected(); rc != 0) {
+        std::cerr << "testObserveOnlyIsNotMisclassifiedAsRiskRejected failed: " << rc << "\\n";
+        return 25 + rc;
     }
     if (const int rc = testDuplicateSignalCorrelationRejected(); rc != 0) {
         std::cerr << "testDuplicateSignalCorrelationRejected failed: " << rc << "\n";
