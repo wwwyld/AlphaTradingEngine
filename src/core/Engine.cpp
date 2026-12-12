@@ -42,7 +42,7 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
    executionGateway(gateway?std::move(gateway):std::make_unique<PaperExecutionGateway>(execution)),
    circuitBreaker(circuitBreakerStatePath()),eventStore(eventStorePath()),
    accountManager(0.0),accountEventHandler(eventBus,accountManager) {
- eventBus.subscribe([this](const Event& event) { eventStore.append(event); });
+ eventBus.setEventStore(&eventStore);
 }
 void Engine::run() {
  if(circuitBreaker.isHalted()) {
