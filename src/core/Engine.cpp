@@ -10,6 +10,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <iostream>
 #include <stdexcept>
 #include <utility>
 namespace {
@@ -28,6 +30,19 @@ std::int64_t epochSeconds(const std::string& value) {
  try { std::size_t n=0; auto t=std::stoll(value,&n); return n==value.size()?t:0; }
  catch(const std::exception&) { return 0; }
 }
+class ScopeExit {
+public:
+ explicit ScopeExit(std::function<void()> action) : action_(std::move(action)) {}
+ ~ScopeExit() noexcept {
+  try { if(action_) action_(); }
+  catch(const std::exception& error) { std::cerr << "post-mortem report failed: " << error.what() << "\\n"; }
+  catch(...) { std::cerr << "post-mortem report failed: unknown error\\n"; }
+ }
+ ScopeExit(const ScopeExit&)=delete;
+ ScopeExit& operator=(const ScopeExit&)=delete;
+private:
+ std::function<void()> action_;
+};
 void decorateEvent(Event& event,const std::string& source,const std::string& correlationId,const Strategy* strategy=nullptr) {
  if(event.eventId.empty()) event.eventId=makeEventId();
  event.correlationId=correlationId.empty()?event.eventId:correlationId;
@@ -65,19 +80,18 @@ void Engine::writePostMortemReport() const {
  if(!output) throw std::runtime_error("cannot persist post-mortem report");
 }
 void Engine::run() {
+ ScopeExit postMortemOnExit([this] { writePostMortemReport(); });
  if(circuitBreaker.isHalted()) {
   const auto state=circuitBreaker.snapshot();
   ErrorModel err{"risk","PERSISTED_CIRCUIT_BREAKER",state.reason,state.incidentId,false};
   eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""});
-  writePostMortemReport();
   return;
  }
  if(runMode==RunMode::LIVE_TRADE) {
   ErrorModel err{"engine","LIVE_TRADING_DISABLED",
    "live trading is disabled: production market-data and execution adapters are not ready","startup",false};
   eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""});
-  writePostMortemReport();
-  return;
+   return;
  }
  if(!executionGateway || executionGateway->isLive()) {
   ErrorModel err{"execution","UNSAFE_GATEWAY_FOR_MODE",
