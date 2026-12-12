@@ -77,8 +77,9 @@ status endpoint.
 
 Each event carries \`type\`, \`eventId\`, \`correlationId\`, \`schemaVersion\`,
 \`source\`, strategy provenance, symbol, action, timestamp, price, and quantity.
-The EventBus observer only serializes and enqueues. It never writes to a client
-socket on the engine thread.
+The EventBus observer copies the event into a bounded queue and returns; JSON
+serialization and socket writes run on dedicated transport threads, never on the
+engine publisher thread.
 
 Backpressure is bounded at two levels: a global pending-event queue and a
 per-client outgoing queue. If a client queue fills, that slow client is
