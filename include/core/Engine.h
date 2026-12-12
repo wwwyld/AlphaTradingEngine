@@ -7,11 +7,13 @@
 #include "core/IExecutionGateway.h"
 #include "core/IRiskManager.h"
 #include "core/Metrics.h"
+#include "core/EngineStatusSnapshot.h"
 #include "core/RunMode.h"
 #include "account/AccountEventHandler.h"
 #include "account/AccountManager.h"
 #include "core/Strategy.h"
 #include <memory>
+#include <mutex>
 #include <string>
 class Engine {
 public:
@@ -21,10 +23,12 @@ public:
                  std::unique_ptr<Strategy> strategy=nullptr,
                  std::unique_ptr<IRiskManager> riskManager=nullptr);
  void run();
- EngineMetrics metrics() const { return engineMetrics; }
+ EngineMetrics metrics() const;
+ EngineStatusSnapshot status() const;
  EventBus eventBus;
 private:
  void writePostMortemReport() const;
+ void publishStatus(EngineStatusSnapshot snapshot);
  std::string profile;
  RunMode runMode;
  std::unique_ptr<Strategy> strategy;
@@ -37,4 +41,5 @@ private:
  FileEventStore eventStore;
  account::AccountManager accountManager;
  account::AccountEventHandler accountEventHandler;
+ std::shared_ptr<const EngineStatusSnapshot> statusSnapshot_;
 };
