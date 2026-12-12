@@ -69,7 +69,15 @@ ExecutionReport Execution::onFill(long long orderId, double fillQty, double fill
     }
 
     auto& order = it->second;
-    const double fill = std::min(fillQty, order.originalQty - order.filledQty);
+    const double remainingQty = order.originalQty - order.filledQty;
+    if (fillQty > remainingQty + 1e-12) {
+        report.orderEvent.type = EventType::RISK;
+        report.orderEvent.action = "overfill rejected";
+        report.tradeEvent.type = EventType::RISK;
+        report.tradeEvent.action = "overfill rejected";
+        return report;
+    }
+    const double fill = std::min(fillQty, remainingQty);
     if (fill <= 0.0) {
         report.orderEvent.type = EventType::RISK;
         report.orderEvent.action = "overfill rejected";
