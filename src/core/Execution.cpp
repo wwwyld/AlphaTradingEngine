@@ -11,6 +11,18 @@ Execution::Execution(const std::string& stateFilePath)
 }
 
 ExecutionReport Execution::submitOrder(const Signal& signal, const std::string& timestamp, const std::string& traceId) {
+    if (signal.symbol.empty() ||
+        (signal.action != SignalAction::BUY && signal.action != SignalAction::SELL) ||
+        !std::isfinite(signal.qty) || signal.qty <= 0.0) {
+        ExecutionReport rejected;
+        rejected.orderEvent.type = EventType::RISK;
+        rejected.orderEvent.symbol = signal.symbol;
+        rejected.orderEvent.action = "invalid order: symbol, side, and finite positive quantity are required";
+        rejected.orderEvent.timestamp = timestamp;
+        rejected.tradeEvent = rejected.orderEvent;
+        return rejected;
+    }
+
     OrderRecord rec;
     rec.orderId = nextOrderId++;
     rec.symbol = signal.symbol;
@@ -47,7 +59,8 @@ ExecutionReport Execution::submitOrder(const Signal& signal, const std::string& 
 ExecutionReport Execution::onFill(long long orderId, double fillQty, double fillPrice, const std::string& timestamp) {
     ExecutionReport report;
     auto it = orders.find(orderId);
-    if (it == orders.end() || fillQty <= 0.0 || fillPrice <= 0.0) {
+    if (it == orders.end() || !std::isfinite(fillQty) || !std::isfinite(fillPrice) ||
+        fillQty <= 0.0 || fillPrice <= 0.0) {
         report.orderEvent.type = EventType::RISK;
         report.orderEvent.action = "invalid fill report";
         report.tradeEvent.type = EventType::RISK;
