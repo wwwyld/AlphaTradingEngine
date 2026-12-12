@@ -20,7 +20,6 @@ bool EngineHost::start() {
     if (started_) {
         return false;
     }
-    started_ = true;
     worker_ = std::thread([this] {
         try {
             engine_->run();
@@ -31,13 +30,13 @@ bool EngineHost::start() {
             std::lock_guard<std::mutex> workerLock(mutex_);
             workerError_ = "unknown engine worker exception";
         }
-        std::lock_guard<std::mutex> workerLock(mutex_);
-        finished_ = true;
     });
+    started_ = true;
     return true;
 }
 
 void EngineHost::wait() {
+    std::lock_guard<std::mutex> joinLock(joinMutex_);
     if (worker_.joinable()) {
         worker_.join();
     }
@@ -53,7 +52,7 @@ EngineStatusSnapshot EngineHost::status() const {
     return snapshot;
 }
 
-bool EngineHost::started() const noexcept {
+bool EngineHost::started() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return started_;
 }
