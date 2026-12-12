@@ -2,6 +2,7 @@
 #include "utils/HttpClient.h"
 #include "utils/Signer.h"
 #include "utils/SimpleJson.h"
+#include <cmath>
 
 FuturesAPI::FuturesAPI(std::string apiKey, std::string secretKey)
     : apiKey(std::move(apiKey)), secretKey(std::move(secretKey)) {}
@@ -52,7 +53,6 @@ std::string FuturesAPI::getOrderRaw(const std::string& symbol, long long orderId
     }
     return text;
 }
-
 
 std::string FuturesAPI::placeMarketOrderRaw(const std::string& symbol, const std::string& side, double qty, const std::string& clientOrderId) const {
     const auto server = getServerTime();
@@ -112,10 +112,9 @@ bool FuturesAPI::keepAliveListenKey(const std::string& listenKey) const {
     return !text.empty() && SimpleJson::hasKey(text, "listenKey");
 }
 
-
 bool FuturesAPI::validateOrderParams(const std::string& symbol, const std::string& side, double qty, std::string& reason) const {
     if (symbol.empty()) { reason = "symbol empty"; return false; }
     if (side != "BUY" && side != "SELL") { reason = "side invalid"; return false; }
-    if (!(qty > 0.0) || qty > 1000000.0) { reason = "qty invalid"; return false; }
+    if (!std::isfinite(qty) || qty <= 0.0) { reason = "qty must be finite and positive"; return false; }
     return true;
 }
