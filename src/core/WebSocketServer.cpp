@@ -368,8 +368,12 @@ void WebSocketServer::stop() noexcept {
 
 bool WebSocketServer::publish(const Event& event) noexcept {
     try {
-        const auto json = eventJson(event);
-        if (json.empty() || json.size() > config_.maxFrameBytes || stopRequested_.load()) {
+        const std::size_t textBytes =
+            event.eventId.size() + event.correlationId.size() + event.source.size() +
+            event.strategyId.size() + event.strategyVersion.size() + event.symbol.size() +
+            event.action.size() + event.timestamp.size();
+        if (!std::isfinite(event.price) || !std::isfinite(event.qty) ||
+            textBytes + 256 > config_.maxFrameBytes || stopRequested_.load()) {
             droppedEvents_.fetch_add(1);
             return false;
         }
@@ -378,7 +382,7 @@ bool WebSocketServer::publish(const Event& event) noexcept {
             droppedEvents_.fetch_add(1);
             return false;
         }
-        pendingEvents_.push_back(json);
+        pendingEvents_.push_back(event);
         queueChanged_.notify_one();
         return true;
     } catch (...) {
@@ -461,7 +465,7 @@ void WebSocketServer::acceptLoop(std::intptr_t listenerValue) noexcept {
 
 void WebSocketServer::broadcastLoop() noexcept {
     for (;;) {
-        std::string event;
+        Event event;
         {
             std::unique_lock<std::mutex> lock(mutex_);
             queueChanged_.wait(lock, [this] {
@@ -470,6 +474,11 @@ void WebSocketServer::broadcastLoop() noexcept {
             if (stopRequested_.load() && pendingEvents_.empty()) break;
             event = std::move(pendingEvents_.front());
             pendingEvents_.pop_front();
+        }
+        const auto payload = eventJson(event);
+        if (payload.empty() || payload.size() > config_.maxFrameBytes) {
+            droppedEvents_.fetch_add(1);
+            continue;
         }
         std::vector<std::shared_ptr<Client>> clients;
         {
@@ -484,11 +493,10 @@ void WebSocketServer::broadcastLoop() noexcept {
                 shutdownSocket(client->socket);
                 continue;
             }
-            client->outgoing.push_back(event);
+            client->outgoing.push_back(payload);
         }
     }
 }
-
 void WebSocketServer::clientLoop(const std::shared_ptr<Client>& client) noexcept {
 #ifdef _WIN32
     DWORD timeout = 200;
