@@ -103,7 +103,7 @@ int main() {
         return 20 + rc;
     }
     if (const int rc = testObserveOnlyIsNotMisclassifiedAsRiskRejected(); rc != 0) {
-        std::cerr << "testObserveOnlyIsNotMisclassifiedAsRiskRejected failed: " << rc << "\\n";
+        std::cerr << "testObserveOnlyIsNotMisclassifiedAsRiskRejected failed: " << rc << "\n";
         return 25 + rc;
     }
     if (const int rc = testDuplicateSignalCorrelationRejected(); rc != 0) {
