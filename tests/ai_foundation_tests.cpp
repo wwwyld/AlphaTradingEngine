@@ -83,7 +83,7 @@ int main()
 
     const auto risk = research::RiskEvaluator{}.evaluate(
         backtest.maxDrawdown, backtest.volatility, backtest.winRate,
-        {.maxDrawdown = 0.20, .maxVolatility = 0.10, .minWinRate = 0.45});
+        research::RiskLimits{0.20, 0.10, 0.45});
     assert(risk.acceptable);
 
     const auto rejectedRisk = research::RiskEvaluator{}.evaluate(
