@@ -396,6 +396,7 @@ std::uint16_t WebSocketServer::port() const noexcept { return boundPort_; }
 std::uint64_t WebSocketServer::droppedEvents() const noexcept { return droppedEvents_.load(); }
 
 void WebSocketServer::acceptLoop(std::intptr_t listenerValue) noexcept {
+    try {
     const auto listener = native(listenerValue);
     while (!stopRequested_.load()) {
         std::vector<std::shared_ptr<Client>> retired;
@@ -462,9 +463,13 @@ void WebSocketServer::acceptLoop(std::intptr_t listenerValue) noexcept {
             clients_.erase(std::remove(clients_.begin(), clients_.end(), client), clients_.end());
         }
     }
-}
-
-void WebSocketServer::broadcastLoop() noexcept {
+    } catch (...) {
+        stopRequested_.store(true);
+        running_.store(false);
+        queueChanged_.notify_all();
+    }
+}void WebSocketServer::broadcastLoop() noexcept {
+    try {
     for (;;) {
         Event event;
         {
@@ -497,8 +502,13 @@ void WebSocketServer::broadcastLoop() noexcept {
             client->outgoing.push_back(payload);
         }
     }
-}
-void WebSocketServer::clientLoop(const std::shared_ptr<Client>& client) noexcept {
+    } catch (...) {
+        droppedEvents_.fetch_add(1);
+        stopRequested_.store(true);
+        queueChanged_.notify_all();
+    }
+}void WebSocketServer::clientLoop(const std::shared_ptr<Client>& client) noexcept {
+    try {
 #ifdef _WIN32
     DWORD timeout = 200;
     setsockopt(client->socket, SOL_SOCKET, SO_RCVTIMEO,
@@ -563,6 +573,9 @@ void WebSocketServer::clientLoop(const std::shared_ptr<Client>& client) noexcept
         }
         if (opcode == 0x9 && !sendFrame(client->socket, 0xA, payload)) break;
         // Client pong frames are valid control traffic and require no response.
+    }
+    } catch (...) {
+        client->closing.store(true);
     }
     client->closing.store(true);
     shutdownSocket(client->socket);
