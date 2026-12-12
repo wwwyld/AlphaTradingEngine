@@ -1,5 +1,6 @@
 #include "core/Engine.h"
 #include "core/ErrorModel.h"
+#include "core/PaperExecutionGateway.h"
 #include "core/RiskConfigLoader.h"
 #include "strategies/StrategyConfigLoader.h"
 #include <chrono>
@@ -19,16 +20,23 @@ std::string actionName(SignalAction a) {
  return "HOLD";
 }
 }
-Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSource> source)
+Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSource> source,
+ std::unique_ptr<IExecutionGateway> gateway)
  : profile(std::move(profile)),runMode(runMode),permissionGate(this->runMode),
    strategy(StrategyConfigLoader::loadFromProfile(this->profile)),
    riskManager(RiskConfigLoader::loadFromProfile(this->profile,RiskConfig{})),execution(),
    marketDataSource(source?std::move(source):std::make_unique<CsvMarketDataSource>(configuredMarketDataPath())),
+   executionGateway(gateway?std::move(gateway):std::make_unique<PaperExecutionGateway>(execution)),
    accountManager(0.0),accountEventHandler(eventBus,accountManager) {}
 void Engine::run() {
  if(runMode==RunMode::LIVE_TRADE) {
   ErrorModel err{"engine","LIVE_TRADING_DISABLED",
    "live trading is disabled: production market-data and execution adapters are not ready","startup",false};
+  eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""}); return;
+ }
+ if(!executionGateway || executionGateway->isLive()) {
+  ErrorModel err{"execution","UNSAFE_GATEWAY_FOR_MODE",
+   "PAPER/observe modes reject live execution gateways","startup",false};
   eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""}); return;
  }
  if(!marketDataSource || !marketDataSource->start()) {
@@ -46,7 +54,7 @@ void Engine::run() {
   auto signalOpt=strategy.onMarketData(*tick); if(!signalOpt) continue;
   const auto& signal=*signalOpt;
   eventBus.publish({EventType::SIGNAL,signal.symbol,actionName(signal.action),tick->markPrice,signal.qty,tick->timestamp});
-  const auto decision=riskManager.evaluate(signal,tick->markPrice,execution.positionQty(),now);
+  const auto decision=riskManager.evaluate(signal,tick->markPrice,executionGateway->positionQty(),now);
   if(!decision.approved) {
    ++engineMetrics.riskRejections;
    ErrorModel err{"risk","RISK_REJECT",decision.reason,"market-data",false};
@@ -58,12 +66,12 @@ void Engine::run() {
    eventBus.publish({EventType::RISK,signal.symbol,err.toAction(),tick->markPrice,signal.qty,tick->timestamp}); continue;
   }
   const auto start=std::chrono::steady_clock::now();
-  auto order=execution.submitOrder(signal,tick->timestamp,"paper");
+  auto order=executionGateway->submit(signal,tick->timestamp,"paper");
   const auto finish=std::chrono::steady_clock::now();
   ++engineMetrics.ordersSubmitted;
   engineMetrics.totalSubmitLatencyMs+=std::chrono::duration<double,std::milli>(finish-start).count();
   eventBus.publish(order.orderEvent);
-  auto fill=execution.onFill(order.orderId,signal.qty,tick->markPrice,tick->timestamp);
+  auto fill=executionGateway->fill(order.orderId,signal.qty,tick->markPrice,tick->timestamp);
   eventBus.publish(fill.orderEvent); eventBus.publish(fill.tradeEvent);
   riskManager.recordTradePnl(fill.realizedPnl);
   if(riskManager.isHalted()) {
