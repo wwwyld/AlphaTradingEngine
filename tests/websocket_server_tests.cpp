@@ -1,6 +1,7 @@
 #include "core/WebSocketServer.h"
 
 #include <iostream>
+#include <limits>
 #include <string>
 
 #ifdef _WIN32
@@ -120,6 +121,15 @@ int main() {
         return 5;
     }
 
+    Event invalidEvent;
+    invalidEvent.price = std::numeric_limits<double>::quiet_NaN();
+    if (server.publish(invalidEvent) || server.droppedEvents() != 1) {
+        closeSocket(client);
+        server.stop();
+        std::cerr << "non-finite event was not rejected\n";
+        return 13;
+    }
+
     Event event;
     event.type = EventType::TRADE;
     event.eventId = "evt-test-1";
@@ -168,7 +178,52 @@ int main() {
         closeSocket(client); server.stop(); return 11;
     }
     closeSocket(client);
+
+    // An unlisted browser Origin must be rejected before protocol upgrade.
+    TestSocket rejectedClient = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (rejectedClient == kInvalid) {
+        server.stop();
+        return 14;
+    }
+#ifdef _WIN32
+    DWORD rejectTimeoutMs = 5000;
+    setsockopt(rejectedClient, SOL_SOCKET, SO_RCVTIMEO,
+        reinterpret_cast<const char*>(&rejectTimeoutMs), sizeof(rejectTimeoutMs));
+#else
+    timeval rejectTimeout{5, 0};
+    setsockopt(rejectedClient, SOL_SOCKET, SO_RCVTIMEO, &rejectTimeout, sizeof(rejectTimeout));
+#endif
+    if (::connect(rejectedClient, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
+        closeSocket(rejectedClient);
+        server.stop();
+        return 15;
+    }
+    std::string rejectedHandshake = handshake;
+    const auto originPos = rejectedHandshake.find("https://dashboard.example");
+    if (originPos == std::string::npos) {
+        closeSocket(rejectedClient);
+        server.stop();
+        return 16;
+    }
+    rejectedHandshake.replace(originPos, std::string("https://dashboard.example").size(),
+        "https://attacker.example");
+    if (!sendAll(rejectedClient, rejectedHandshake)) {
+        closeSocket(rejectedClient);
+        server.stop();
+        return 17;
+    }
+    char rejectedByte = 0;
+#ifdef _WIN32
+    const int rejectedRead = ::recv(rejectedClient, &rejectedByte, 1, 0);
+#else
+    const auto rejectedRead = ::recv(rejectedClient, &rejectedByte, 1, 0);
+#endif
+    closeSocket(rejectedClient);
     server.stop();
+    if (rejectedRead != 0) {
+        std::cerr << "disallowed websocket Origin was not closed\n";
+        return 18;
+    }
 
     if (payload.find("\"type\":\"TRADE\"") == std::string::npos ||
         payload.find("\"eventId\":\"evt-test-1\"") == std::string::npos ||
