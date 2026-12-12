@@ -15,8 +15,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages-${{ github.event_name }}
@@ -46,6 +44,10 @@ jobs:
           path: web/dist
 
   deploy:
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     environment:
       name: github-pages
