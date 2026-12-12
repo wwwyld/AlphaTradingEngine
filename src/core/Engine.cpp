@@ -5,9 +5,12 @@
 #include "core/RiskConfigLoader.h"
 #include "strategies/FundingRateStrategy.h"
 #include "strategies/StrategyConfigLoader.h"
+#include "research/PostMortem.h"
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <stdexcept>
 #include <utility>
 namespace {
 std::string envOr(const char* key,const std::string& fallback) {
@@ -20,6 +23,7 @@ std::string marketDataPath() {
 std::string executionStatePath() { return envOr("ALPHA_EXECUTION_STATE_FILE","runtime/execution_state.csv"); }
 std::string circuitBreakerStatePath() { return envOr("ALPHA_CIRCUIT_BREAKER_STATE_FILE","runtime/circuit_breaker.log"); }
 std::string eventStorePath() { return envOr("ALPHA_EVENT_STORE_FILE","runtime/events.journal"); }
+std::string postMortemReportPath() { return envOr("ALPHA_POST_MORTEM_REPORT_FILE","runtime/post_mortem/latest.txt"); }
 std::int64_t epochSeconds(const std::string& value) {
  try { std::size_t n=0; auto t=std::stoll(value,&n); return n==value.size()?t:0; }
  catch(const std::exception&) { return 0; }
@@ -50,17 +54,30 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
    accountManager(0.0),accountEventHandler(eventBus,accountManager) {
  eventBus.setEventStore(&eventStore);
 }
+void Engine::writePostMortemReport() const {
+ const auto report=research::PostMortemEngine{}.analyze(eventStore.readAll());
+ const std::filesystem::path path(postMortemReportPath());
+ if(path.has_parent_path()) std::filesystem::create_directories(path.parent_path());
+ std::ofstream output(path,std::ios::trunc);
+ if(!output) throw std::runtime_error("cannot create post-mortem report");
+ output << report.toText();
+ output.flush();
+ if(!output) throw std::runtime_error("cannot persist post-mortem report");
+}
 void Engine::run() {
  if(circuitBreaker.isHalted()) {
   const auto state=circuitBreaker.snapshot();
   ErrorModel err{"risk","PERSISTED_CIRCUIT_BREAKER",state.reason,state.incidentId,false};
   eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""});
+  writePostMortemReport();
   return;
  }
  if(runMode==RunMode::LIVE_TRADE) {
   ErrorModel err{"engine","LIVE_TRADING_DISABLED",
    "live trading is disabled: production market-data and execution adapters are not ready","startup",false};
-  eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""}); return;
+  eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""});
+  writePostMortemReport();
+  return;
  }
  if(!executionGateway || executionGateway->isLive()) {
   ErrorModel err{"execution","UNSAFE_GATEWAY_FOR_MODE",
@@ -76,7 +93,9 @@ void Engine::run() {
   const auto now=epochSeconds(tick->timestamp);
   if(now<=0) {
    ErrorModel err{"market_data","INVALID_TIMESTAMP","timestamp must be Unix epoch seconds","market-data",false};
-   eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,0.0,tick->timestamp}); return;
+   eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,0.0,tick->timestamp});
+  writePostMortemReport();
+  return;
   }
   Event marketEvent{EventType::MARKET,tick->symbol,"TICK",tick->markPrice,0.0,tick->timestamp};
   decorateEvent(marketEvent,"market_data","");
@@ -138,4 +157,5 @@ void Engine::run() {
   "|orders_denied="+std::to_string(engineMetrics.ordersDenied)+
   "|risk_rejections="+std::to_string(engineMetrics.riskRejections)+
   "|avg_submit_latency_ms="+std::to_string(engineMetrics.avgSubmitLatencyMs()),0.0,0.0,""});
+ writePostMortemReport();
 }
