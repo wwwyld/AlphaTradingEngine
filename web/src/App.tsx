@@ -42,7 +42,7 @@ function Overview({ connectionLabel, systemStatus }: { connectionLabel: string; 
         <EmptyState title="尚无账户曲线" detail="连接交易引擎并接入账户数据后，这里将显示权益变化。" />
       </section>
       <section className="panel status-panel">
-        <div className="panel-heading"><div><h3>系统状态</h3><p>引擎运行概况</p></div><span className="status-pill offline"><i />{connectionLabel}</span></div>
+        <div className="panel-heading"><div><h3>系统状态</h3><p>引擎运行概况</p></div><span className={`status-pill ${connectionLabel === '运行中' || connectionLabel === '已连接' ? 'online' : connectionLabel === '连接失败' ? 'error' : 'offline'}`}><i />{connectionLabel}</span></div>
         <div className="status-list">
           <div><span>交易引擎</span><b>{connectionLabel}</b></div>
           <div><span>行情数据源</span><b>{systemStatus ? (systemStatus.marketDataConnected ? '已连接' : '未连接') : '未读取'}</b></div>
@@ -124,10 +124,10 @@ export default function App() {
       <div className="brand"><div className="brand-mark"><Activity size={21} /></div><div><strong>Alpha Trading</strong><span>量化交易管理平台</span></div><button className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="关闭菜单"><X size={18} /></button></div>
       <div className="workspace-label">工作空间</div>
       <nav className="main-nav">{navItems.map(item => { const Icon = item.icon; return <button key={item.id} className={`nav-item ${active === item.id ? 'active' : ''}`} onClick={() => selectPage(item.id)}><Icon size={18} /><span>{item.label}</span>{active === item.id && <span className="nav-active-dot" />}</button>; })}</nav>
-      <div className="sidebar-bottom"><div className="connection-card"><div className="connection-title"><span className="connection-dot" />引擎连接</div><strong>{connectionLabel}</strong><small>{isApiConfigured() ? '只读取系统状态接口' : '配置 API 后可连接 C++ 引擎'}</small></div><div className="sidebar-footer"><span>版本 0.1.0</span><span>中文</span></div></div>
+      <div className="sidebar-bottom"><div className="connection-card"><div className="connection-title"><span className={`connection-dot ${connectionState}`} />引擎连接</div><strong>{connectionLabel}</strong><small>{isApiConfigured() ? '只读取系统状态接口' : '配置 API 后可连接 C++ 引擎'}</small></div><div className="sidebar-footer"><span>版本 0.1.0</span><span>中文</span></div></div>
     </aside>
     <main className="main-area">
-      <header className="topbar"><div className="topbar-left"><button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="打开菜单"><Menu size={20} /></button><div className="breadcrumb">工作空间 <ChevronRight size={14} /> <strong>{current.label}</strong></div></div><div className="topbar-actions"><span className="environment"><i />{connectionLabel}</span><button className="icon-button" aria-label="帮助"><CircleHelp size={18} /></button><button className="icon-button" aria-label="通知"><Bell size={18} /></button><div className="avatar">AT</div></div></header>
+      <header className="topbar"><div className="topbar-left"><button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="打开菜单"><Menu size={20} /></button><div className="breadcrumb">工作空间 <ChevronRight size={14} /> <strong>{current.label}</strong></div></div><div className="topbar-actions"><span className={`environment ${connectionState}`}><i />{connectionLabel}</span><button className="icon-button" aria-label="帮助"><CircleHelp size={18} /></button><button className="icon-button" aria-label="通知"><Bell size={18} /></button><div className="avatar">AT</div></div></header>
       <div className="page-content"><div className="page-heading"><div className="page-title-row"><div className="page-icon"><PageIcon size={21} /></div><div><h1>{current.label}</h1><p>{current.description}</p></div></div><div className="updated"><Clock3 size={14} />等待数据同步</div></div><DataPage page={active} connectionLabel={connectionLabel} systemStatus={systemStatus} /></div>
       <footer className="main-footer"><span>AlphaTradingEngine</span><span>仅展示已接入的数据 · 不构成投资建议</span></footer>
     </main>
