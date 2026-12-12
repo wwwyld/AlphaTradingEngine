@@ -1,6 +1,7 @@
 #include "core/SystemStatusJson.h"
 
 #include <iomanip>
+#include <cmath>
 #include <sstream>
 
 namespace {
