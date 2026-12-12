@@ -108,7 +108,6 @@ void Engine::run() {
   if(now<=0) {
    ErrorModel err{"market_data","INVALID_TIMESTAMP","timestamp must be Unix epoch seconds","market-data",false};
    eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,0.0,tick->timestamp});
-  writePostMortemReport();
   return;
   }
   Event marketEvent{EventType::MARKET,tick->symbol,"TICK",tick->markPrice,0.0,tick->timestamp};
@@ -171,5 +170,4 @@ void Engine::run() {
   "|orders_denied="+std::to_string(engineMetrics.ordersDenied)+
   "|risk_rejections="+std::to_string(engineMetrics.riskRejections)+
   "|avg_submit_latency_ms="+std::to_string(engineMetrics.avgSubmitLatencyMs()),0.0,0.0,""});
- writePostMortemReport();
 }
