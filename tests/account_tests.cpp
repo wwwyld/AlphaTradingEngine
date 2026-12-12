@@ -74,16 +74,16 @@ int testExecutionTradeEventDirections() {
 int main() {
     const int accountResult = testAccountFlow();
     if (accountResult != 0) {
-        std::cerr << "account flow test failed: " << accountResult << '\\n';
+        std::cerr << "account flow test failed: " << accountResult << '\n';
         return accountResult;
     }
 
     const int bridgeResult = testExecutionTradeEventDirections();
     if (bridgeResult != 0) {
-        std::cerr << "trade event direction test failed: " << bridgeResult << '\\n';
+        std::cerr << "trade event direction test failed: " << bridgeResult << '\n';
         return bridgeResult;
     }
 
-    std::cout << "account tests passed\\n";
+    std::cout << "account tests passed\n";
     return 0;
 }
