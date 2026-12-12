@@ -10,6 +10,7 @@ using TestSocket = SOCKET;
 static constexpr TestSocket kBadSocket = INVALID_SOCKET;
 #else
 #include <arpa/inet.h>
+#include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
 using TestSocket = int;
