@@ -73,16 +73,16 @@ int main()
 {
     const int stateResult = testOrderManagerTransitions();
     if (stateResult != 0) {
-        std::cerr << "order manager test failed: " << stateResult << '\\n';
+        std::cerr << "order manager test failed: " << stateResult << '\n';
         return stateResult;
     }
 
     const int validationResult = testRejectInvalidOrdersAndFills();
     if (validationResult != 0) {
-        std::cerr << "order validation test failed: " << validationResult << '\\n';
+        std::cerr << "order validation test failed: " << validationResult << '\n';
         return 10 + validationResult;
     }
 
-    std::cout << "execution tests passed\\n";
+    std::cout << "execution tests passed\n";
     return 0;
 }
