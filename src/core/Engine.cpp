@@ -6,12 +6,17 @@
 #include "strategies/StrategyConfigLoader.h"
 #include <chrono>
 #include <cstdlib>
+#include <filesystem>
 #include <utility>
 namespace {
-std::string configuredMarketDataPath() {
- const char* value=std::getenv("ALPHA_MARKET_DATA_FILE");
- return value && *value ? value : "config/market_data.csv";
+std::string envOr(const char* key,const std::string& fallback) {
+ const char* value=std::getenv(key); return value && *value ? value : fallback;
 }
+std::string configRoot() { return envOr("ALPHA_CONFIG_DIR","config"); }
+std::string marketDataPath() {
+ return envOr("ALPHA_MARKET_DATA_FILE",(std::filesystem::path(configRoot())/"market_data.csv").string());
+}
+std::string executionStatePath() { return envOr("ALPHA_EXECUTION_STATE_FILE","runtime/execution_state.csv"); }
 std::int64_t epochSeconds(const std::string& value) {
  try { std::size_t n=0; auto t=std::stoll(value,&n); return n==value.size()?t:0; }
  catch(const std::exception&) { return 0; }
@@ -25,10 +30,12 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
  std::unique_ptr<IExecutionGateway> gateway,std::unique_ptr<Strategy> strategyImpl,
  std::unique_ptr<IRiskManager> riskImpl)
  : profile(std::move(profile)),runMode(runMode),
-   strategy(strategyImpl?std::move(strategyImpl):std::make_unique<FundingRateStrategy>(StrategyConfigLoader::loadFromProfile(this->profile))),
-   riskManager(riskImpl?std::move(riskImpl):std::make_unique<RiskManager>(RiskConfigLoader::loadFromProfile(this->profile,RiskConfig{}))),
-   execution(),
-   marketDataSource(source?std::move(source):std::make_unique<CsvMarketDataSource>(configuredMarketDataPath())),
+   strategy(strategyImpl?std::move(strategyImpl):std::make_unique<FundingRateStrategy>(
+       StrategyConfigLoader::loadFromProfile(this->profile,FundingRateStrategyConfig{},configRoot()))),
+   riskManager(riskImpl?std::move(riskImpl):std::make_unique<RiskManager>(
+       RiskConfigLoader::loadFromProfile(this->profile,RiskConfig{},configRoot()))),
+   execution(executionStatePath()),
+   marketDataSource(source?std::move(source):std::make_unique<CsvMarketDataSource>(marketDataPath())),
    executionGateway(gateway?std::move(gateway):std::make_unique<PaperExecutionGateway>(execution)),
    accountManager(0.0),accountEventHandler(eventBus,accountManager) {}
 void Engine::run() {
