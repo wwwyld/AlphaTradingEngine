@@ -8,4 +8,5 @@ public:
  virtual bool start() = 0;
  virtual std::optional<MarketData> next() = 0;
  virtual std::string lastError() const = 0;
+ virtual std::string sourceName() const { return "UNKNOWN"; }
 };
