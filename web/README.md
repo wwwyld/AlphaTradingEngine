@@ -24,10 +24,26 @@ npm run preview
 
 在仓库 Settings → Pages 中，将 Build and deployment 的 Source 设置为 **GitHub Actions**。首次发布需要仓库管理员启用 Pages，并允许 Actions 写入 Pages 部署。
 
+## 本地连接 C++ 引擎
+
+启动 C++ CLI 后，本机提供两个只读接口：
+
+- REST：\`http://127.0.0.1:8080/api/v1/system/status\`
+- WebSocket：\`ws://127.0.0.1:8081/api/v1/events\`
+
+本地开发时，在 \`web/.env.local\` 设置：
+
+\`\`\`dotenv
+VITE_API_BASE_URL=http://127.0.0.1:8080
+\`\`\`
+
+然后运行 \`npm run dev\`。Dashboard 会轮询状态接口，并连接 WebSocket 展示最近 30 条引擎事件。
+
 ## 当前边界
 
-- 当前版本是静态前端骨架，所有交易指标均显示占位状态，不会伪造账户或行情数据。
-- GitHub Pages 不运行 C++ 服务。后续由 C++ 引擎提供 REST / WebSocket API，网页再接入数据。
+- 账户权益、PnL、策略配置、订单历史和复盘报告仍未接入真实 API；没有数据时继续显示占位状态。
+- GitHub Pages 只托管静态网页，不能访问用户电脑的 \`127.0.0.1\`。远程使用必须部署独立 HTTPS/WSS 网关并实现认证、授权和速率限制。
+- 当前 C++ REST/WS 服务仅绑定 loopback，没有 TLS/认证，不得公网暴露。
 - 不要把交易所 API Secret、私钥或其他凭据写入前端代码、构建变量或浏览器存储。
 - 当前未开放实盘交易操作。
 
