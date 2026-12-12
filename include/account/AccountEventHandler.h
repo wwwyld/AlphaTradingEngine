@@ -18,8 +18,10 @@ public:
 
     void onEvent(const ::Event& event)
     {
-        if (event.type != EventType::TRADE || event.qty <= 0.0 || event.price < 0.0) return;
-        account_.onFill(toFillEvent(event));
+        if (event.type != EventType::TRADE || event.qty <= 0.0 || event.price <= 0.0) return;
+        const auto fill = toFillEvent(event);
+        if (!fill.has_value()) return;
+        account_.onFill(*fill);
     }
 
 private:
