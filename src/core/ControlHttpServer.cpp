@@ -153,6 +153,7 @@ bool ControlHttpServer::start() {
         closeSocket(listener);
 #ifdef _WIN32
         WSACleanup();
+        platformInitialized_ = false;
 #endif
         return false;
     }
