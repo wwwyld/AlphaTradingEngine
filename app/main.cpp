@@ -5,10 +5,13 @@
 #include "core/RunMode.h"
 #include "utils/Logger.h"
 #include <iostream>
+#include <csignal>
+#include <chrono>
+#include <thread>
 #include <memory>
 #include <utility>
 
-int main(int argc, char** argv)
+namespace {\nvolatile std::sig_atomic_t shutdownRequested = 0;\nvoid requestShutdown(int) { shutdownRequested = 1; }\n}\n\nint main(int argc, char** argv)
 {
     std::string profile = "default";
     RunMode runMode = RunMode::PAPER;
@@ -51,7 +54,7 @@ int main(int argc, char** argv)
                   << " qty=" << e.qty << "\n";
     });
 
-    EngineHost host(std::move(engine));
+    std::signal(SIGINT, requestShutdown);\n    std::signal(SIGTERM, requestShutdown);\n\n    EngineHost host(std::move(engine));
     ControlHttpServer controlServer([&host] { return host.status(); });
     if (!controlServer.start()) {
         std::cerr << "failed to bind read-only control API to 127.0.0.1:8080\n";
