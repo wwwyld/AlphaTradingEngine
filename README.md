@@ -60,3 +60,11 @@ The local Vite origin is included in the endpoint's CORS allow-list.
 See [docs/CONTROL_PLANE.md](docs/CONTROL_PLANE.md) and
 [docs/WEB_API_CONTRACT.md](docs/WEB_API_CONTRACT.md). The current listener is
 loopback-only and has no TLS/authentication; do not expose it to the internet.
+
+The same CLI process also exposes a read-only WebSocket event stream at
+\`ws://127.0.0.1:8081/api/v1/events\`. The EventBus callback only enqueues a
+bounded event copy; serialization and network writes happen on dedicated
+transport threads. Slow clients are disconnected when their bounded queue is
+full. The event journal remains the source for historical reconstruction.
+Both local endpoints are loopback-only and have no TLS/authentication; do not
+expose them to the public internet.
