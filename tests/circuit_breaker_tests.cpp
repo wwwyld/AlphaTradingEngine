@@ -1,4 +1,5 @@
 #include "core/CircuitBreaker.h"
+#include "core/Event.h"
 
 #include <filesystem>
 #include <fstream>
@@ -53,6 +54,14 @@ int testCorruptStateFailsClosed() {
     return rejected ? 0 : 1;
 }
 
+int testEventIdentityAndBackwardCompatibility() {
+    Event legacy{EventType::RISK, "BTCUSDT", "halt", 0.0, 0.0, "now"};
+    if (legacy.schemaVersion != 1 || !legacy.eventId.empty()) return 1;
+    const auto first = makeEventId();
+    const auto second = makeEventId();
+    return (!first.empty() && !second.empty() && first != second) ? 0 : 2;
+}
+
 int testInvalidHaltRejected() {
     const std::string path = "test_circuit_breaker_invalid.state";
     std::filesystem::remove(path);
@@ -76,6 +85,10 @@ int main() {
     if (const int rc = testCorruptStateFailsClosed(); rc != 0) {
         std::cerr << "testCorruptStateFailsClosed failed: " << rc << "\n";
         return 20 + rc;
+    }
+    if (const int rc = testEventIdentityAndBackwardCompatibility(); rc != 0) {
+        std::cerr << "testEventIdentityAndBackwardCompatibility failed: " << rc << "\\n";
+        return 25 + rc;
     }
     if (const int rc = testInvalidHaltRejected(); rc != 0) {
         std::cerr << "testInvalidHaltRejected failed: " << rc << "\n";
