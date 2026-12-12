@@ -16,6 +16,7 @@ static constexpr TestSocket kInvalid = INVALID_SOCKET;
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include <sys/time.h>
 using TestSocket = int;
 static constexpr TestSocket kInvalid = -1;
 #endif
@@ -67,6 +68,16 @@ int main() {
     }
 
     TestSocket client = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (client != kInvalid) {
+#ifdef _WIN32
+        DWORD timeoutMs = 5000;
+        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO,
+            reinterpret_cast<const char*>(&timeoutMs), sizeof(timeoutMs));
+#else
+        timeval timeout{5, 0};
+        setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+#endif
+    }
     if (client == kInvalid) {
         server.stop();
         return 2;
