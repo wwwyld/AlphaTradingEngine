@@ -2,12 +2,12 @@ name: Web CI and GitHub Pages
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/dashboard-websocket]
     paths:
       - 'web/**'
       - '.github/workflows/deploy-pages.yml'
   push:
-    branches: [main]
+    branches: [main, feat/dashboard-websocket]
     paths:
       - 'web/**'
       - '.github/workflows/deploy-pages.yml'
@@ -48,7 +48,7 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
