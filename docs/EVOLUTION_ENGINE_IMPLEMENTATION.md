@@ -57,8 +57,12 @@ multi-host consensus or transactional database:
 - There is no full exchange/account snapshot reconciliation in this module.
 - Event records are not yet sufficient to reconstruct every account ledger
   detail, fee, funding payment, or perpetual margin state.
-- No automatic loss attribution, post-mortem report generator, experiment
-  runner, candidate registry, or strategy promotion workflow is implemented.
+- A deterministic TradeEpisode builder and PostMortemEngine now group strategy
+  decisions with risk/order/fill evidence, estimate adverse slippage, and calculate
+  markout against the latest later recorded market tick.
+- Engine writes a post-mortem text report after each run, including early exits.
+- Automated root-cause attribution beyond these observable facts, experiment
+  runner, candidate registry, and strategy promotion workflow are not implemented.
 - A signed recovery verifier and operator approval workflow are required before
   recovery can be enabled. Do not delete the halt journal to bypass this gate.
 
