@@ -41,13 +41,20 @@ int testAppendReplayAndDuplicateProtection() {
 }
 
 int testEventBusAddsIdentity() {
+    const std::string path = "test_event_bus_store.journal";
+    std::filesystem::remove(path);
+    FileEventStore store(path);
     EventBus bus;
     Event observed;
+    bus.setEventStore(&store);
     bus.subscribe([&](const Event& event) { observed = event; });
     Event event{EventType::MARKET, "ETHUSDT", "TICK", 2000.0, 0.0, "t2"};
     bus.publish(event);
     if (observed.eventId.empty() || observed.correlationId.empty()) return 1;
-    return observed.schemaVersion == 1 ? 0 : 2;
+    if (observed.schemaVersion != 1) return 2;
+    const auto persisted = store.readAll();
+    std::filesystem::remove(path);
+    return persisted.size() == 1 && persisted[0].eventId == observed.eventId ? 0 : 3;
 }
 
 int testCorruptJournalRejected() {
