@@ -247,6 +247,8 @@ struct WebSocketServer::Client {
     std::thread worker;
 };
 
+WebSocketServer::WebSocketServer() : WebSocketServer(Config{}) {}
+
 WebSocketServer::WebSocketServer(Config config) : config_(std::move(config)) {
     if (config_.bindAddress != "127.0.0.1")
         throw std::invalid_argument("WebSocketServer currently permits loopback only");
@@ -366,7 +368,7 @@ void WebSocketServer::stop() noexcept {
 bool WebSocketServer::publish(const Event& event) noexcept {
     try {
         const auto json = eventJson(event);
-        if (json.empty() || stopRequested_.load()) return false;
+        if (json.empty() || json.size() > config_.maxFrameBytes || stopRequested_.load()) {\n            droppedEvents_.fetch_add(1);\n            return false;\n        }
         std::lock_guard<std::mutex> lock(mutex_);
         if (pendingEvents_.size() >= config_.maxPendingEvents) {
             droppedEvents_.fetch_add(1);
@@ -388,6 +390,35 @@ std::uint64_t WebSocketServer::droppedEvents() const noexcept { return droppedEv
 void WebSocketServer::acceptLoop(std::intptr_t listenerValue) noexcept {
     const auto listener = native(listenerValue);
     while (!stopRequested_.load()) {
+        std::vector<std::shared_ptr<Client>> retired;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            auto it = clients_.begin();
+            while (it != clients_.end()) {
+                if ((*it)->finished.load()) {
+                    retired.push_back(*it);
+                    it = clients_.erase(it);
+                } else {
+                    ++it;
+                }
+            }
+        }
+        for (const auto& oldClient : retired) {
+            if (oldClient->worker.joinable()) oldClient->worker.join();
+            closeSocket(oldClient->socket);
+            oldClient->socket = kInvalidSocket;
+        }
+
+        fd_set listenerSet;
+        FD_ZERO(&listenerSet);
+        FD_SET(listener, &listenerSet);
+        timeval acceptWait{0, 100000};
+#ifdef _WIN32
+        const int ready = select(0, &listenerSet, nullptr, nullptr, &acceptWait);
+#else
+        const int ready = select(listener + 1, &listenerSet, nullptr, nullptr, &acceptWait);
+#endif
+        if (ready <= 0) continue;
         sockaddr_in address{};
 #ifdef _WIN32
         int length = sizeof(address);
