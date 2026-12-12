@@ -40,3 +40,16 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 export function getSystemStatus(signal?: AbortSignal): Promise<SystemStatus> {
   return getJson<SystemStatus>('/api/v1/system/status', signal);
 }
+
+
+/** Read-only event stream. Derives ws/wss from the configured REST origin. */
+export function getEventStreamUrl(): string | null {
+  if (!apiBaseUrl) return null;
+  try {
+    const endpoint = new URL('/api/v1/events', apiBaseUrl);
+    endpoint.protocol = endpoint.protocol === 'https:' ? 'wss:' : 'ws:';
+    return endpoint.toString();
+  } catch {
+    return null;
+  }
+}
