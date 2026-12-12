@@ -21,6 +21,7 @@ public:
                  std::unique_ptr<Strategy> strategy=nullptr,
                  std::unique_ptr<IRiskManager> riskManager=nullptr);
  void run();
+ void writePostMortemReport() const;
  EngineMetrics metrics() const { return engineMetrics; }
  EventBus eventBus;
 private:
