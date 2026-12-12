@@ -36,3 +36,15 @@ jobs:
           cmake --build build --parallel 2
       - name: Analyze
         uses: github/codeql-action/analyze@v3
+
+  secret-scan:
+    name: Secret scan (Gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan repository history
+        run: |
+          docker run --rm -v "$PWD:/path" zricethezav/gitleaks:v8.24.2 detect --source=/path --redact --exit-code 1
