@@ -1,6 +1,7 @@
 #include "core/Diagnose.h"
 #include "core/Engine.h"
 #include "core/EngineHost.h"
+#include "core/ControlHttpServer.h"
 #include "core/RunMode.h"
 #include "utils/Logger.h"
 #include <iostream>
@@ -51,11 +52,19 @@ int main(int argc, char** argv)
     });
 
     EngineHost host(std::move(engine));
+    ControlHttpServer controlServer([&host] { return host.status(); });
+    if (!controlServer.start()) {
+        std::cerr << "failed to bind read-only control API to 127.0.0.1:8080\\n";
+        return 1;
+    }
+    std::cout << "read-only control API: http://127.0.0.1:" << controlServer.port()
+              << "/api/v1/system/status\\n";
     if (!host.start()) {
         std::cerr << "failed to start engine host\\n";
         return 1;
     }
     host.wait();
+    controlServer.stop();
     const auto finalStatus = host.status();
     if (finalStatus.lifecycle == EngineLifecycle::FAILED) {
         std::cerr << "engine failed: " << finalStatus.lastError << "\\n";
