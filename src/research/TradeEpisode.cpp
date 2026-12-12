@@ -90,7 +90,10 @@ std::vector<TradeEpisode> TradeEpisodeBuilder::build(const std::vector<Event>& e
         auto& episode = episodes[found->second];
 
         if (event.type == EventType::RISK) {
-            episode.riskRejected = true;
+            if (event.action.find("|code=RISK_REJECT|") != std::string::npos ||
+                event.action.rfind("RISK_REJECT", 0) == 0) {
+                episode.riskRejected = true;
+            }
             episode.findings.push_back("risk_decision_recorded: " + event.action);
         } else if (event.type == EventType::ORDER) {
             ++episode.orderEventCount;
