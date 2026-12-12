@@ -29,3 +29,17 @@ The default is runtime/execution_state.csv.
 Binance credentials do not enable trading. The engine rejects live_trade until
 production-grade market-data and execution adapters, reconciliation, and explicit
 authorization are implemented. Never commit API keys or secrets.
+
+## Event evidence and automatic post-mortem
+- `ALPHA_EVENT_STORE_FILE` selects the append-only event journal. Default: `runtime/events.journal`.
+- `ALPHA_CIRCUIT_BREAKER_STATE_FILE` selects the persistent circuit-breaker journal. Default: `runtime/circuit_breaker.log`.
+- `ALPHA_POST_MORTEM_REPORT_FILE` selects the report generated when an Engine run exits. Default: `runtime/post_mortem/latest.txt`.
+
+The post-mortem engine groups signal, risk, order, and fill events by correlation ID.
+It computes estimated execution slippage against the signal reference price and
+mark-to-market movement from the first fill to the latest later market tick in the
+journal. These markout and slippage values are estimates, not exchange-realized PnL.
+If the journal does not contain a valid later market tick, the report says that
+there is insufficient evidence rather than inventing a result.
+
+See [POST_MORTEM.md](POST_MORTEM.md) for definitions and limitations.
