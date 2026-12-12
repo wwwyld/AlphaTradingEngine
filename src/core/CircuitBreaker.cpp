@@ -7,8 +7,9 @@
 #include <stdexcept>
 #include <utility>
 
-CircuitBreaker::CircuitBreaker(std::string stateFile)
-    : stateFile_(std::move(stateFile)) {
+CircuitBreaker::CircuitBreaker(std::string stateFile,
+                               const IRecoveryAuthorizationVerifier* recoveryVerifier)
+    : stateFile_(std::move(stateFile)), recoveryVerifier_(recoveryVerifier) {
     if (stateFile_.empty()) {
         throw std::invalid_argument("circuit breaker state file must not be empty");
     }
@@ -40,7 +41,7 @@ void CircuitBreaker::load() {
         CircuitSnapshot parsed;
         if (!(record >> magic >> state >> std::quoted(parsed.incidentId) >>
               std::quoted(parsed.reason) >> std::quoted(parsed.approvedBy) >>
-              std::quoted(parsed.candidateHash) >> std::quoted(parsed.validationReportId))) {
+              std::quoted(parsed.candidateHash) >> std::quoted(parsed.validationReportId) >> std::quoted(parsed.signature))) {
             throw std::runtime_error("circuit breaker journal is corrupt; refusing startup");
         }
         std::string extra;
@@ -56,7 +57,7 @@ void CircuitBreaker::load() {
         } else if (state == "NORMAL") {
             parsed.state = CircuitState::NORMAL;
             if (parsed.approvedBy.empty() || parsed.candidateHash.empty() ||
-                parsed.validationReportId.empty()) {
+                parsed.validationReportId.empty() || parsed.signature.empty()) {
                 throw std::runtime_error("recovery journal record lacks approval evidence; refusing startup");
             }
         } else {
@@ -133,6 +134,10 @@ bool CircuitBreaker::authorizeRecovery(const RecoveryAuthorization& authorizatio
         return false;
     }
 
+    if (recoveryVerifier_ == nullptr || !recoveryVerifier_->verify(authorization)) {
+        return false;
+    }
+
     std::lock_guard<std::mutex> lock(mutex_);
     if (!snapshot_.halted() || authorization.incidentId != snapshot_.incidentId) {
         return false;
@@ -143,6 +148,7 @@ bool CircuitBreaker::authorizeRecovery(const RecoveryAuthorization& authorizatio
     next.approvedBy = authorization.approvedBy;
     next.candidateHash = authorization.candidateHash;
     next.validationReportId = authorization.validationReportId;
+    next.signature = authorization.signature;
     persistLocked(next);
     snapshot_ = std::move(next);
     return true;
