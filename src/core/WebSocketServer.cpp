@@ -206,7 +206,8 @@ bool performHandshake(NativeSocket socket, const WebSocketServer::Config& config
         else if (name == "sec-websocket-version") wsVersion = value;
     }
     if (lower(upgrade) != "websocket" || !containsToken(connection, "upgrade") ||
-        wsVersion != "13" || key.empty()) return false;
+        wsVersion != "13" || key.size() != 24 ||
+        key[22] != '=' || key[23] != '=') return false;
     if (std::find(config.allowedOrigins.begin(), config.allowedOrigins.end(), origin)
         == config.allowedOrigins.end()) return false;
 
@@ -526,7 +527,8 @@ void WebSocketServer::clientLoop(const std::shared_ptr<Client>& client) noexcept
         const auto opcode = static_cast<unsigned char>(header[0] & 0x0f);
         const bool masked = (header[1] & 0x80) != 0;
         std::uint64_t length = header[1] & 0x7f;
-        if (!fin || (header[0] & 0x70) != 0 || !masked || (opcode != 0x8 && opcode != 0x9)) break;
+        if (!fin || (header[0] & 0x70) != 0 || !masked ||
+            (opcode != 0x8 && opcode != 0x9 && opcode != 0xA)) break;
         if (length == 126) {
             unsigned char ext[2]{};
             if (!receiveExact(client->socket, reinterpret_cast<char*>(ext), 2)) break;
@@ -537,7 +539,9 @@ void WebSocketServer::clientLoop(const std::shared_ptr<Client>& client) noexcept
             length = 0;
             for (auto b : ext) length = (length << 8) | b;
         }
-        if (length > config_.maxFrameBytes || (opcode == 0x9 && length > 125)) break;
+        if (length > config_.maxFrameBytes ||
+            ((opcode == 0x8 || opcode == 0x9 || opcode == 0xA) && length > 125) ||
+            (opcode == 0x8 && length == 1)) break;
         unsigned char mask[4]{};
         if (!receiveExact(client->socket, reinterpret_cast<char*>(mask), 4)) break;
         std::string payload(static_cast<std::size_t>(length), '\0');
@@ -549,6 +553,7 @@ void WebSocketServer::clientLoop(const std::shared_ptr<Client>& client) noexcept
             break;
         }
         if (opcode == 0x9 && !sendFrame(client->socket, 0xA, payload)) break;
+        // Client pong frames are valid control traffic and require no response.
     }
     client->closing.store(true);
     shutdownSocket(client->socket);
