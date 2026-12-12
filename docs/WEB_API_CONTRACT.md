@@ -59,3 +59,22 @@ authentication, authorization, rate-limit, CORS, and firewall design.
 No order placement, cancellation, strategy mutation, account/position disclosure,
 or circuit-breaker recovery route exists. WebSocket event streaming is not yet
 implemented. These capabilities require separate contracts and security reviews.
+
+
+## WebSocket event stream
+
+\`ws://127.0.0.1:8081/api/v1/events\` is a read-only RFC 6455 endpoint.
+The server accepts only the configured exact browser Origin allow-list and
+sends JSON text frames. Event payloads contain event identity, correlation,
+schema version, source, strategy provenance, symbol, action, timestamp, price,
+and quantity.
+
+The engine EventBus observer only serializes and enqueues. The global pending
+queue and each client queue are bounded. Slow clients are disconnected when
+their individual queue fills; global queue overflow drops the newest event and
+increments a diagnostic counter. There is no replay/resume guarantee: use the
+append-only event journal for historical reconstruction.
+
+Client application data frames are rejected. Close, ping, and pong control
+frames are handled. The service binds to loopback only and has no TLS or
+authentication; never expose it directly to the public internet.
