@@ -8,6 +8,13 @@
 #include <string>
 
 namespace {
+class AcceptTestSignature final : public IRecoveryAuthorizationVerifier {
+public:
+    bool verify(const RecoveryAuthorization& authorization) const override {
+        return authorization.signature == "test-valid-signature";
+    }
+};
+
 int testLatchAndRestart() {
     const std::string path = "test_circuit_breaker.state";
     std::filesystem::remove(path);
@@ -21,14 +28,17 @@ int testLatchAndRestart() {
         if (state.incidentId != "incident-1" || state.reason != "daily_loss_limit") return 5;
     }
     {
-        CircuitBreaker recovered(path);
+        AcceptTestSignature verifier;
+        CircuitBreaker recovered(path, &verifier);
         if (!recovered.isHalted()) return 6;
         if (recovered.snapshot().incidentId != "incident-1") return 7;
-        if (recovered.authorizeRecovery({"wrong-id", "operator", "sha256:candidate", "report-1"})) return 8;
-        if (recovered.authorizeRecovery({"incident-1", "", "sha256:candidate", "report-1"})) return 9;
+        if (recovered.authorizeRecovery({"wrong-id", "operator", "sha256:candidate", "report-1", "test-valid-signature"})) return 8;
+        if (recovered.authorizeRecovery({"incident-1", "", "sha256:candidate", "report-1", "test-valid-signature"})) return 9;
         if (!recovered.isHalted()) return 10;
-        if (!recovered.authorizeRecovery({"incident-1", "operator", "sha256:candidate", "report-1"})) return 11;
-        if (recovered.isHalted()) return 12;
+        if (!recovered.authorizeRecovery({"incident-1", "operator", "sha256:candidate", "report-1", "bad-signature"})) return 11;
+        if (!recovered.isHalted()) return 12;
+        if (!recovered.authorizeRecovery({"incident-1", "operator", "sha256:candidate", "report-1", "test-valid-signature"})) return 14;
+        if (recovered.isHalted()) return 15;
     }
     {
         CircuitBreaker recoveredAgain(path);
