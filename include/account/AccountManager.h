@@ -5,6 +5,7 @@
 #include "PnLEngine.h"
 #include "PositionManager.h"
 
+#include <cmath>
 #include <string>
 
 namespace account {
@@ -21,12 +22,17 @@ public:
 
     void onFill(const FillEvent& fill)
     {
+        if (fill.symbol.empty() || !std::isfinite(fill.quantity) || !std::isfinite(fill.price) ||
+            fill.quantity <= 0.0 || fill.price <= 0.0) {
+            return;
+        }
+
         const double cashDelta = fill.isBuy
             ? -(fill.quantity * fill.price)
             : (fill.quantity * fill.price);
         account_.cash += cashDelta;
-        positionManager_.onFill(fill);
         pnlEngine_.onFill(fill, positionManager_);
+        positionManager_.onFill(fill);
         markToMarket(fill.symbol, fill.price);
     }
 

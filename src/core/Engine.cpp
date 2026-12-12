@@ -1,186 +1,173 @@
 #include "core/Engine.h"
-#include "core/ErrorModel.h"
 #include "core/Event.h"
+#include "core/ErrorModel.h"
+#include "core/PaperExecutionGateway.h"
 #include "core/RiskConfigLoader.h"
-#include "utils/SimpleJson.h"
+#include "strategies/FundingRateStrategy.h"
+#include "strategies/StrategyConfigLoader.h"
+#include "research/PostMortem.h"
 #include <chrono>
 #include <cstdlib>
-#include <thread>
-#include <vector>
-
-Engine::Engine(std::string profile, RunMode runMode)
-    : profile(std::move(profile)),
-      runMode(runMode),
-      permissionGate(this->runMode),
-      strategy(0.0005, 0.001),
-      riskManager(RiskConfigLoader::loadFromProfile(this->profile, RiskConfig{})),
-      execution(),
-      futuresApi(std::getenv("BINANCE_API_KEY") ? std::getenv("BINANCE_API_KEY") : "",
-                 std::getenv("BINANCE_API_SECRET") ? std::getenv("BINANCE_API_SECRET") : ""),
-      userStream(execution,
-                 ReplayGuard("runtime/replay_guard.log"),
-                 [this](const std::string& key) { return futuresApi.keepAliveListenKey(key); },
-                 [this]() { return futuresApi.startUserDataStream(); }),
-      accountManager(0.0),
-      accountEventHandler(accountManager) {}
-
-bool Engine::checkIdempotency(const std::string& clientOrderId) {
-    if (submittedClientOrderIds.find(clientOrderId) != submittedClientOrderIds.end()) return false;
-    submittedClientOrderIds.insert(clientOrderId);
-    return true;
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <stdexcept>
+#include <utility>
+namespace {
+std::string envOr(const char* key,const std::string& fallback) {
+ const char* value=std::getenv(key); return value && *value ? value : fallback;
 }
-
-bool Engine::runLivePreflight(const std::string& timestamp) {
-    const std::string traceId = "preflight";
-    if (std::getenv("BINANCE_API_KEY") == nullptr || std::getenv("BINANCE_API_SECRET") == nullptr) {
-        ErrorModel err{"preflight", "MISSING_CREDENTIALS", "BINANCE_API_KEY or BINANCE_API_SECRET missing", traceId, false};
-        eventBus.publish({EventType::RISK, "ENGINE", err.toAction(), 0.0, 0.0, timestamp});
-        return false;
-    }
-
-    const auto server = futuresApi.getServerTime();
-    if (!SimpleJson::hasKey(server, "serverTime")) {
-        ErrorModel err{"preflight", "SERVER_TIME_FAILED", server, traceId, true};
-        eventBus.publish({EventType::RISK, "ENGINE", err.toAction(), 0.0, 0.0, timestamp});
-        return false;
-    }
-
-    const auto account = futuresApi.getAccountSnapshot();
-    if (SimpleJson::hasKey(account, "error")) {
-        ErrorModel err{"preflight", "ACCOUNT_PERMISSION_FAILED", account, traceId, false};
-        eventBus.publish({EventType::RISK, "ENGINE", err.toAction(), 0.0, 0.0, timestamp});
-        return false;
-    }
-
-    const auto listenKey = futuresApi.startUserDataStream();
-    if (listenKey.empty()) {
-        ErrorModel err{"preflight", "LISTEN_KEY_FAILED", "failed to start user data stream", traceId, true};
-        eventBus.publish({EventType::RISK, "ENGINE", err.toAction(), 0.0, 0.0, timestamp});
-        return false;
-    }
-    userStream.attachListenKey(listenKey, 1714176000);
-    return true;
+std::string configRoot() { return envOr("ALPHA_CONFIG_DIR","config"); }
+std::string marketDataPath() {
+ return envOr("ALPHA_MARKET_DATA_FILE",(std::filesystem::path(configRoot())/"market_data.csv").string());
 }
-
-void Engine::run()
-{
-    const double prices[] = {65000, 65120, 64980, 65210, 65090};
-    const double fundingRates[] = {-0.0008, -0.0002, 0.0009, 0.0003, -0.0011};
-    const std::int64_t t0 = 1714176000;
-    if (runMode == RunMode::LIVE_TRADE) {
-        if (!runLivePreflight("2026-04-27")) return;
-    } else {
-        userStream.attachListenKey("demo_listen_key", t0);
-    }
-
-    for (int i = 0; i < 5; i++) {
-        const std::string traceId = "sim-" + std::to_string(i);
-        MarketData tick{"BTCUSDT", prices[i], fundingRates[i], "2026-04-27"};
-        eventBus.publish({EventType::MARKET, tick.symbol, "TICK|traceId=" + traceId, tick.markPrice, 0.0, tick.timestamp});
-        for (const auto& e : userStream.maintain(t0 + i * 10, tick.timestamp)) eventBus.publish(e);
-
-        auto signalOpt = strategy.onMarketData(tick);
-        if (!signalOpt.has_value()) continue;
-        const auto& signal = signalOpt.value();
-        const std::string signalAction = signal.action == SignalAction::BUY ? "BUY" : (signal.action == SignalAction::SELL ? "SELL" : "HOLD");
-        eventBus.publish({EventType::SIGNAL, signal.symbol, signalAction + "|traceId=" + traceId, tick.markPrice, signal.qty, tick.timestamp});
-
-        const auto decision = riskManager.evaluate(signal, tick.markPrice, execution.positionQty(), t0 + i * 10);
-        if (!decision.approved) {
-            engineMetrics.riskRejections++;
-            ErrorModel err{"risk", "RISK_REJECT", decision.reason, traceId, false};
-            eventBus.publish({EventType::RISK, signal.symbol, err.toAction(), tick.markPrice, signal.qty, tick.timestamp});
-            continue;
-        }
-        if (!permissionGate.allowWrite()) {
-            engineMetrics.ordersDenied++;
-            ErrorModel err{"execution", "WRITE_BLOCKED", permissionGate.denyReason(), traceId, false};
-            eventBus.publish({EventType::RISK, signal.symbol, err.toAction(), tick.markPrice, signal.qty, tick.timestamp});
-            continue;
-        }
-
-        const auto tStart = std::chrono::steady_clock::now();
-        auto newOrder = execution.submitOrder(signal, tick.timestamp, traceId);
-        const auto tEnd = std::chrono::steady_clock::now();
-        engineMetrics.ordersSubmitted++;
-        engineMetrics.totalSubmitLatencyMs += std::chrono::duration<double, std::milli>(tEnd - tStart).count();
-        eventBus.publish(newOrder.orderEvent);
-
-        if (runMode == RunMode::LIVE_TRADE) {
-            const std::string side = signal.action == SignalAction::BUY ? "BUY" : "SELL";
-            std::string reason;
-            if (!futuresApi.validateOrderParams(signal.symbol, side, signal.qty, reason)) {
-                ErrorModel err{"exchange", "ORDER_PARAM_INVALID", reason, traceId, false};
-                eventBus.publish({EventType::RISK, signal.symbol, err.toAction(), tick.markPrice, signal.qty, tick.timestamp});
-                continue;
-            }
-            const std::string clientOrderId = "ate-" + traceId + "-" + std::to_string(newOrder.orderId);
-            if (!checkIdempotency(clientOrderId)) {
-                ErrorModel err{"execution", "IDEMPOTENCY_DUPLICATE", clientOrderId, traceId, false};
-                eventBus.publish({EventType::RISK, signal.symbol, err.toAction(), tick.markPrice, signal.qty, tick.timestamp});
-                continue;
-            }
-            const auto placeResp = futuresApi.placeMarketOrderRaw(signal.symbol, side, signal.qty, clientOrderId);
-            if (placeResp.find("\"error\"") != std::string::npos) {
-                ErrorModel err{"exchange", "PLACE_ORDER_FAILED", placeResp, traceId, true};
-                eventBus.publish({EventType::RISK, signal.symbol, err.toAction(), tick.markPrice, signal.qty, tick.timestamp});
-                continue;
-            }
-            const auto exOrderId = SimpleJson::extractInt64(placeResp, "orderId").value_or(0);
-            if (exOrderId > 0) {
-                const auto raw = futuresApi.getOrderRaw(signal.symbol, exOrderId);
-                auto report = futuresApi.parseOrderReport(raw);
-                auto events = execution.reconcileWithExchangeReports({report}, tick.timestamp);
-                for (const auto& e : events) eventBus.publish(e);
-            }
-            continue;
-        }
-
-        if (i == 4) {
-            eventBus.publish(execution.rejectOrder(newOrder.orderId, "exchange_reject", tick.timestamp));
-            continue;
-        }
-
-        const double partialQty = signal.qty * 0.5;
-        const auto partialFill = execution.onFill(newOrder.orderId, partialQty, tick.markPrice, tick.timestamp);
-        eventBus.publish(partialFill.orderEvent);
-        eventBus.publish(partialFill.tradeEvent);
-
-        if (i == 2) {
-            eventBus.publish(execution.cancelOrder(newOrder.orderId, tick.timestamp));
-            continue;
-        }
-
-        if (i == 0) {
-            const std::string side = signal.action == SignalAction::BUY ? "BUY" : "SELL";
-            const std::string wsMsg = "{\"e\":\"ORDER_TRADE_UPDATE\",\"o\":{" 
-                                      "\"s\":\"" + tick.symbol + "\"," 
-                                      "\"S\":\"" + side + "\"," 
-                                      "\"X\":\"FILLED\"," 
-                                      "\"i\":" + std::to_string(newOrder.orderId) + ","
-                                      "\"t\":10001," 
-                                      "\"z\":\"" + std::to_string(signal.qty) + "\"," 
-                                      "\"ap\":\"" + std::to_string(tick.markPrice) + "\"}}";
-            for (const auto& e : userStream.onMessage(wsMsg, tick.timestamp, t0 + i * 10)) eventBus.publish(e);
-            for (const auto& e : userStream.onMessage(wsMsg, tick.timestamp, t0 + i * 10)) eventBus.publish(e);
-        } else {
-            const auto finalFill = execution.onFill(newOrder.orderId, signal.qty - partialQty, tick.markPrice, tick.timestamp);
-            eventBus.publish(finalFill.orderEvent);
-            eventBus.publish(finalFill.tradeEvent);
-            riskManager.recordTradePnl(partialFill.realizedPnl + finalFill.realizedPnl);
-        }
-
-        if (riskManager.isHalted()) {
-            ErrorModel err{"risk", "CIRCUIT_BREAKER", "circuit breaker active", traceId, false};
-            eventBus.publish({EventType::RISK, tick.symbol, err.toAction(), tick.markPrice, 0.0, tick.timestamp});
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    }
-
-    eventBus.publish({EventType::RISK, "ENGINE",
-                      "metrics|orders_submitted=" + std::to_string(engineMetrics.ordersSubmitted) +
-                          "|orders_denied=" + std::to_string(engineMetrics.ordersDenied) +
-                          "|risk_rejections=" + std::to_string(engineMetrics.riskRejections) +
-                          "|avg_submit_latency_ms=" + std::to_string(engineMetrics.avgSubmitLatencyMs()),
-                      0.0, 0.0, "2026-04-27"});
+std::string executionStatePath() { return envOr("ALPHA_EXECUTION_STATE_FILE","runtime/execution_state.csv"); }
+std::string circuitBreakerStatePath() { return envOr("ALPHA_CIRCUIT_BREAKER_STATE_FILE","runtime/circuit_breaker.log"); }
+std::string eventStorePath() { return envOr("ALPHA_EVENT_STORE_FILE","runtime/events.journal"); }
+std::string postMortemReportPath() { return envOr("ALPHA_POST_MORTEM_REPORT_FILE","runtime/post_mortem/latest.txt"); }
+std::int64_t epochSeconds(const std::string& value) {
+ try { std::size_t n=0; auto t=std::stoll(value,&n); return n==value.size()?t:0; }
+ catch(const std::exception&) { return 0; }
+}
+class ScopeExit {
+public:
+ explicit ScopeExit(std::function<void()> action) : action_(std::move(action)) {}
+ ~ScopeExit() noexcept {
+  try { if(action_) action_(); }
+  catch(const std::exception& error) { std::cerr << "post-mortem report failed: " << error.what() << "\n"; }
+  catch(...) { std::cerr << "post-mortem report failed: unknown error\\n"; }
+ }
+ ScopeExit(const ScopeExit&)=delete;
+ ScopeExit& operator=(const ScopeExit&)=delete;
+private:
+ std::function<void()> action_;
+};
+void decorateEvent(Event& event,const std::string& source,const std::string& correlationId,const Strategy* strategy=nullptr) {
+ if(event.eventId.empty()) event.eventId=makeEventId();
+ event.correlationId=correlationId.empty()?event.eventId:correlationId;
+ event.source=source;
+ if(strategy) { event.strategyId=strategy->strategyId(); event.strategyVersion=strategy->strategyVersion(); }
+}
+std::string actionName(SignalAction a) {
+ switch(a) { case SignalAction::BUY:return "BUY"; case SignalAction::SELL:return "SELL"; case SignalAction::HOLD:return "HOLD"; }
+ return "HOLD";
+}
+}
+Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSource> source,
+ std::unique_ptr<IExecutionGateway> gateway,std::unique_ptr<Strategy> strategyImpl,
+ std::unique_ptr<IRiskManager> riskImpl)
+ : profile(std::move(profile)),runMode(runMode),
+   strategy(strategyImpl?std::move(strategyImpl):std::make_unique<FundingRateStrategy>(
+       StrategyConfigLoader::loadFromProfile(this->profile,FundingRateStrategyConfig{},configRoot()))),
+   riskManager(riskImpl?std::move(riskImpl):std::make_unique<RiskManager>(
+       RiskConfigLoader::loadFromProfile(this->profile,RiskConfig{},configRoot()))),
+   execution(executionStatePath()),
+   marketDataSource(source?std::move(source):std::make_unique<CsvMarketDataSource>(marketDataPath())),
+   executionGateway(gateway?std::move(gateway):std::make_unique<PaperExecutionGateway>(execution)),
+   circuitBreaker(circuitBreakerStatePath()),eventStore(eventStorePath()),
+   accountManager(0.0),accountEventHandler(eventBus,accountManager) {
+ eventBus.setEventStore(&eventStore);
+}
+void Engine::writePostMortemReport() const {
+ const auto report=research::PostMortemEngine{}.analyze(eventStore.readAll());
+ const std::filesystem::path path(postMortemReportPath());
+ if(path.has_parent_path()) std::filesystem::create_directories(path.parent_path());
+ std::ofstream output(path,std::ios::trunc);
+ if(!output) throw std::runtime_error("cannot create post-mortem report");
+ output << report.toText();
+ output.flush();
+ if(!output) throw std::runtime_error("cannot persist post-mortem report");
+}
+void Engine::run() {
+ ScopeExit postMortemOnExit([this] { writePostMortemReport(); });
+ if(circuitBreaker.isHalted()) {
+  const auto state=circuitBreaker.snapshot();
+  ErrorModel err{"risk","PERSISTED_CIRCUIT_BREAKER",state.reason,state.incidentId,false};
+  eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""});
+  return;
+ }
+ if(runMode==RunMode::LIVE_TRADE) {
+  ErrorModel err{"engine","LIVE_TRADING_DISABLED",
+   "live trading is disabled: production market-data and execution adapters are not ready","startup",false};
+  eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""});
+   return;
+ }
+ if(!executionGateway || executionGateway->isLive()) {
+  ErrorModel err{"execution","UNSAFE_GATEWAY_FOR_MODE",
+   "PAPER/observe modes reject live execution gateways","startup",false};
+  eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""}); return;
+ }
+ if(!marketDataSource || !marketDataSource->start()) {
+  const std::string why=marketDataSource?marketDataSource->lastError():"market_data_source_not_configured";
+  ErrorModel err{"market_data","SOURCE_START_FAILED",why,"startup",false};
+  eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""}); return;
+ }
+ while(auto tick=marketDataSource->next()) {
+  const auto now=epochSeconds(tick->timestamp);
+  if(now<=0) {
+   ErrorModel err{"market_data","INVALID_TIMESTAMP","timestamp must be Unix epoch seconds","market-data",false};
+   eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,0.0,tick->timestamp});
+  return;
+  }
+  Event marketEvent{EventType::MARKET,tick->symbol,"TICK",tick->markPrice,0.0,tick->timestamp};
+  decorateEvent(marketEvent,"market_data","");
+  eventBus.publish(marketEvent);
+  auto signalOpt=strategy->onMarketData(*tick); if(!signalOpt) continue;
+  const auto& signal=*signalOpt;
+  Event signalEvent{EventType::SIGNAL,signal.symbol,actionName(signal.action),tick->markPrice,signal.qty,tick->timestamp};
+  decorateEvent(signalEvent,"strategy",makeEventId(),strategy.get());
+  eventBus.publish(signalEvent);
+  const auto decision=riskManager->evaluate(signal,tick->markPrice,executionGateway->positionQty(),now);
+  if(!decision.approved) {
+   ++engineMetrics.riskRejections;
+   ErrorModel err{"risk","RISK_REJECT",decision.reason,"market-data",false};
+   Event riskEvent{EventType::RISK,signal.symbol,err.toAction(),tick->markPrice,signal.qty,tick->timestamp};
+   decorateEvent(riskEvent,"risk",signalEvent.correlationId,strategy.get());
+   eventBus.publish(riskEvent);
+   if(riskManager->isHalted()) {
+    const auto incidentId=makeEventId();
+    circuitBreaker.halt(incidentId,decision.reason);
+    break;
+   }
+   continue;
+  }
+  if(runMode!=RunMode::PAPER) {
+   ++engineMetrics.ordersDenied;
+   ErrorModel err{"execution","OBSERVE_ONLY","run mode does not permit order submission","market-data",false};
+   Event riskEvent{EventType::RISK,signal.symbol,err.toAction(),tick->markPrice,signal.qty,tick->timestamp};
+   decorateEvent(riskEvent,"risk",signalEvent.correlationId,strategy.get());
+   eventBus.publish(riskEvent); continue;
+  }
+  const auto start=std::chrono::steady_clock::now();
+  auto order=executionGateway->submit(signal,tick->timestamp,"paper");
+  const auto finish=std::chrono::steady_clock::now();
+  ++engineMetrics.ordersSubmitted;
+  engineMetrics.totalSubmitLatencyMs+=std::chrono::duration<double,std::milli>(finish-start).count();
+  decorateEvent(order.orderEvent,"execution",signalEvent.correlationId,strategy.get());
+  eventBus.publish(order.orderEvent);
+  auto fill=executionGateway->fill(order.orderId,signal.qty,tick->markPrice,tick->timestamp);
+  decorateEvent(fill.orderEvent,"execution",signalEvent.correlationId,strategy.get());
+  decorateEvent(fill.tradeEvent,"execution",signalEvent.correlationId,strategy.get());
+  eventBus.publish(fill.orderEvent); eventBus.publish(fill.tradeEvent);
+  riskManager->recordTradePnl(fill.realizedPnl);
+  if(riskManager->isHalted()) {
+   const auto incidentId=makeEventId();
+   circuitBreaker.halt(incidentId,"risk_manager_halted_after_trade");
+   ErrorModel err{"risk","CIRCUIT_BREAKER","risk manager halted; persistent circuit breaker latched",incidentId,false};
+   Event riskEvent{EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,0.0,tick->timestamp};
+   decorateEvent(riskEvent,"risk",signalEvent.correlationId,strategy.get());
+   eventBus.publish(riskEvent); break;
+  }
+ }
+ const auto sourceError=marketDataSource->lastError();
+ if(!sourceError.empty()) {
+  ErrorModel err{"market_data","SOURCE_READ_FAILED",sourceError,"market-data",false};
+  eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""});
+ }
+ eventBus.publish({EventType::RISK,"ENGINE",
+  "metrics|orders_submitted="+std::to_string(engineMetrics.ordersSubmitted)+
+  "|orders_denied="+std::to_string(engineMetrics.ordersDenied)+
+  "|risk_rejections="+std::to_string(engineMetrics.riskRejections)+
+  "|avg_submit_latency_ms="+std::to_string(engineMetrics.avgSubmitLatencyMs()),0.0,0.0,""});
 }

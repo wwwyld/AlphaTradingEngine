@@ -1,21 +1,48 @@
-# build output
-build/
+# Build output
+/build/
+/build-*/
+/cmake-build-*/
+/out/
 
-# cmake
+# CMake / compiler artifacts
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake
 Makefile
-
-# binaries
-binance_trader
-
-# system files
-.DS_Store
-
-# env (重要：API key不能提交)
-.env
-
-# object files
+compile_commands.json
 *.o
+*.obj
+*.a
+*.lib
+*.so
+*.dll
+*.dylib
+*.exe
+*.pdb
+*.ilk
 *.out
+
+# Application output and runtime state
+/binance_trader
+/runtime/
+/logs/
+*.log
+*_state.csv
+test_*.csv
+test_*.conf
+
+# Local environment and credentials (never commit secrets)
+/.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

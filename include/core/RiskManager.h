@@ -1,41 +1,25 @@
 #pragma once
-#include "core/Signal.h"
-#include <cstdint>
+#include "core/IRiskManager.h"
 #include <deque>
-#include <string>
-
-struct RiskDecision {
-    bool approved = false;
-    std::string reason;
-};
-
 struct RiskConfig {
-    double maxAbsPositionQty = 0.01;
-    double maxOrderNotional = 1000.0;
-    int maxOrdersPerMinute = 10;
-    int maxConsecutiveLosses = 3;
-    double maxDailyLoss = 200.0;
+ double maxAbsPositionQty=0.01;
+ double maxOrderNotional=1000.0;
+ int maxOrdersPerMinute=10;
+ int maxConsecutiveLosses=3;
+ double maxDailyLoss=200.0;
 };
-
-class RiskManager {
+class RiskManager final : public IRiskManager {
 public:
-    explicit RiskManager(RiskConfig config = {});
-
-    RiskDecision evaluate(const Signal& signal,
-                          double currentPrice,
-                          double currentPositionQty,
-                          std::int64_t nowEpochSec);
-
-    void recordTradePnl(double realizedPnl);
-    void resetDaily();
-    bool isHalted() const;
-
+ explicit RiskManager(RiskConfig config={});
+ RiskDecision evaluate(const Signal& signal,double currentPrice,double currentPositionQty,std::int64_t nowEpochSec) override;
+ void recordTradePnl(double realizedPnl) override;
+ void resetDaily() override;
+ bool isHalted() const override;
 private:
-    void pruneOrderWindow(std::int64_t nowEpochSec);
-
-    RiskConfig config;
-    std::deque<std::int64_t> orderTimes;
-    int consecutiveLosses;
-    double dailyPnl;
-    bool halted;
+ void pruneOrderWindow(std::int64_t nowEpochSec);
+ RiskConfig config;
+ std::deque<std::int64_t> orderTimes;
+ int consecutiveLosses;
+ double dailyPnl;
+ bool halted;
 };

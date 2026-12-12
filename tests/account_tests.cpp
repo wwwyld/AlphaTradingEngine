@@ -32,21 +32,77 @@ int testAccountFlow() {
     return 0;
 }
 
-int testTradeEventBridge() {
+int testPartialCloseAndPositionReversalPnl() {
     account::AccountManager manager(10000.0);
-    account::AccountEventHandler handler(manager);
 
-    Event event;
-    event.type = EventType::TRADE;
-    event.symbol = "ETHUSDT";
-    event.action = "BUY";
-    event.price = 2000.0;
-    event.qty = 2.0;
-    handler.onEvent(event);
+    account::FillEvent buy;
+    buy.symbol = "BTCUSDT";
+    buy.quantity = 1.0;
+    buy.price = 100.0;
+    buy.isBuy = true;
+    manager.onFill(buy);
 
-    const auto* position = manager.positions().get("ETHUSDT");
-    if (!position || !closeTo(position->quantity, 2.0)) return 1;
+    account::FillEvent partialSell = buy;
+    partialSell.quantity = 0.4;
+    partialSell.price = 110.0;
+    partialSell.isBuy = false;
+    manager.onFill(partialSell);
+    if (!closeTo(manager.pnl().realizedPnL, 4.0)) return 1;
+    if (!closeTo(manager.positions().get("BTCUSDT")->quantity, 0.6)) return 2;
+
+    account::FillEvent reverseSell = buy;
+    reverseSell.quantity = 1.0;
+    reverseSell.price = 120.0;
+    reverseSell.isBuy = false;
+    manager.onFill(reverseSell);
+    if (!closeTo(manager.pnl().realizedPnL, 16.0)) return 3;
+    if (!closeTo(manager.positions().get("BTCUSDT")->quantity, -0.4)) return 4;
+    if (!closeTo(manager.positions().get("BTCUSDT")->averagePrice, 120.0)) return 5;
+
+    account::FillEvent reverseBuy = buy;
+    reverseBuy.quantity = 0.6;
+    reverseBuy.price = 100.0;
+    manager.onFill(reverseBuy);
+    if (!closeTo(manager.pnl().realizedPnL, 24.0)) return 6;
+    if (!closeTo(manager.positions().get("BTCUSDT")->quantity, 0.2)) return 7;
+    if (!closeTo(manager.positions().get("BTCUSDT")->averagePrice, 100.0)) return 8;
+    return 0;
+}
+
+int testExecutionTradeEventDirections() {
+    account::AccountManager manager(10000.0);
+    EventBus bus;
+    account::AccountEventHandler handler(bus, manager);
+
+    Event buy;
+    buy.type = EventType::TRADE;
+    buy.symbol = "ETHUSDT";
+    buy.action = "BUY|id=42";
+    buy.price = 2000.0;
+    buy.qty = 2.0;
+    bus.publish(buy);
+
+    const auto* afterBuy = manager.positions().get("ETHUSDT");
+    if (!afterBuy || !closeTo(afterBuy->quantity, 2.0)) return 1;
     if (!closeTo(manager.account().cash, 6000.0)) return 2;
+
+    Event sell;
+    sell.type = EventType::TRADE;
+    sell.symbol = "ETHUSDT";
+    sell.action = "SELL|id=43";
+    sell.price = 2100.0;
+    sell.qty = 0.5;
+    bus.publish(sell);
+
+    const auto* afterSell = manager.positions().get("ETHUSDT");
+    if (!afterSell || !closeTo(afterSell->quantity, 1.5)) return 3;
+    if (!closeTo(manager.account().cash, 7050.0)) return 4;
+
+    Event malformed = buy;
+    malformed.action = "NONE|id=44";
+    malformed.qty = 1.0;
+    bus.publish(malformed);
+    if (!closeTo(manager.positions().get("ETHUSDT")->quantity, 1.5)) return 5;
     return 0;
 }
 
@@ -59,10 +115,16 @@ int main() {
         return accountResult;
     }
 
-    const int bridgeResult = testTradeEventBridge();
+    const int bridgeResult = testExecutionTradeEventDirections();
     if (bridgeResult != 0) {
-        std::cerr << "trade event bridge test failed: " << bridgeResult << '\n';
+        std::cerr << "trade event direction test failed: " << bridgeResult << '\n';
         return bridgeResult;
+    }
+
+    const int pnlResult = testPartialCloseAndPositionReversalPnl();
+    if (pnlResult != 0) {
+        std::cerr << "partial close/reversal pnl test failed: " << pnlResult << '\n';
+        return pnlResult;
     }
 
     std::cout << "account tests passed\n";

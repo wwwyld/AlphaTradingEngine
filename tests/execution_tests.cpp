@@ -1,9 +1,13 @@
+#include "core/Execution.h"
 #include "execution/OrderManager.h"
 
+#include <cstdio>
 #include <iostream>
+#include <limits>
 
-int main()
-{
+namespace {
+
+int testOrderManagerTransitions() {
     execution::OrderManager manager;
 
     execution::Order order;
@@ -17,6 +21,71 @@ int main()
     if (!manager.updateState(order.id, execution::OrderState::ACCEPTED)) return 4;
     if (!manager.updateState(order.id, execution::OrderState::FILLED)) return 5;
     if (manager.updateState(order.id, execution::OrderState::CANCELLED)) return 6;
+    return 0;
+}
+
+int testRejectInvalidOrdersAndFills() {
+    const std::string statePath = "test_execution_validation_state.csv";
+    std::remove(statePath.c_str());
+
+    {
+        Execution execution(statePath);
+        Signal invalid;
+        invalid.symbol = "BTCUSDT";
+        invalid.action = SignalAction::BUY;
+        invalid.qty = std::numeric_limits<double>::quiet_NaN();
+        if (execution.submitOrder(invalid, "1797033600").orderEvent.type != EventType::RISK) return 1;
+        if (!execution.openOrders().empty()) return 2;
+
+        invalid.qty = 1.0;
+        invalid.action = SignalAction::HOLD;
+        if (execution.submitOrder(invalid, "1797033600").orderEvent.type != EventType::RISK) return 3;
+        if (!execution.openOrders().empty()) return 4;
+
+        Signal valid;
+        valid.symbol = "BTCUSDT";
+        valid.action = SignalAction::BUY;
+        valid.qty = 1.0;
+        const auto submitted = execution.submitOrder(valid, "1797033600");
+        if (submitted.orderEvent.type != EventType::ORDER || submitted.orderId <= 0) return 5;
+
+        const auto nanFill = execution.onFill(submitted.orderId,
+            std::numeric_limits<double>::quiet_NaN(), 100.0, "1797033601");
+        if (nanFill.orderEvent.type != EventType::RISK || execution.positionQty() != 0.0) return 6;
+
+        const auto infinitePrice = execution.onFill(submitted.orderId, 1.0,
+            std::numeric_limits<double>::infinity(), "1797033601");
+        if (infinitePrice.orderEvent.type != EventType::RISK || execution.positionQty() != 0.0) return 7;
+        if (execution.openOrders().size() != 1) return 8;
+
+        const auto overfill = execution.onFill(submitted.orderId, 1.1, 100.0, "1797033601");
+        if (overfill.orderEvent.type != EventType::RISK || execution.positionQty() != 0.0) return 9;
+        if (execution.openOrders().size() != 1) return 10;
+
+        const auto filled = execution.onFill(submitted.orderId, 1.0, 100.0, "1797033602");
+        if (filled.tradeEvent.type != EventType::TRADE || execution.positionQty() != 1.0) return 11;
+        if (!execution.openOrders().empty()) return 12;
+    }
+
+    std::remove(statePath.c_str());
+    return 0;
+}
+
+}
+
+int main()
+{
+    const int stateResult = testOrderManagerTransitions();
+    if (stateResult != 0) {
+        std::cerr << "order manager test failed: " << stateResult << '\n';
+        return stateResult;
+    }
+
+    const int validationResult = testRejectInvalidOrdersAndFills();
+    if (validationResult != 0) {
+        std::cerr << "order validation test failed: " << validationResult << '\n';
+        return 10 + validationResult;
+    }
 
     std::cout << "execution tests passed\n";
     return 0;
