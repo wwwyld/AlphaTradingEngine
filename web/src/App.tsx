@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import './event-feed.css';
 import { getEventStreamUrl, getSystemStatus, isApiConfigured } from './api/client';
 import type { EngineEvent, SystemStatus } from './api/types';
 import {
