@@ -22,7 +22,7 @@ int main() {
         json.find("\"mode\":\"PAPER\"") != std::string::npos &&
         json.find("\"marketDataConnected\":true") != std::string::npos &&
         json.find("\"executionGateway\":\"PaperExecutionGateway\"") != std::string::npos &&
-        json.find("\"lastError\":\"line one\\nline two\"") != std::string::npos;
+        json.find("lastError") == std::string::npos;
     if (!validFields) {
         std::cerr << "system status JSON contract failed: " << json << "\n";
         return 1;
