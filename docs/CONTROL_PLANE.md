@@ -66,3 +66,27 @@ limiting, origin allow-list, and firewall configuration.
 There is no WebSocket endpoint yet. There are no order placement, cancel, strategy
 mutation, account-data, or circuit-breaker recovery endpoints. WebSocket event
 streaming is a separate next milestone and will remain read-only.
+
+
+## Read-only WebSocket event stream
+
+The CLI also starts \`ws://127.0.0.1:8081/api/v1/events\`. The server implements
+the RFC 6455 HTTP upgrade and sends one JSON text frame per EventBus event.
+The allow-list is the same GitHub Pages and local Vite origins used by the
+status endpoint.
+
+Each event carries \`type\`, \`eventId\`, \`correlationId\`, \`schemaVersion\`,
+\`source\`, strategy provenance, symbol, action, timestamp, price, and quantity.
+The EventBus observer only serializes and enqueues. It never writes to a client
+socket on the engine thread.
+
+Backpressure is bounded at two levels: a global pending-event queue and a
+per-client outgoing queue. If a client queue fills, that slow client is
+disconnected rather than blocking the engine or growing memory without limit.
+Events rejected by the global queue increment the server's dropped-event
+counter. There is no replay or resume protocol yet; clients must use the
+append-only event journal for historical reconstruction.
+
+Only WebSocket control frames (close and ping) are accepted from clients;
+application data frames are rejected. The endpoint is loopback-only and has
+no authentication or TLS. It must not be exposed to the public internet.
