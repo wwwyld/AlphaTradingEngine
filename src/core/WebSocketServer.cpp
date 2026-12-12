@@ -415,7 +415,13 @@ void WebSocketServer::acceptLoop(std::intptr_t listenerValue) noexcept {
             std::lock_guard<std::mutex> lock(mutex_);
             clients_.push_back(client);
         }
-        client->worker = std::thread(&WebSocketServer::clientLoop, this, client);
+        try {
+            client->worker = std::thread(&WebSocketServer::clientLoop, this, client);
+        } catch (...) {
+            closeSocket(socket);
+            std::lock_guard<std::mutex> lock(mutex_);
+            clients_.erase(std::remove(clients_.begin(), clients_.end(), client), clients_.end());
+        }
     }
 }
 
@@ -487,7 +493,7 @@ void WebSocketServer::clientLoop(const std::shared_ptr<Client>& client) noexcept
         const auto opcode = static_cast<unsigned char>(header[0] & 0x0f);
         const bool masked = (header[1] & 0x80) != 0;
         std::uint64_t length = header[1] & 0x7f;
-        if (!fin || !masked || (opcode != 0x8 && opcode != 0x9)) break;
+        if (!fin || (header[0] & 0x70) != 0 || !masked || (opcode != 0x8 && opcode != 0x9)) break;
         if (length == 126) {
             unsigned char ext[2]{};
             if (!receiveExact(client->socket, reinterpret_cast<char*>(ext), 2)) break;
@@ -509,11 +515,7 @@ void WebSocketServer::clientLoop(const std::shared_ptr<Client>& client) noexcept
             sendFrame(client->socket, 0x8, payload);
             break;
         }
-        if (opcode == 0x9) {
-            std::lock_guard<std::mutex> lock(client->mutex);
-            if (client->outgoing.size() < config_.maxClientQueue)
-                client->outgoing.push_front(std::string("\x01PONG:") + payload);
-        }
+        if (opcode == 0x9 && !sendFrame(client->socket, 0xA, payload)) break;
     }
     client->closing.store(true);
     shutdownSocket(client->socket);
