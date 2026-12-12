@@ -58,6 +58,10 @@ int testRejectInvalidOrdersAndFills() {
         if (infinitePrice.orderEvent.type != EventType::RISK || execution.positionQty() != 0.0) return 7;
         if (execution.openOrders().size() != 1) return 8;
 
+        const auto overfill = execution.onFill(submitted.orderId, 1.1, 100.0, "1797033601");
+        if (overfill.orderEvent.type != EventType::RISK || execution.positionQty() != 0.0) return 9;
+        if (execution.openOrders().size() != 1) return 10;
+
         const auto filled = execution.onFill(submitted.orderId, 1.0, 100.0, "1797033602");
         if (filled.tradeEvent.type != EventType::TRADE || execution.positionQty() != 1.0) return 9;
         if (!execution.openOrders().empty()) return 10;
