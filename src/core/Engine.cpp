@@ -1,4 +1,5 @@
 #include "core/Engine.h"
+#include "core/Event.h"
 #include "core/ErrorModel.h"
 #include "core/PaperExecutionGateway.h"
 #include "core/RiskConfigLoader.h"
@@ -17,6 +18,7 @@ std::string marketDataPath() {
  return envOr("ALPHA_MARKET_DATA_FILE",(std::filesystem::path(configRoot())/"market_data.csv").string());
 }
 std::string executionStatePath() { return envOr("ALPHA_EXECUTION_STATE_FILE","runtime/execution_state.csv"); }
+std::string circuitBreakerStatePath() { return envOr("ALPHA_CIRCUIT_BREAKER_STATE_FILE","runtime/circuit_breaker.log"); }
 std::int64_t epochSeconds(const std::string& value) {
  try { std::size_t n=0; auto t=std::stoll(value,&n); return n==value.size()?t:0; }
  catch(const std::exception&) { return 0; }
@@ -37,8 +39,15 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
    execution(executionStatePath()),
    marketDataSource(source?std::move(source):std::make_unique<CsvMarketDataSource>(marketDataPath())),
    executionGateway(gateway?std::move(gateway):std::make_unique<PaperExecutionGateway>(execution)),
+   circuitBreaker(circuitBreakerStatePath()),
    accountManager(0.0),accountEventHandler(eventBus,accountManager) {}
 void Engine::run() {
+ if(circuitBreaker.isHalted()) {
+  const auto state=circuitBreaker.snapshot();
+  ErrorModel err{"risk","PERSISTED_CIRCUIT_BREAKER",state.reason,state.incidentId,false};
+  eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""});
+  return;
+ }
  if(runMode==RunMode::LIVE_TRADE) {
   ErrorModel err{"engine","LIVE_TRADING_DISABLED",
    "live trading is disabled: production market-data and execution adapters are not ready","startup",false};
@@ -85,7 +94,9 @@ void Engine::run() {
   eventBus.publish(fill.orderEvent); eventBus.publish(fill.tradeEvent);
   riskManager->recordTradePnl(fill.realizedPnl);
   if(riskManager->isHalted()) {
-   ErrorModel err{"risk","CIRCUIT_BREAKER","circuit breaker active","paper",false};
+   const auto incidentId=makeEventId();
+   circuitBreaker.halt(incidentId,"risk_manager_halted_after_trade");
+   ErrorModel err{"risk","CIRCUIT_BREAKER","risk manager halted; persistent circuit breaker latched",incidentId,false};
    eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,0.0,tick->timestamp}); break;
   }
  }
