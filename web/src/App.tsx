@@ -80,11 +80,33 @@ export default function App() {
 
   useEffect(() => {
     if (!isApiConfigured()) return;
-    const controller = new AbortController();
-    getSystemStatus(controller.signal)
-      .then(status => { setSystemStatus(status); setConnectionState(status.connected ? 'connected' : 'error'); })
-      .catch(error => { if (!controller.signal.aborted) setConnectionState('error'); });
-    return () => controller.abort();
+
+    let active = true;
+    let requestController: AbortController | null = null;
+
+    const refreshStatus = async () => {
+      requestController?.abort();
+      requestController = new AbortController();
+      try {
+        const status = await getSystemStatus(requestController.signal);
+        if (!active) return;
+        setSystemStatus(status);
+        setConnectionState(status.connected ? 'connected' : 'error');
+      } catch {
+        if (active && !requestController.signal.aborted) {
+          setConnectionState('error');
+        }
+      }
+    };
+
+    void refreshStatus();
+    const timer = window.setInterval(() => void refreshStatus(), 5000);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      requestController?.abort();
+    };
   }, []);
 
   const connectionLabel = connectionState === 'connected'
