@@ -19,6 +19,7 @@ std::string marketDataPath() {
 }
 std::string executionStatePath() { return envOr("ALPHA_EXECUTION_STATE_FILE","runtime/execution_state.csv"); }
 std::string circuitBreakerStatePath() { return envOr("ALPHA_CIRCUIT_BREAKER_STATE_FILE","runtime/circuit_breaker.log"); }
+std::string eventStorePath() { return envOr("ALPHA_EVENT_STORE_FILE","runtime/events.journal"); }
 std::int64_t epochSeconds(const std::string& value) {
  try { std::size_t n=0; auto t=std::stoll(value,&n); return n==value.size()?t:0; }
  catch(const std::exception&) { return 0; }
@@ -39,8 +40,10 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
    execution(executionStatePath()),
    marketDataSource(source?std::move(source):std::make_unique<CsvMarketDataSource>(marketDataPath())),
    executionGateway(gateway?std::move(gateway):std::make_unique<PaperExecutionGateway>(execution)),
-   circuitBreaker(circuitBreakerStatePath()),
-   accountManager(0.0),accountEventHandler(eventBus,accountManager) {}
+   circuitBreaker(circuitBreakerStatePath()),eventStore(eventStorePath()),
+   accountManager(0.0),accountEventHandler(eventBus,accountManager) {
+ eventBus.subscribe([this](const Event& event) { eventStore.append(event); });
+}
 void Engine::run() {
  if(circuitBreaker.isHalted()) {
   const auto state=circuitBreaker.snapshot();
