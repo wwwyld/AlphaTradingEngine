@@ -48,11 +48,10 @@ std::string toSystemStatusJson(const EngineStatusSnapshot& snapshot) {
         << "\"executionGateway\":\"" << escapeJson(snapshot.executionGateway) << "\","
         << "\"riskHalted\":" << jsonBool(snapshot.riskHalted) << ","
         << "\"observedAt\":\"" << escapeJson(snapshot.observedAt) << "\","
-        << "\"lastError\":\"" << escapeJson(snapshot.lastError) << "\","
         << "\"ordersSubmitted\":" << snapshot.ordersSubmitted << ","
         << "\"ordersDenied\":" << snapshot.ordersDenied << ","
         << "\"riskRejections\":" << snapshot.riskRejections << ","
-        << "\"averageSubmitLatencyMs\":" << snapshot.averageSubmitLatencyMs
+        << "\"averageSubmitLatencyMs\":" << (std::isfinite(snapshot.averageSubmitLatencyMs) && snapshot.averageSubmitLatencyMs >= 0.0 ? snapshot.averageSubmitLatencyMs : 0.0)
         << "}";
     return out.str();
 }
