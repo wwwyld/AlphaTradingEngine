@@ -43,7 +43,7 @@ public:
     CircuitBreaker(const CircuitBreaker&) = delete;
     CircuitBreaker& operator=(const CircuitBreaker&) = delete;
 
-    // Latches the halt durably before returning. Repeated calls do not clear/replace it.
+    // Latches the halt in the journal before returning. Repeated calls do not clear/replace it.
     bool halt(const std::string& incidentId, const std::string& reason);
 
     CircuitSnapshot snapshot() const;
