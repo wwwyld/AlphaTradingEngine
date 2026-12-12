@@ -37,7 +37,7 @@ npm run preview
 VITE_API_BASE_URL=http://127.0.0.1:8080
 \`\`\`
 
-然后运行 \`npm run dev\`。Dashboard 会轮询状态接口，并连接 WebSocket 展示最近 30 条引擎事件。
+然后运行 \`npm run dev\`。Dashboard 会轮询状态接口，并自动将本地 REST 端口 8080 映射到 WebSocket 端口 8081，展示最近 30 条引擎事件。若远程网关使用不同的 WS 地址，可额外设置 `VITE_WS_URL=wss://your-host/api/v1/events`。
 
 ## 当前边界
 
