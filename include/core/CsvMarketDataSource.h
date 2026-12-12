@@ -7,6 +7,7 @@ public:
  bool start() override;
  std::optional<MarketData> next() override;
  std::string lastError() const override;
+ std::string sourceName() const override { return "CSV_REPLAY"; }
 private:
  std::string filePath_;
  std::ifstream input_;
