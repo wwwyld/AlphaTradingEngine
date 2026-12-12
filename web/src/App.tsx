@@ -86,14 +86,15 @@ export default function App() {
 
     const refreshStatus = async () => {
       requestController?.abort();
-      requestController = new AbortController();
+      const controller = new AbortController();
+      requestController = controller;
       try {
-        const status = await getSystemStatus(requestController.signal);
-        if (!active) return;
+        const status = await getSystemStatus(controller.signal);
+        if (!active || controller.signal.aborted) return;
         setSystemStatus(status);
         setConnectionState(status.connected ? 'connected' : 'error');
       } catch {
-        if (active && !requestController.signal.aborted) {
+        if (active && !controller.signal.aborted) {
           setConnectionState('error');
         }
       }
