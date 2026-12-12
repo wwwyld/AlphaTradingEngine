@@ -28,7 +28,8 @@ episode boundary ambiguous.
 
 ## Outcome categories
 
-- `REJECTED`: risk event recorded and no valid fill.
+- `REJECTED`: an explicit `RISK_REJECT` decision was recorded and no valid fill.
+- Other risk events (for example `OBSERVE_ONLY`) are evidence, but are not mislabeled as risk rejections.
 - `UNFILLED`: no valid fill evidence.
 - `INSUFFICIENT_DATA`: a fill exists but no valid later market tick exists.
 - `POSITIVE_MARKOUT`, `NEGATIVE_MARKOUT`, `FLAT_MARKOUT`: markout sign at
