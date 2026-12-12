@@ -12,6 +12,9 @@ struct CircuitSnapshot {
     CircuitState state = CircuitState::NORMAL;
     std::string incidentId;
     std::string reason;
+    std::string approvedBy;
+    std::string candidateHash;
+    std::string validationReportId;
 
     bool halted() const noexcept { return state == CircuitState::HALTED; }
 };
