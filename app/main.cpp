@@ -2,6 +2,7 @@
 #include "core/Engine.h"
 #include "core/EngineHost.h"
 #include "core/ControlHttpServer.h"
+#include "core/WebSocketServer.h"
 #include "core/RunMode.h"
 #include "utils/Logger.h"
 
@@ -49,8 +50,9 @@ int main(int argc, char** argv)
     }
 
     auto engine = std::make_unique<Engine>(profile, runMode);
+    EventBus* eventBus = &engine->eventBus;
     Logger logger;
-    engine->eventBus.subscribe([&](const Event& event) {
+    eventBus->subscribe([&](const Event& event) {
         logger.onEvent(event);
         std::cout << "[event] type=" << static_cast<int>(event.type)
                   << " symbol=" << event.symbol
@@ -64,33 +66,45 @@ int main(int argc, char** argv)
 
     EngineHost host(std::move(engine));
     ControlHttpServer controlServer([&host] { return host.status(); });
+    WebSocketServer eventServer;
+    eventBus->subscribe([&eventServer](const Event& event) {
+        eventServer.publish(event);
+    });
+
     if (!controlServer.start()) {
         std::cerr << "failed to bind read-only control API to 127.0.0.1:8080\n";
         return 1;
     }
+    if (!eventServer.start()) {
+        controlServer.stop();
+        std::cerr << "failed to bind read-only event stream to 127.0.0.1:8081\n";
+        return 1;
+    }
     std::cout << "read-only control API: http://127.0.0.1:" << controlServer.port()
               << "/api/v1/system/status\n";
+    std::cout << "read-only event stream: ws://127.0.0.1:" << eventServer.port()
+              << "/api/v1/events\n";
 
     if (!host.start()) {
+        eventServer.stop();
+        controlServer.stop();
         std::cerr << "failed to start engine host\n";
         return 1;
     }
-
-    // CSV replay is finite today. Keep the status endpoint available after replay
-    // completes so the dashboard can still inspect the final engine snapshot.
     host.wait();
     const auto finalStatus = host.status();
     if (finalStatus.lifecycle == EngineLifecycle::FAILED) {
         std::cerr << "engine failed: " << finalStatus.lastError << "\n";
+        eventServer.stop();
         controlServer.stop();
         return 1;
     }
 
-    std::cout << "engine replay finished; status API remains available until Ctrl+C\n";
+    std::cout << "engine replay finished; read-only APIs remain available until Ctrl+C\n";
     while (!shutdownRequested) {
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
     }
-
+    eventServer.stop();
     controlServer.stop();
     return 0;
 }
