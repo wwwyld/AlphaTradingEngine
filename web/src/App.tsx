@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { getSystemStatus, isApiConfigured } from './api/client';
+import type { SystemStatus } from './api/types';
 import {
   Activity, ArrowDownRight, ArrowUpRight, BarChart3, Bell, BookOpen,
   ChevronDown, ChevronRight, CircleHelp, ClipboardList, Clock3, Command,
@@ -26,7 +28,7 @@ function MetricCard({ label, value, note, icon: Icon }: { label: string; value: 
   return <section className="metric-card"><div className="metric-top"><span>{label}</span><span className="metric-icon"><Icon size={17} /></span></div><div className="metric-value">{value}</div><div className="metric-note">{note}</div></section>;
 }
 
-function Overview() {
+function Overview({ connectionLabel }: { connectionLabel: string }) {
   return <>
     <div className="metric-grid">
       <MetricCard label="账户权益" value="--" note="等待账户数据接入" icon={Gauge} />
@@ -40,9 +42,9 @@ function Overview() {
         <EmptyState title="尚无账户曲线" detail="连接交易引擎并接入账户数据后，这里将显示权益变化。" />
       </section>
       <section className="panel status-panel">
-        <div className="panel-heading"><div><h3>系统状态</h3><p>引擎运行概况</p></div><span className="status-pill offline"><i />未连接</span></div>
+        <div className="panel-heading"><div><h3>系统状态</h3><p>引擎运行概况</p></div><span className="status-pill offline"><i />{connectionLabel}</span></div>
         <div className="status-list">
-          <div><span>交易引擎</span><b>未连接</b></div>
+          <div><span>交易引擎</span><b>{connectionLabel}</b></div>
           <div><span>行情数据源</span><b>未连接</b></div>
           <div><span>执行网关</span><b>未连接</b></div>
           <div><span>风险控制</span><b>状态未知</b></div>
@@ -54,7 +56,7 @@ function Overview() {
   </>;
 }
 
-function DataPage({ page }: { page: PageId }) {
+function DataPage({ page, connectionLabel }: { page: PageId; connectionLabel: string }) {
   const config: Record<Exclude<PageId, 'overview'>, { title: string; desc: string; columns: string[]; empty: string; detail: string }> = {
     market: { title: '行情监控', desc: '查看交易品种、价格变化和行情源健康状态。', columns: ['交易品种', '最新价格', '24H 涨跌', '数据来源', '更新时间'], empty: '暂无行情数据', detail: '连接行情数据源后，市场行情将在这里展示。CSV 回放数据会明确标注为历史数据。' },
     strategies: { title: '策略管理', desc: '管理策略配置、运行状态和策略版本。', columns: ['策略名称', '交易品种', '运行模式', '策略版本', '状态'], empty: '暂无策略数据', detail: '连接引擎后读取已注册策略。参数变更应生成新的配置版本并保留审计记录。' },
@@ -62,7 +64,7 @@ function DataPage({ page }: { page: PageId }) {
     orders: { title: '订单与成交', desc: '追踪委托、成交和执行过程。', columns: ['订单编号', '交易品种', '方向', '委托数量', '状态'], empty: '暂无订单记录', detail: '连接执行网关后显示真实订单。每笔交易将支持从信号、风控到成交的追踪。' },
     reports: { title: '自动复盘', desc: '回顾交易过程、执行质量和证据完整度。', columns: ['复盘编号', '交易品种', '结果', '滑点估算', '生成时间'], empty: '暂无复盘报告', detail: '复盘数据将在交易事件接入后生成。当前指标不代表真实已实现盈亏或因果归因。' },
   };
-  if (page === 'overview') return <Overview />;
+  if (page === 'overview') return <Overview connectionLabel={connectionLabel} />;
   const item = config[page];
   return <section className="panel table-panel">
     <div className="panel-heading"><div><h3>{item.title}列表</h3><p>{item.desc}</p></div><button className="outline-button" disabled><Search size={15} />筛选</button></div>
@@ -73,6 +75,21 @@ function DataPage({ page }: { page: PageId }) {
 export default function App() {
   const [active, setActive] = useState<PageId>('overview');
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [connectionState, setConnectionState] = useState<'unconfigured' | 'checking' | 'connected' | 'error'>(isApiConfigured() ? 'checking' : 'unconfigured');
+  const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null);
+
+  useEffect(() => {
+    if (!isApiConfigured()) return;
+    const controller = new AbortController();
+    getSystemStatus(controller.signal)
+      .then(status => { setSystemStatus(status); setConnectionState(status.connected ? 'connected' : 'error'); })
+      .catch(error => { if (!controller.signal.aborted) setConnectionState('error'); });
+    return () => controller.abort();
+  }, []);
+
+  const connectionLabel = connectionState === 'connected'
+    ? (systemStatus?.engineRunning ? '运行中' : '已连接')
+    : connectionState === 'checking' ? '连接中' : connectionState === 'error' ? '连接失败' : '未配置 API';
   const current = navItems.find(item => item.id === active)!;
   const PageIcon = current.icon;
 
@@ -84,11 +101,11 @@ export default function App() {
       <div className="brand"><div className="brand-mark"><Activity size={21} /></div><div><strong>Alpha Trading</strong><span>量化交易管理平台</span></div><button className="mobile-close" onClick={() => setMobileOpen(false)} aria-label="关闭菜单"><X size={18} /></button></div>
       <div className="workspace-label">工作空间</div>
       <nav className="main-nav">{navItems.map(item => { const Icon = item.icon; return <button key={item.id} className={`nav-item ${active === item.id ? 'active' : ''}`} onClick={() => selectPage(item.id)}><Icon size={18} /><span>{item.label}</span>{active === item.id && <span className="nav-active-dot" />}</button>; })}</nav>
-      <div className="sidebar-bottom"><div className="connection-card"><div className="connection-title"><span className="connection-dot" />引擎连接</div><strong>尚未连接</strong><small>网页当前为静态展示模式</small></div><div className="sidebar-footer"><span>版本 0.1.0</span><span>中文</span></div></div>
+      <div className="sidebar-bottom"><div className="connection-card"><div className="connection-title"><span className="connection-dot" />引擎连接</div><strong>{connectionLabel}</strong><small>{isApiConfigured() ? '只读取系统状态接口' : '配置 API 后可连接 C++ 引擎'}</small></div><div className="sidebar-footer"><span>版本 0.1.0</span><span>中文</span></div></div>
     </aside>
     <main className="main-area">
-      <header className="topbar"><div className="topbar-left"><button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="打开菜单"><Menu size={20} /></button><div className="breadcrumb">工作空间 <ChevronRight size={14} /> <strong>{current.label}</strong></div></div><div className="topbar-actions"><span className="environment"><i />未连接引擎</span><button className="icon-button" aria-label="帮助"><CircleHelp size={18} /></button><button className="icon-button" aria-label="通知"><Bell size={18} /></button><div className="avatar">AT</div></div></header>
-      <div className="page-content"><div className="page-heading"><div className="page-title-row"><div className="page-icon"><PageIcon size={21} /></div><div><h1>{current.label}</h1><p>{current.description}</p></div></div><div className="updated"><Clock3 size={14} />等待数据同步</div></div><DataPage page={active} /></div>
+      <header className="topbar"><div className="topbar-left"><button className="mobile-menu" onClick={() => setMobileOpen(true)} aria-label="打开菜单"><Menu size={20} /></button><div className="breadcrumb">工作空间 <ChevronRight size={14} /> <strong>{current.label}</strong></div></div><div className="topbar-actions"><span className="environment"><i />{connectionLabel}</span><button className="icon-button" aria-label="帮助"><CircleHelp size={18} /></button><button className="icon-button" aria-label="通知"><Bell size={18} /></button><div className="avatar">AT</div></div></header>
+      <div className="page-content"><div className="page-heading"><div className="page-title-row"><div className="page-icon"><PageIcon size={21} /></div><div><h1>{current.label}</h1><p>{current.description}</p></div></div><div className="updated"><Clock3 size={14} />等待数据同步</div></div><DataPage page={active} connectionLabel={connectionLabel} /></div>
       <footer className="main-footer"><span>AlphaTradingEngine</span><span>仅展示已接入的数据 · 不构成投资建议</span></footer>
     </main>
   </div>;
