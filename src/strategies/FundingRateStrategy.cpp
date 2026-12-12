@@ -1,6 +1,8 @@
 #include "strategies/FundingRateStrategy.h"
 FundingRateStrategy::FundingRateStrategy(double triggerRate,double defaultQty,double momentumFilter)
  : triggerRate(triggerRate),defaultQty(defaultQty),momentumFilter(momentumFilter),lastPrice(0.0) {}
+FundingRateStrategy::FundingRateStrategy(const FundingRateStrategyConfig& config)
+ : FundingRateStrategy(config.triggerRate,config.defaultQty,config.momentumFilter) {}
 std::optional<Signal> FundingRateStrategy::onMarketData(const MarketData& tick) {
  Signal s; s.symbol=tick.symbol; s.qty=defaultQty; s.confidence=0.5;
  if(tick.fundingRate < -triggerRate) { s.action=SignalAction::BUY; s.confidence=0.8; s.reason="negative funding mean reversion"; }

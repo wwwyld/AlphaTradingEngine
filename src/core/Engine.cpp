@@ -1,6 +1,7 @@
 #include "core/Engine.h"
 #include "core/ErrorModel.h"
 #include "core/RiskConfigLoader.h"
+#include "strategies/StrategyConfigLoader.h"
 #include <chrono>
 #include <cstdlib>
 #include <utility>
@@ -19,7 +20,8 @@ std::string actionName(SignalAction a) {
 }
 }
 Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSource> source)
- : profile(std::move(profile)),runMode(runMode),permissionGate(this->runMode),strategy(),
+ : profile(std::move(profile)),runMode(runMode),permissionGate(this->runMode),
+   strategy(StrategyConfigLoader::loadFromProfile(this->profile)),
    riskManager(RiskConfigLoader::loadFromProfile(this->profile,RiskConfig{})),execution(),
    marketDataSource(source?std::move(source):std::make_unique<CsvMarketDataSource>(configuredMarketDataPath())),
    accountManager(0.0),accountEventHandler(eventBus,accountManager) {}
@@ -27,39 +29,33 @@ void Engine::run() {
  if(runMode==RunMode::LIVE_TRADE) {
   ErrorModel err{"engine","LIVE_TRADING_DISABLED",
    "live trading is disabled: production market-data and execution adapters are not ready","startup",false};
-  eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""});
-  return;
+  eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""}); return;
  }
  if(!marketDataSource || !marketDataSource->start()) {
   const std::string why=marketDataSource?marketDataSource->lastError():"market_data_source_not_configured";
   ErrorModel err{"market_data","SOURCE_START_FAILED",why,"startup",false};
-  eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""});
-  return;
+  eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""}); return;
  }
  while(auto tick=marketDataSource->next()) {
   const auto now=epochSeconds(tick->timestamp);
   if(now<=0) {
    ErrorModel err{"market_data","INVALID_TIMESTAMP","timestamp must be Unix epoch seconds","market-data",false};
-   eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,0.0,tick->timestamp});
-   return;
+   eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,0.0,tick->timestamp}); return;
   }
   eventBus.publish({EventType::MARKET,tick->symbol,"TICK",tick->markPrice,0.0,tick->timestamp});
-  auto signalOpt=strategy.onMarketData(*tick);
-  if(!signalOpt) continue;
+  auto signalOpt=strategy.onMarketData(*tick); if(!signalOpt) continue;
   const auto& signal=*signalOpt;
   eventBus.publish({EventType::SIGNAL,signal.symbol,actionName(signal.action),tick->markPrice,signal.qty,tick->timestamp});
   const auto decision=riskManager.evaluate(signal,tick->markPrice,execution.positionQty(),now);
   if(!decision.approved) {
    ++engineMetrics.riskRejections;
    ErrorModel err{"risk","RISK_REJECT",decision.reason,"market-data",false};
-   eventBus.publish({EventType::RISK,signal.symbol,err.toAction(),tick->markPrice,signal.qty,tick->timestamp});
-   continue;
+   eventBus.publish({EventType::RISK,signal.symbol,err.toAction(),tick->markPrice,signal.qty,tick->timestamp}); continue;
   }
   if(runMode!=RunMode::PAPER) {
    ++engineMetrics.ordersDenied;
    ErrorModel err{"execution","OBSERVE_ONLY","run mode does not permit order submission","market-data",false};
-   eventBus.publish({EventType::RISK,signal.symbol,err.toAction(),tick->markPrice,signal.qty,tick->timestamp});
-   continue;
+   eventBus.publish({EventType::RISK,signal.symbol,err.toAction(),tick->markPrice,signal.qty,tick->timestamp}); continue;
   }
   const auto start=std::chrono::steady_clock::now();
   auto order=execution.submitOrder(signal,tick->timestamp,"paper");
@@ -72,8 +68,7 @@ void Engine::run() {
   riskManager.recordTradePnl(fill.realizedPnl);
   if(riskManager.isHalted()) {
    ErrorModel err{"risk","CIRCUIT_BREAKER","circuit breaker active","paper",false};
-   eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,0.0,tick->timestamp});
-   break;
+   eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,0.0,tick->timestamp}); break;
   }
  }
  const auto sourceError=marketDataSource->lastError();

@@ -13,7 +13,7 @@
 #include <string>
 class Engine {
 public:
- explicit Engine(std::string profile="default", RunMode runMode=RunMode::PAPER,
+ explicit Engine(std::string profile="default",RunMode runMode=RunMode::PAPER,
                  std::unique_ptr<IMarketDataSource> marketDataSource=nullptr);
  void run();
  EngineMetrics metrics() const { return engineMetrics; }
