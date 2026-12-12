@@ -266,7 +266,7 @@ void ControlHttpServer::serve(std::intptr_t listenerValue) noexcept {
         }
 
         std::string method, target, version, origin;
-        const bool headersComplete = request.find("\\r\\n\\r\\n") != std::string::npos;
+        const bool headersComplete = request.find("\r\n\r\n") != std::string::npos;
         if (!tooLarge && headersComplete) {
             std::istringstream input(request);
             std::string firstLine;
