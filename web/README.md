@@ -30,3 +30,7 @@ npm run preview
 - GitHub Pages 不运行 C++ 服务。后续由 C++ 引擎提供 REST / WebSocket API，网页再接入数据。
 - 不要把交易所 API Secret、私钥或其他凭据写入前端代码、构建变量或浏览器存储。
 - 当前未开放实盘交易操作。
+
+## API integration contract
+
+See [docs/WEB_API_CONTRACT.md](../docs/WEB_API_CONTRACT.md) for the read-only system-status endpoint, response fields, security requirements, and C++ adapter boundary. The endpoint is not implemented by the current engine yet.
