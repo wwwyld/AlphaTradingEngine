@@ -2,6 +2,7 @@
 #include "core/ErrorModel.h"
 #include "core/PaperExecutionGateway.h"
 #include "core/RiskConfigLoader.h"
+#include "strategies/FundingRateStrategy.h"
 #include "strategies/StrategyConfigLoader.h"
 #include <chrono>
 #include <cstdlib>
@@ -21,10 +22,12 @@ std::string actionName(SignalAction a) {
 }
 }
 Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSource> source,
- std::unique_ptr<IExecutionGateway> gateway)
- : profile(std::move(profile)),runMode(runMode),permissionGate(this->runMode),
-   strategy(StrategyConfigLoader::loadFromProfile(this->profile)),
-   riskManager(RiskConfigLoader::loadFromProfile(this->profile,RiskConfig{})),execution(),
+ std::unique_ptr<IExecutionGateway> gateway,std::unique_ptr<Strategy> strategyImpl,
+ std::unique_ptr<IRiskManager> riskImpl)
+ : profile(std::move(profile)),runMode(runMode),
+   strategy(strategyImpl?std::move(strategyImpl):std::make_unique<FundingRateStrategy>(StrategyConfigLoader::loadFromProfile(this->profile))),
+   riskManager(riskImpl?std::move(riskImpl):std::make_unique<RiskManager>(RiskConfigLoader::loadFromProfile(this->profile,RiskConfig{}))),
+   execution(),
    marketDataSource(source?std::move(source):std::make_unique<CsvMarketDataSource>(configuredMarketDataPath())),
    executionGateway(gateway?std::move(gateway):std::make_unique<PaperExecutionGateway>(execution)),
    accountManager(0.0),accountEventHandler(eventBus,accountManager) {}
@@ -51,10 +54,10 @@ void Engine::run() {
    eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,0.0,tick->timestamp}); return;
   }
   eventBus.publish({EventType::MARKET,tick->symbol,"TICK",tick->markPrice,0.0,tick->timestamp});
-  auto signalOpt=strategy.onMarketData(*tick); if(!signalOpt) continue;
+  auto signalOpt=strategy->onMarketData(*tick); if(!signalOpt) continue;
   const auto& signal=*signalOpt;
   eventBus.publish({EventType::SIGNAL,signal.symbol,actionName(signal.action),tick->markPrice,signal.qty,tick->timestamp});
-  const auto decision=riskManager.evaluate(signal,tick->markPrice,executionGateway->positionQty(),now);
+  const auto decision=riskManager->evaluate(signal,tick->markPrice,executionGateway->positionQty(),now);
   if(!decision.approved) {
    ++engineMetrics.riskRejections;
    ErrorModel err{"risk","RISK_REJECT",decision.reason,"market-data",false};
@@ -73,8 +76,8 @@ void Engine::run() {
   eventBus.publish(order.orderEvent);
   auto fill=executionGateway->fill(order.orderId,signal.qty,tick->markPrice,tick->timestamp);
   eventBus.publish(fill.orderEvent); eventBus.publish(fill.tradeEvent);
-  riskManager.recordTradePnl(fill.realizedPnl);
-  if(riskManager.isHalted()) {
+  riskManager->recordTradePnl(fill.realizedPnl);
+  if(riskManager->isHalted()) {
    ErrorModel err{"risk","CIRCUIT_BREAKER","circuit breaker active","paper",false};
    eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,0.0,tick->timestamp}); break;
   }
