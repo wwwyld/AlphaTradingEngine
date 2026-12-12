@@ -33,3 +33,22 @@ flowchart TD
 ## Limitations
 CSV is a deterministic replay source, not a real-time feed. The current execution
 gateway is paper-only. No production live execution implementation is provided.
+
+## Control-plane boundary
+
+The runtime control plane owns exactly one `Engine` instance through `EngineHost`.
+The host runs the engine worker and exposes a copy of an immutable
+`EngineStatusSnapshot`. The snapshot is published using the C++17 atomic
+shared-pointer operations; readers never inspect mutable strategy, risk, account,
+or execution objects.
+
+`control::toSystemStatusJson` serializes this snapshot for the versioned
+read-only status API. It is a serialization contract, not an HTTP listener.
+The HTTP transport must bind to loopback by default, enforce bounded request
+sizes, apply an exact CORS allow-list, and never expose trading mutations.
+The first milestone deliberately provides the host and status contract before
+adding a network listener or WebSocket event stream.
+
+`EngineHost::wait` joins the finite replay worker. It does not cancel a
+blocking market-data source; a future live source must implement an explicit,
+interruptible stop contract before the host can promise graceful cancellation.
