@@ -43,3 +43,20 @@ docs/TESTING.md, SECURITY.md, CONTRIBUTING.md, and CHANGELOG.md.
 - shadow / live_readonly: observe signals and risk decisions; no order writes.
 - live_trade: fail-closed and disabled until production market-data, execution,
   reconciliation, and authorization components are implemented and independently tested.
+
+
+## Local read-only dashboard API
+
+The CLI starts a loopback-only status endpoint at
+`http://127.0.0.1:8080/api/v1/system/status`. It exposes only engine status;
+it does not accept orders or modify trading state. CSV replay runs on the
+EngineHost worker. When replay completes, the status endpoint remains available
+until the process receives Ctrl+C.
+
+For local frontend development, set `VITE_API_BASE_URL=http://127.0.0.1:8080`
+in `web/.env.local`, then run the frontend with `npm run dev` from `web/`.
+The local Vite origin is included in the endpoint's CORS allow-list.
+
+See [docs/CONTROL_PLANE.md](docs/CONTROL_PLANE.md) and
+[docs/WEB_API_CONTRACT.md](docs/WEB_API_CONTRACT.md). The current listener is
+loopback-only and has no TLS/authentication; do not expose it to the internet.
