@@ -1,6 +1,6 @@
 # Evolution Engine Design
 
-Status: proposed architecture; not yet implemented.
+Status: target architecture; the event journal, event provenance, and persistent circuit-breaker foundation are now partially implemented. See `EVOLUTION_ENGINE_IMPLEMENTATION.md` for exact scope and limitations.
 Target branch: `fix/engine-hardening`
 Scope: supervised post-trade analysis, loss attribution, controlled experiments, candidate promotion, and safe recovery.
 
