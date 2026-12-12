@@ -77,7 +77,13 @@ void Engine::run() {
   if(!decision.approved) {
    ++engineMetrics.riskRejections;
    ErrorModel err{"risk","RISK_REJECT",decision.reason,"market-data",false};
-   eventBus.publish({EventType::RISK,signal.symbol,err.toAction(),tick->markPrice,signal.qty,tick->timestamp}); continue;
+   eventBus.publish({EventType::RISK,signal.symbol,err.toAction(),tick->markPrice,signal.qty,tick->timestamp});
+   if(riskManager->isHalted()) {
+    const auto incidentId=makeEventId();
+    circuitBreaker.halt(incidentId,decision.reason);
+    break;
+   }
+   continue;
   }
   if(runMode!=RunMode::PAPER) {
    ++engineMetrics.ordersDenied;
