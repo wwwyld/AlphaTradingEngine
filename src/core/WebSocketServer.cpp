@@ -336,6 +336,9 @@ void WebSocketServer::stop() noexcept {
         closeSocket(listener);
     }
     if (acceptThread_.joinable()) acceptThread_.join();
+    // Finish the broadcaster before closing client descriptors. This prevents
+    // a copied client snapshot from racing with descriptor close/reuse.
+    if (broadcastThread_.joinable()) broadcastThread_.join();
 
     std::vector<std::shared_ptr<Client>> clients;
     {
@@ -351,7 +354,6 @@ void WebSocketServer::stop() noexcept {
         closeSocket(client->socket);
         client->socket = kInvalidSocket;
     }
-    if (broadcastThread_.joinable()) broadcastThread_.join();
     {
         std::lock_guard<std::mutex> lock(mutex_);
         clients_.clear();
@@ -365,7 +367,6 @@ void WebSocketServer::stop() noexcept {
     }
 #endif
 }
-
 bool WebSocketServer::publish(const Event& event) noexcept {
     try {
         const std::size_t textBytes =
