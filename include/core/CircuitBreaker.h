@@ -15,6 +15,7 @@ struct CircuitSnapshot {
     std::string approvedBy;
     std::string candidateHash;
     std::string validationReportId;
+    std::string signature;
 
     bool halted() const noexcept { return state == CircuitState::HALTED; }
 };
