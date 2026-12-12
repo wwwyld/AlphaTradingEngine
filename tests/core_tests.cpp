@@ -412,6 +412,19 @@ int main() {
         return rc;
     }
 
+    if (int rc = testRunModeAndPermissionGate(); rc != 0) {
+        std::cerr << "testRunModeAndPermissionGate failed: " << rc << "\n";
+        return rc;
+    }
+    if (int rc = testErrorModelFormat(); rc != 0) {
+        std::cerr << "testErrorModelFormat failed: " << rc << "\n";
+        return rc;
+    }
+    if (int rc = testRiskConfigLoaderProfile(); rc != 0) {
+        std::cerr << "testRiskConfigLoaderProfile failed: " << rc << "\n";
+        return rc;
+    }
+
     std::cout << "all core tests passed\n";
     return 0;
 }
