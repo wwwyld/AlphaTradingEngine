@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/cpp-control-plane]
   pull_request:
     branches: [main, fix/engine-hardening]
   workflow_dispatch:
