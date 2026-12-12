@@ -63,8 +63,8 @@ int testRejectInvalidOrdersAndFills() {
         if (execution.openOrders().size() != 1) return 10;
 
         const auto filled = execution.onFill(submitted.orderId, 1.0, 100.0, "1797033602");
-        if (filled.tradeEvent.type != EventType::TRADE || execution.positionQty() != 1.0) return 9;
-        if (!execution.openOrders().empty()) return 10;
+        if (filled.tradeEvent.type != EventType::TRADE || execution.positionQty() != 1.0) return 11;
+        if (!execution.openOrders().empty()) return 12;
     }
 
     std::remove(statePath.c_str());
