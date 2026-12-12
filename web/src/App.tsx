@@ -67,6 +67,33 @@ function DataPage({ page, connectionLabel, systemStatus, recentEvents, streamSta
   };
   if (page === 'overview') return <Overview connectionLabel={connectionLabel} systemStatus={systemStatus} recentEvents={recentEvents} streamState={streamState} />;
   const item = config[page];
+  if (page !== 'reports') {
+    const eventRows = recentEvents.filter(event => {
+      if (page === 'market') return event.type === 'MARKET';
+      if (page === 'strategies') return event.type === 'SIGNAL';
+      if (page === 'risk') return event.type === 'RISK';
+      return event.type === 'ORDER' || event.type === 'TRADE';
+    });
+    const columns = page === 'market'
+      ? ['交易品种', '最新价格', '数据来源', '更新时间']
+      : page === 'strategies'
+        ? ['策略名称', '交易品种', '信号', '策略版本', '时间']
+        : page === 'risk'
+          ? ['交易品种', '风险事件', '参考价格', '数量', '时间']
+          : ['事件类型', '事件编号', '交易品种', '方向 / 动作', '数量', '价格', '时间'];
+    const values = (event: EngineEvent): string[] => {
+      const price = Number.isFinite(event.price) ? event.price.toLocaleString(undefined, { maximumFractionDigits: 8 }) : '--';
+      const qty = Number.isFinite(event.qty) ? event.qty.toLocaleString(undefined, { maximumFractionDigits: 8 }) : '--';
+      if (page === 'market') return [event.symbol || '--', price, event.source || '--', event.timestamp || '--'];
+      if (page === 'strategies') return [event.strategyId || '--', event.symbol || '--', event.action || '--', event.strategyVersion || '--', event.timestamp || '--'];
+      if (page === 'risk') return [event.symbol || '--', event.action || '--', price, qty, event.timestamp || '--'];
+      return [event.type, event.eventId, event.symbol || '--', event.action || '--', qty, price, event.timestamp || '--'];
+    };
+    return <section className="panel table-panel">
+      <div className="panel-heading"><div><h3>{item.title}实时事件</h3><p>{item.desc} · 数据来自只读事件流</p></div><span className="subtle-tag">{eventRows.length} 条缓存事件</span></div>
+      <div className="table-scroll"><table><thead><tr>{columns.map(column => <th key={column}>{column}</th>)}</tr></thead><tbody>{eventRows.length === 0 ? <tr><td colSpan={columns.length}><EmptyState title={item.empty} detail={item.detail} /></td></tr> : eventRows.map(event => <tr key={event.eventId}>{values(event).map((value, index) => <td key={event.eventId + '-' + index}>{value}</td>)}</tr>)}</tbody></table></div>
+    </section>;
+  }
   return <section className="panel table-panel">
     <div className="panel-heading"><div><h3>{item.title}列表</h3><p>{item.desc}</p></div><button className="outline-button" disabled><Search size={15} />筛选</button></div>
     <div className="table-scroll"><table><thead><tr>{item.columns.map(c => <th key={c}>{c}</th>)}</tr></thead><tbody><tr><td colSpan={item.columns.length}><EmptyState title={item.empty} detail={item.detail} /></td></tr></tbody></table></div>
