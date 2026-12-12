@@ -468,7 +468,9 @@ void WebSocketServer::acceptLoop(std::intptr_t listenerValue) noexcept {
         running_.store(false);
         queueChanged_.notify_all();
     }
-}void WebSocketServer::broadcastLoop() noexcept {
+}
+
+void WebSocketServer::broadcastLoop() noexcept {
     try {
     for (;;) {
         Event event;
@@ -507,7 +509,9 @@ void WebSocketServer::acceptLoop(std::intptr_t listenerValue) noexcept {
         stopRequested_.store(true);
         queueChanged_.notify_all();
     }
-}void WebSocketServer::clientLoop(const std::shared_ptr<Client>& client) noexcept {
+}
+
+void WebSocketServer::clientLoop(const std::shared_ptr<Client>& client) noexcept {
     try {
 #ifdef _WIN32
     DWORD timeout = 200;
