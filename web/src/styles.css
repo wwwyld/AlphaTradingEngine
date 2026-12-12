@@ -20,7 +20,7 @@ button{font:inherit}
 .sidebar-bottom{margin-top:auto}
 .connection-card{border:1px solid #edf0f4;border-radius:10px;padding:13px 12px;background:#fbfcfd}
 .connection-title{display:flex;align-items:center;gap:7px;font-size:11px;color:#7b8796}
-.connection-dot{width:7px;height:7px;border-radius:50%;background:#d69a43}
+.connection-dot{width:7px;height:7px;border-radius:50%;background:#d69a43}.connection-dot.connected{background:#2eaa75}.connection-dot.error{background:#d45f5f}
 .connection-card strong{display:block;font-size:13px;margin:10px 0 3px}
 .connection-card small{font-size:10px;color:#9aa3af}
 .sidebar-footer{display:flex;justify-content:space-between;color:#a2aab5;font-size:10px;padding:16px 5px 0}
@@ -30,7 +30,7 @@ button{font:inherit}
 .breadcrumb strong{color:#39465a;font-weight:600}
 .topbar-actions{display:flex;align-items:center;gap:17px}
 .environment{display:flex;align-items:center;gap:7px;color:#8b95a3;font-size:11px}
-.environment i{width:7px;height:7px;border-radius:50%;background:#d69a43}
+.environment i{width:7px;height:7px;border-radius:50%;background:#d69a43}.environment.connected i{background:#2eaa75}.environment.error i{background:#d45f5f}
 .icon-button{width:30px;height:30px;border:0;background:transparent;color:#7c8796;display:grid;place-items:center;cursor:pointer}
 .avatar{width:29px;height:29px;border-radius:50%;background:#edf2f8;color:#60718a;display:grid;place-items:center;font-size:10px;font-weight:700}
 .page-content{width:min(1180px,100%);margin:0 auto;padding:35px 38px 45px;flex:1}
@@ -54,7 +54,7 @@ button{font:inherit}
 .panel-heading p{font-size:10px;color:#9aa3af;margin:0}
 .subtle-tag{font-size:10px;color:#98a2b0;background:#f5f7f9;border-radius:5px;padding:5px 8px}
 .status-pill{display:inline-flex;align-items:center;gap:6px;font-size:10px;padding:5px 8px;border-radius:5px}
-.status-pill.offline{color:#9b793e;background:#fbf6ea}
+.status-pill.offline{color:#9b793e;background:#fbf6ea}.status-pill.online{color:#24845d;background:#eaf7f0}.status-pill.error{color:#b94b4b;background:#fff0f0}
 .status-pill i{width:6px;height:6px;border-radius:50%;background:#d5a34f}
 .empty-state{min-height:178px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:22px 12px}
 .empty-icon{width:37px;height:37px;border-radius:10px;background:#f4f6f9;color:#a0aaba;display:grid;place-items:center;margin-bottom:11px}
