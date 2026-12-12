@@ -368,7 +368,10 @@ void WebSocketServer::stop() noexcept {
 bool WebSocketServer::publish(const Event& event) noexcept {
     try {
         const auto json = eventJson(event);
-        if (json.empty() || json.size() > config_.maxFrameBytes || stopRequested_.load()) {\n            droppedEvents_.fetch_add(1);\n            return false;\n        }
+        if (json.empty() || json.size() > config_.maxFrameBytes || stopRequested_.load()) {
+            droppedEvents_.fetch_add(1);
+            return false;
+        }
         std::lock_guard<std::mutex> lock(mutex_);
         if (pendingEvents_.size() >= config_.maxPendingEvents) {
             droppedEvents_.fetch_add(1);
@@ -382,7 +385,6 @@ bool WebSocketServer::publish(const Event& event) noexcept {
         return false;
     }
 }
-
 bool WebSocketServer::running() const noexcept { return running_.load(); }
 std::uint16_t WebSocketServer::port() const noexcept { return boundPort_; }
 std::uint64_t WebSocketServer::droppedEvents() const noexcept { return droppedEvents_.load(); }
