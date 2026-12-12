@@ -8,13 +8,12 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-CTest registers the following executables:
+CTest currently registers the following buildable executables:
 
 - `core_tests`
 - `ai_foundation_tests`
 - `account_tests`
 - `execution_tests`
-- `trend_strategy_tests`
 
 Run a focused test:
 
@@ -44,4 +43,4 @@ Add tests for normal behavior and negative paths. For execution/risk changes, in
 
 ## Known limitations
 
-Some tests create local CSV/log/config fixtures. Test isolation and cleanup should continue to improve. The current suite is a baseline, not exhaustive coverage; integration, stress, fault-injection, and deterministic market replay tests remain future work.
+Some tests create local CSV/log/config fixtures. Test isolation and cleanup should continue to improve. The experimental `tests/trend_strategy_tests.cpp` is not registered yet because its corresponding strategy source includes the missing `research/PortfolioBacktestEngine.h` / `BacktestSignal` definitions. That incomplete feature is deliberately excluded from the supported build until its dependency is restored. The current suite is a baseline, not exhaustive coverage; integration, stress, fault-injection, and deterministic market replay tests remain future work.
