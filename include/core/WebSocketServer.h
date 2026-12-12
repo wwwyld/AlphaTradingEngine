@@ -27,7 +27,8 @@ public:
         std::size_t maxClientQueue = 64;
     };
 
-    explicit WebSocketServer(Config config = {});
+    WebSocketServer();
+    explicit WebSocketServer(Config config);
     ~WebSocketServer();
 
     WebSocketServer(const WebSocketServer&) = delete;
