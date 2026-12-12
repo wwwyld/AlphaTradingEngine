@@ -35,7 +35,7 @@ public:
  explicit ScopeExit(std::function<void()> action) : action_(std::move(action)) {}
  ~ScopeExit() noexcept {
   try { if(action_) action_(); }
-  catch(const std::exception& error) { std::cerr << "post-mortem report failed: " << error.what() << "\\n"; }
+  catch(const std::exception& error) { std::cerr << "post-mortem report failed: " << error.what() << "\n"; }
   catch(...) { std::cerr << "post-mortem report failed: unknown error\\n"; }
  }
  ScopeExit(const ScopeExit&)=delete;
