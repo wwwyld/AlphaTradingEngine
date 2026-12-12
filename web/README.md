@@ -49,4 +49,4 @@ VITE_API_BASE_URL=http://127.0.0.1:8080
 
 ## API integration contract
 
-See [docs/WEB_API_CONTRACT.md](../docs/WEB_API_CONTRACT.md) for the read-only system-status endpoint, response fields, security requirements, and C++ adapter boundary. The endpoint is not implemented by the current engine yet.
+See [docs/WEB_API_CONTRACT.md](../docs/WEB_API_CONTRACT.md) for the read-only system-status endpoint, response fields, security requirements, and C++ adapter boundary. The C++ implementation is proposed in the stacked control-plane PR #12; the local endpoint is loopback-only and must not be exposed to the public internet.
