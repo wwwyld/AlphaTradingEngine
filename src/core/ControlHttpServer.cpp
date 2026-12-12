@@ -6,6 +6,9 @@
 #include <cstring>
 #include <sstream>
 #include <stdexcept>
+#ifndef _WIN32
+#include <sys/time.h>
+#endif
 #include <utility>
 
 #ifdef _WIN32
@@ -126,11 +129,13 @@ bool ControlHttpServer::start() {
 #ifdef _WIN32
     WSADATA data{};
     if (WSAStartup(MAKEWORD(2, 2), &data) != 0) return false;
+    platformInitialized_ = true;
 #endif
     NativeSocket listener = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (listener == kInvalidSocket) {
 #ifdef _WIN32
         WSACleanup();
+        platformInitialized_ = false;
 #endif
         return false;
     }
@@ -173,6 +178,7 @@ bool ControlHttpServer::start() {
         closeSocket(listener);
 #ifdef _WIN32
         WSACleanup();
+        platformInitialized_ = false;
 #endif
         throw;
     }
@@ -197,7 +203,10 @@ void ControlHttpServer::stop() noexcept {
     if (worker_.joinable()) worker_.join();
     running_.store(false);
 #ifdef _WIN32
-    WSACleanup();
+    if (platformInitialized_) {
+        WSACleanup();
+        platformInitialized_ = false;
+    }
 #endif
 }
 
@@ -253,7 +262,8 @@ void ControlHttpServer::serve(std::intptr_t listenerValue) noexcept {
         }
 
         std::string method, target, version, origin;
-        if (!tooLarge) {
+        const bool headersComplete = request.find("\\r\\n\\r\\n") != std::string::npos;
+        if (!tooLarge && headersComplete) {
             std::istringstream input(request);
             std::string firstLine;
             std::getline(input, firstLine);
@@ -276,7 +286,7 @@ void ControlHttpServer::serve(std::intptr_t listenerValue) noexcept {
         if (tooLarge) {
             reply = response(413, "Payload Too Large",
                 errorJson("REQUEST_TOO_LARGE", "request headers exceed configured limit"), {}, false);
-        } else if (!originAllowed) {
+        } else if (!headersComplete) {\n            reply = response(400, "Bad Request",\n                errorJson("MALFORMED_REQUEST", "complete HTTP headers are required"), {}, false);\n        } else if (version != "HTTP/1.1" && version != "HTTP/1.0") {\n            reply = response(400, "Bad Request",\n                errorJson("INVALID_HTTP_VERSION", "unsupported HTTP version"), {}, false);\n        } else if (!originAllowed) {
             reply = response(403, "Forbidden",
                 errorJson("ORIGIN_NOT_ALLOWED", "request origin is not allowed"), {}, false);
         } else if (method == "OPTIONS" && target == "/api/v1/system/status") {
