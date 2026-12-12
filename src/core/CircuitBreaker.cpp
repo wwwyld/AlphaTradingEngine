@@ -92,7 +92,8 @@ void CircuitBreaker::persistLocked(const CircuitSnapshot& snapshot) const {
            << std::quoted(snapshot.reason) << " "
            << std::quoted(snapshot.approvedBy) << " "
            << std::quoted(snapshot.candidateHash) << " "
-           << std::quoted(snapshot.validationReportId) << "\n";
+           << std::quoted(snapshot.validationReportId) << " "
+           << std::quoted(snapshot.signature) << "\n";
     output.flush();
     if (!output) {
         throw std::runtime_error("cannot append circuit breaker journal");
