@@ -21,8 +21,9 @@ RiskManager::RiskManager(RiskConfig config, std::string stateFilePath)
 }
 
 void RiskManager::loadState() {
+    if (!std::filesystem::exists(stateFilePath)) return;
     std::ifstream input(stateFilePath);
-    if (!input.is_open()) return;
+    if (!input.is_open()) throw std::runtime_error("cannot_read_risk_state_file");
     std::string magic;
     int losses = 0;
     int haltedValue = 0;
