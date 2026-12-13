@@ -7,7 +7,7 @@
 #include "research/RiskEvaluator.h"
 #include "research/StrategyEvaluator.h"
 #include "research/TrendPullbackBreakoutStrategy.h"
-#include "research/SignalAdapter.h"
+#include "research/SignalAdapter.h"\n#include "execution/PaperTradingSession.h"
 #include "research/StrategyRegistry.h"
 #include "research/WalkForwardEngine.h"
 #include "simulation/AgentTrader.h"
