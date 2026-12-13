@@ -5,6 +5,7 @@
 #include "PnLEngine.h"
 #include "PositionManager.h"
 
+#include <cmath>
 #include <string>
 
 namespace account {
@@ -21,6 +22,9 @@ public:
 
     void onFill(const FillEvent& fill)
     {
+        if (!std::isfinite(fill.quantity) || !std::isfinite(fill.price) ||
+            fill.quantity <= 0.0 || fill.price <= 0.0 || fill.symbol.empty()) return;
+
         const double cashDelta = fill.isBuy
             ? -(fill.quantity * fill.price)
             : (fill.quantity * fill.price);
@@ -32,15 +36,20 @@ public:
 
     void markToMarket(const std::string& symbol, double price)
     {
+        if (!std::isfinite(price) || price <= 0.0) return;
         const Position* position = positionManager_.get(symbol);
         if (position == nullptr) {
             account_.equity = account_.cash;
-            account_.available = account_.equity - account_.margin;
+            account_.margin = 0.0;
+            account_.available = account_.equity;
             return;
         }
 
         const double marketValue = position->quantity * price;
         account_.equity = account_.cash + marketValue;
+        // This paper ledger uses 1x notional initial margin. For the configured
+        // 1x account, the position's full marked notional is unavailable collateral.
+        account_.margin = std::abs(marketValue);
         account_.available = account_.equity - account_.margin;
         pnlEngine_.markToMarket(positionManager_, symbol, price);
     }
