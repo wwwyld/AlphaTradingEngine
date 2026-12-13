@@ -27,6 +27,6 @@ inline bool executionPositionHasProtectiveStop(const Execution& execution,
         !std::isfinite(tolerance) || tolerance < 0.0) return false;
     if (std::abs(quantity) <= tolerance) return std::abs(stop) <= tolerance;
     if (stop <= 0.0 || entry <= 0.0) return false;
-    return quantity > 0.0 ? stop < entry : stop > entry;
+    return stop > 0.0 && entry > 0.0;
 }
 }
