@@ -3,8 +3,26 @@
 #include "utils/Signer.h"
 #include "utils/SimpleJson.h"
 
+#include <algorithm>
+#include <cctype>
+
 FuturesAPI::FuturesAPI(std::string apiKey, std::string secretKey)
     : apiKey(std::move(apiKey)), secretKey(std::move(secretKey)) {}
+
+std::string FuturesAPI::getKlinesRaw(const std::string& symbol, const std::string& interval, int limit) const {
+    if (symbol.empty() || limit < 1 || limit > 1500) return {};
+    for (const unsigned char ch : symbol) {
+        if (!std::isalnum(ch)) return {};
+    }
+    static const std::vector<std::string> allowedIntervals = {
+        "1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h",
+        "6h", "8h", "12h", "1d", "3d", "1w", "1M"
+    };
+    if (std::find(allowedIntervals.begin(), allowedIntervals.end(), interval) == allowedIntervals.end()) return {};
+    const std::string url = "https://fapi.binance.com/fapi/v1/klines?symbol=" + symbol +
+                            "&interval=" + interval + "&limit=" + std::to_string(limit);
+    return HttpClient::get(url);
+}
 
 std::string FuturesAPI::getServerTime() const {
     const auto text = HttpClient::get("https://fapi.binance.com/fapi/v1/time");
