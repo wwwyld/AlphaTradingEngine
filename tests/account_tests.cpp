@@ -1,6 +1,7 @@
 #include "account/AccountEventHandler.h"
 #include "account/AccountManager.h"
 #include "account/FillEvent.h"
+#include "execution/PaperBroker.h"
 #include "core/PositionSizer.h"
 
 #include <cmath>
@@ -10,6 +11,29 @@ namespace {
 
 bool closeTo(double a, double b) {
     return std::abs(a - b) < 1e-9;
+}
+
+int testPaperBrokerFeesSlippageAndOneXCap() {
+    const std::string statePath = "test_paper_broker_state.csv";
+    account::AccountManager manager(100.0);
+    Execution engine(statePath);
+    execution::PaperExecutionConfig config;
+    config.takerFeeRate = 0.0005;
+    config.slippageBps = 2.0;
+
+    Signal buy{"BTCUSDT", SignalAction::BUY, 1.0, 0.001, "paper test"};
+    const auto result = execution::PaperBroker{}.execute(engine, manager, buy, 65000.0, "t1", config);
+    if (!result.approved) return 1;
+    if (std::fabs(result.fillPrice - 65013.0) > 1e-9) return 2;
+    if (std::fabs(result.fee - 0.0325065) > 1e-9) return 3;
+    if (std::fabs(manager.account().equity - (100.0 - result.fee)) > 1e-8) return 4;
+    if (std::fabs(manager.account().margin - result.fillPrice * 0.001) > 1e-8) return 5;
+    if (std::fabs(manager.pnl().totalFees - result.fee) > 1e-9) return 6;
+    if (std::fabs(manager.pnl().totalPnL() + result.fee) > 1e-8) return 7;
+
+    const auto rejected = execution::PaperBroker{}.execute(engine, manager, buy, 65000.0, "t2", config);
+    if (rejected.approved || rejected.reason != "paper order exceeds available 1x equity") return 8;
+    return 0;
 }
 
 int testAccountFlow() {
@@ -145,6 +169,12 @@ int testPositionSizerRejectsInvalidStopsAndInputs() {
 }
 
 int main() {
+    const int paperBrokerResult = testPaperBrokerFeesSlippageAndOneXCap();
+    if (paperBrokerResult != 0) {
+        std::cerr << "paper broker fee/slippage test failed: " << paperBrokerResult << '\n';
+        return 50 + paperBrokerResult;
+    }
+
     const int accountResult = testAccountFlow();
     if (accountResult != 0) {
         std::cerr << "account flow test failed: " << accountResult << '\n';
