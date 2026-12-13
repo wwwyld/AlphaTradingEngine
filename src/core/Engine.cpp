@@ -155,6 +155,18 @@ void Engine::runPaperMarketData()
             return;
         }
     }
+    if (!restoring) {
+        // Establish a valid flat-account checkpoint before the first network poll.
+        // This makes an early shutdown/restart distinguishable from an untracked journal.
+        execution::PaperAccountCheckpoint initialCheckpoint;
+        if (!stateStore.save(initialCheckpoint, stateError)) {
+            eventBus.publish({EventType::RISK, "BTCUSDT",
+                              "PAPER_START_BLOCKED|reason=initial_checkpoint_failed|" + stateError,
+                              0.0, 0.0, startupTimestamp});
+            return;
+        }
+    }
+
     exchange::BinanceMarketDataFeed feed(futuresApi);
     eventBus.publish({EventType::DECISION, "BTCUSDT",
                       "PAPER_PUBLIC_MARKET_DATA_STARTED|intervals=15m,1h,4h|risk=1%|max_leverage=1x",
