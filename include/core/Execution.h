@@ -48,7 +48,7 @@ public:
     explicit Execution(const std::string& stateFilePath = "runtime/execution_state.csv");
 
     ExecutionReport submitOrder(const Signal& signal, const std::string& timestamp, const std::string& traceId = "");
-    ExecutionReport onFill(long long orderId, double fillQty, double fillPrice, const std::string& timestamp);
+    ExecutionReport onFill(long long orderId, double fillQty, double fillPrice, const std::string& timestamp, double fee = 0.0);
     Event cancelOrder(long long orderId, const std::string& timestamp);
     Event rejectOrder(long long orderId, const std::string& reason, const std::string& timestamp);
     std::vector<Event> reconcileWithExchangeReports(const std::vector<ExchangeOrderReport>& reports,
