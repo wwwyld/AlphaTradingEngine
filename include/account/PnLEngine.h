@@ -3,6 +3,8 @@
 #include "FillEvent.h"
 #include "PositionManager.h"
 
+#include <algorithm>
+#include <cmath>
 #include <string>
 
 namespace account {
@@ -10,19 +12,22 @@ namespace account {
 class PnLEngine
 {
 public:
+    // Must be called before PositionManager::onFill so the pre-fill position
+    // and its average entry price are still available.
     void onFill(const FillEvent& fill, const PositionManager& positions)
     {
         const Position* position = positions.get(fill.symbol);
-        if (position == nullptr) return;
+        if (position == nullptr || position->quantity == 0.0) return;
 
-        if ((fill.isBuy && position->quantity < fill.quantity) ||
-            (!fill.isBuy && position->quantity > -fill.quantity)) {
-            const double closingQuantity = fill.quantity;
-            if (fill.isBuy) {
-                realizedPnL -= closingQuantity * (fill.price - position->averagePrice);
-            } else {
-                realizedPnL += closingQuantity * (fill.price - position->averagePrice);
-            }
+        const bool closesLong = position->quantity > 0.0 && !fill.isBuy;
+        const bool closesShort = position->quantity < 0.0 && fill.isBuy;
+        if (!closesLong && !closesShort) return;
+
+        const double closingQuantity = std::min(fill.quantity, std::abs(position->quantity));
+        if (closesLong) {
+            realizedPnL += closingQuantity * (fill.price - position->averagePrice);
+        } else {
+            realizedPnL += closingQuantity * (position->averagePrice - fill.price);
         }
     }
 
