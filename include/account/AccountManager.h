@@ -4,6 +4,7 @@
 #include "PnLEngine.h"
 #include "PositionManager.h"
 #include <cmath>
+#include <stdexcept>
 #include <string>
 namespace account {
 class AccountManager {
