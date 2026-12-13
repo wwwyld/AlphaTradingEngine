@@ -82,6 +82,7 @@ int testExecutionLedgerMismatchDetection() {
     if(!fillEvent) return 2;
     restoredLedger.onFill(*fillEvent);
     if(!account::executionPositionMatchesLedger(restoredLedger,execution,"BTCUSDT")) return 3;
+    if(!account::executionPositionHasProtectiveStop(execution)) return 5;
 
     const std::string emptyExecutionPath="test_recovery_empty_execution.csv";
     std::remove(emptyExecutionPath.c_str());
