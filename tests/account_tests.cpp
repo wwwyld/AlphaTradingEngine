@@ -1,6 +1,7 @@
 #include "account/AccountEventHandler.h"
 #include "account/AccountManager.h"
 #include "account/FillEvent.h"
+#include "core/PositionSizer.h"
 
 #include <cmath>
 #include <iostream>
@@ -50,6 +51,30 @@ int testTradeEventBridge() {
     return 0;
 }
 
+int testOnePercentRiskAndOneXLeverage() {
+    risk::PositionSizingConfig config;
+    const auto sized = risk::calculatePositionSize(100.0, 65000.0, 64000.0, true, config);
+    if (!sized.approved) return 1;
+    if (!closeTo(sized.riskBudget, 1.0)) return 2;
+    if (!closeTo(sized.quantity, 0.001)) return 3;
+    if (!closeTo(sized.estimatedStopLoss, 1.0)) return 4;
+    if (sized.leverage > 1.0 + 1e-9) return 5;
+
+    const auto leverageCapped = risk::calculatePositionSize(100.0, 65000.0, 60000.0, true, config);
+    if (!leverageCapped.approved) return 6;
+    if (leverageCapped.leverage > 1.0 + 1e-9) return 7;
+    if (leverageCapped.estimatedStopLoss > 1.0 + 1e-9) return 8;
+    return 0;
+}
+
+int testPositionSizerRejectsInvalidStopsAndInputs() {
+    if (risk::calculatePositionSize(100.0, 65000.0, 65100.0, true).approved) return 1;
+    if (risk::calculatePositionSize(100.0, 65000.0, 64900.0, false).approved) return 2;
+    if (risk::calculatePositionSize(0.0, 65000.0, 64000.0, true).approved) return 3;
+    if (risk::calculatePositionSize(100.0, 65000.0, 64999.0, true).approved) return 4;
+    return 0;
+}
+
 }
 
 int main() {
@@ -65,6 +90,18 @@ int main() {
         return bridgeResult;
     }
 
-    std::cout << "account tests passed\n";
+    const int sizingResult = testOnePercentRiskAndOneXLeverage();
+    if (sizingResult != 0) {
+        std::cerr << "position sizing test failed: " << sizingResult << '\n';
+        return 10 + sizingResult;
+    }
+
+    const int invalidInputResult = testPositionSizerRejectsInvalidStopsAndInputs();
+    if (invalidInputResult != 0) {
+        std::cerr << "position sizing validation test failed: " << invalidInputResult << '\n';
+        return 20 + invalidInputResult;
+    }
+
+    std::cout << "account and position sizing tests passed\n";
     return 0;
 }
