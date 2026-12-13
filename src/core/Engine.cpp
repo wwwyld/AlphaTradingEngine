@@ -8,12 +8,21 @@
 #include "exchange/SymbolFilters.h"
 #include "utils/SimpleJson.h"
 #include <chrono>
+#include <csignal>
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <filesystem>
 #include <cstdlib>
 #include <thread>
 #include <vector>
+
+namespace {
+volatile std::sig_atomic_t paperStopRequested = 0;
+void handlePaperStopSignal(int) {
+    paperStopRequested = 1;
+}
+}
 
 Engine::Engine(std::string profile, RunMode runMode)
     : profile(std::move(profile)),
@@ -151,17 +160,28 @@ void Engine::runPaperMarketData()
                       "PAPER_PUBLIC_MARKET_DATA_STARTED|intervals=15m,1h,4h|risk=1%|max_leverage=1x",
                       0.0, 0.0, startupTimestamp});
 
-    while (true) {
+    paperStopRequested = 0;
+    const auto previousSigInt = std::signal(SIGINT, handlePaperStopSignal);
+    const auto previousSigTerm = std::signal(SIGTERM, handlePaperStopSignal);
+    int retryDelaySeconds = 10;
+    const auto interruptibleSleep = [](int seconds) {
+        for (int i = 0; i < seconds && !paperStopRequested; ++i)
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+    };
+
+    while (!paperStopRequested) {
         exchange::BinanceMarketSnapshot snapshot;
         std::string reason;
         if (!feed.fetchClosedSnapshot(snapshot, reason, "BTCUSDT", 500)) {
             eventBus.publish({EventType::RISK, "BTCUSDT",
                               "MARKET_DATA_REJECTED|" + reason,
                               0.0, 0.0, "server-time-unavailable"});
-            std::this_thread::sleep_for(std::chrono::seconds(10));
+            interruptibleSleep(retryDelaySeconds);
+            retryDelaySeconds = std::min(retryDelaySeconds * 2, 60);
             continue;
         }
 
+        retryDelaySeconds = 10;
         const std::string timestamp = std::to_string(snapshot.serverTimeMs);
         eventBus.publish({EventType::MARKET, "BTCUSDT",
                           "BINANCE_MARK_PRICE|closed_15m=" +
@@ -238,8 +258,14 @@ void Engine::runPaperMarketData()
             return;
         }
 
-        std::this_thread::sleep_for(std::chrono::seconds(10));
+        interruptibleSleep(10);
     }
+
+    eventBus.publish({EventType::DECISION, "BTCUSDT",
+                      "PAPER_STOPPED|checkpoint_saved=true",
+                      0.0, execution.positionQty(), "paper-market-stop"});
+    std::signal(SIGINT, previousSigInt);
+    std::signal(SIGTERM, previousSigTerm);
 }
 
 void Engine::run()
