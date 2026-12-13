@@ -50,6 +50,35 @@ int testPaperBrokerFeesSlippageAndOneXCap() {
     return 0;
 }
 
+int testPaperShortOpenAndCoverRoundTrip() {
+    account::AccountManager manager(100.0);
+    Execution engine("test_paper_short_state.csv");
+    execution::PaperExecutionConfig config;
+    config.takerFeeRate = 0.0005;
+    config.slippageBps = 2.0;
+
+    Signal openShort{"BTCUSDT", SignalAction::SELL, 1.0, 0.001, "short open"};
+    const auto opened = execution::PaperBroker{}.execute(
+        engine, manager, openShort, 65000.0, "short-open", config);
+    if (!opened.approved) return 1;
+    if (opened.fillPrice >= 65000.0) return 2;
+    const auto* shortPosition = manager.positions().get("BTCUSDT");
+    if (!shortPosition || !closeTo(shortPosition->quantity, -0.001)) return 3;
+
+    Signal cover{"BTCUSDT", SignalAction::BUY, 1.0, 0.001, "short cover"};
+    const auto closed = execution::PaperBroker{}.execute(
+        engine, manager, cover, 64000.0, "short-cover", config);
+    if (!closed.approved) return 4;
+    const auto* flatPosition = manager.positions().get("BTCUSDT");
+    if (flatPosition && !closeTo(flatPosition->quantity, 0.0)) return 5;
+    if (manager.pnl().realizedPnL <= 0.0) return 6;
+    if (manager.pnl().totalFees <= opened.fee) return 7;
+    if (!closeTo(manager.pnl().unrealizedPnL, 0.0)) return 8;
+    if (!closeTo(manager.account().equity,
+        100.0 + manager.pnl().realizedPnL - manager.pnl().totalFees)) return 9;
+    return 0;
+}
+
 int testAccountFlow() {
     account::AccountManager manager(10000.0);
 
@@ -193,6 +222,12 @@ int main() {
     if (paperBrokerResult != 0) {
         std::cerr << "paper broker fee/slippage test failed: " << paperBrokerResult << '\n';
         return 50 + paperBrokerResult;
+    }
+
+    const int shortRoundTripResult = testPaperShortOpenAndCoverRoundTrip();
+    if (shortRoundTripResult != 0) {
+        std::cerr << "paper short round-trip test failed: " << shortRoundTripResult << '\\n';
+        return 60 + shortRoundTripResult;
     }
 
     const int accountResult = testAccountFlow();
