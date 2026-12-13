@@ -14,17 +14,18 @@ int main()
         std::remove(checkpointPath.c_str());
         execution::PaperAccountStateStore store(checkpointPath);
         execution::PaperAccountCheckpoint saved;
-        saved.cash = 80.0; saved.equity = 101.25; saved.margin = 65.0; saved.available = 36.25;
+        saved.cash = 80.0; saved.equity = 145.0; saved.margin = 65.0; saved.available = 80.0;
         saved.positionQty = 0.001; saved.averagePrice = 65000.0;
         saved.realizedPnL = 1.0; saved.unrealizedPnL = 0.25; saved.totalFees = 0.5;
         saved.protectionActive = true; saved.stopPrice = 64000.0; saved.targetPrice = 67000.0;
-        saved.lastEntrySignalTime = 123456; saved.lastMarkTime = 123999;
+        saved.lastEntrySignalTime = 123456; saved.lastMarkTime = 123999; saved.lastMarkPrice = 65000.0;
         std::string error;
         if (!store.save(saved, error)) { std::cerr << error << "\\n"; return 10; }
         execution::PaperAccountCheckpoint loaded;
         if (!store.load(loaded, error)) { std::cerr << error << "\\n"; return 11; }
         if (loaded.positionQty != saved.positionQty || loaded.stopPrice != saved.stopPrice ||
-            loaded.lastEntrySignalTime != saved.lastEntrySignalTime || loaded.totalFees != saved.totalFees) return 12;
+            loaded.lastEntrySignalTime != saved.lastEntrySignalTime || loaded.totalFees != saved.totalFees ||
+            loaded.lastMarkPrice != saved.lastMarkPrice) return 12;
         // A second checkpoint must atomically replace the first one.
         saved.cash = 79.0;
         saved.lastMarkTime = 124000;
