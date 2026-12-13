@@ -66,7 +66,7 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
    marketDataSource(source?std::move(source):std::make_unique<CsvMarketDataSource>(marketDataPath())),
    executionGateway(gateway?std::move(gateway):std::make_unique<PaperExecutionGateway>(execution)),
    circuitBreaker(circuitBreakerStatePath()),eventStore(eventStorePath()),
-   accountManager(0.0),accountEventHandler(eventBus,accountManager) {
+   accountManager(100.0),accountEventHandler(eventBus,accountManager) {
  eventBus.setEventStore(&eventStore);
 }
 void Engine::writePostMortemReport() const {
