@@ -6,6 +6,7 @@
 #include "strategies/TrendPullbackBreakoutStrategy.h"
 #include "research/PostMortem.h"
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -62,10 +63,23 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
        RiskConfigLoader::loadFromProfile(this->profile,RiskConfig{},configRoot()))),
    execution(executionStatePath()),
    marketDataSource(source?std::move(source):std::make_unique<CsvMarketDataSource>(marketDataPath())),
-   executionGateway(gateway?std::move(gateway):std::make_unique<PaperExecutionGateway>(execution)),
+   executionGateway(gateway?std::move(gateway):std::make_unique<PaperExecutionGateway>(execution,0.0004,2.0)),
    circuitBreaker(circuitBreakerStatePath()),eventStore(eventStorePath()),
    accountManager(100.0),accountEventHandler(eventBus,accountManager) {
  eventBus.setEventStore(&eventStore);
+ double latestMark = 0.0;
+ for (const auto& storedEvent : eventStore.readAll()) {
+  if (storedEvent.type == EventType::MARKET && storedEvent.symbol == "BTCUSDT") {
+   latestMark = storedEvent.price;
+   accountManager.markToMarket(storedEvent.symbol, storedEvent.price);
+  }
+  accountEventHandler.onEvent(storedEvent);
+ }
+ if (latestMark > 0.0) accountManager.markToMarket("BTCUSDT", latestMark);
+ const auto* restoredPosition = accountManager.positions().get("BTCUSDT");
+ const double restoredQty = restoredPosition ? restoredPosition->quantity : 0.0;
+ accountRecoveryConsistent = std::isfinite(restoredQty) &&
+     std::abs(restoredQty - execution.positionQty()) <= 1e-8;
 }
 void Engine::writePostMortemReport() const {
  const auto report=research::PostMortemEngine{}.analyze(eventStore.readAll());
@@ -79,6 +93,12 @@ void Engine::writePostMortemReport() const {
 }
 void Engine::run() {
  ScopeExit postMortemOnExit([this] { writePostMortemReport(); });
+ if (!accountRecoveryConsistent) {
+  ErrorModel err{"account","ACCOUNT_EXECUTION_STATE_MISMATCH",
+   "event-journal account position does not match persisted execution position; paper trading halted","recovery",false};
+  eventBus.publish({EventType::RISK,"BTCUSDT",err.toAction(),0.0,0.0,""});
+  return;
+ }
  if(circuitBreaker.isHalted()) {
   const auto state=circuitBreaker.snapshot();
   ErrorModel err{"risk","PERSISTED_CIRCUIT_BREAKER",state.reason,state.incidentId,false};
@@ -111,6 +131,7 @@ void Engine::run() {
   Event marketEvent{EventType::MARKET,tick->symbol,"TICK",tick->markPrice,0.0,tick->timestamp};
   decorateEvent(marketEvent,"market_data","");
   eventBus.publish(marketEvent);
+  accountManager.markToMarket(tick->symbol,tick->markPrice);
   auto signalOpt=strategy->onMarketData(*tick); if(!signalOpt) continue;
   auto signal=*signalOpt;
   const auto decision=riskManager->evaluateSized(signal,tick->markPrice,executionGateway->positionQty(),
@@ -150,7 +171,7 @@ void Engine::run() {
   decorateEvent(fill.orderEvent,"execution",signalEvent.correlationId,strategy.get());
   decorateEvent(fill.tradeEvent,"execution",signalEvent.correlationId,strategy.get());
   eventBus.publish(fill.orderEvent); eventBus.publish(fill.tradeEvent);
-  riskManager->recordTradePnl(fill.realizedPnl);
+  riskManager->recordTradePnl(fill.realizedPnl - fill.feePaid);
   if(riskManager->isHalted()) {
    const auto incidentId=makeEventId();
    circuitBreaker.halt(incidentId,"risk_manager_halted_after_trade");
