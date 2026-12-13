@@ -81,6 +81,24 @@ int main()
     assert(managedSignal->targetPrice == signals.back().targetPrice);
     assert(managedSignal->qty * managedSignal->stopPrice < 100.0);
 
+    account::AccountManager sessionAccount(100.0);
+    Execution sessionExecution("test_paper_session_state.csv");
+    execution::PaperSessionConfig paperConfig;
+    paperConfig.sizing.quantityStep = 0.0001;
+    paperConfig.sizing.minQuantity = 0.0001;
+    execution::PaperTradingSession paperSession(sessionAccount, sessionExecution, paperConfig);
+    const auto entryResult = paperSession.onMarketData(m15, h1, h4, 104.0, "entry");
+    assert(entryResult.acted && entryResult.entered && !entryResult.exited);
+    assert(sessionAccount.positions().get("BTCUSDT") != nullptr);
+    const auto duplicateEntry = paperSession.onMarketData(m15, h1, h4, 104.0, "same-candle");
+    assert(!duplicateEntry.acted);
+    const auto stopResult = paperSession.onMarketData(
+        m15, h1, h4, signals.back().stopPrice - 0.1, "stop");
+    assert(stopResult.acted && stopResult.exited && !stopResult.entered);
+    const auto* closedPosition = sessionAccount.positions().get("BTCUSDT");
+    assert(closedPosition == nullptr || std::abs(closedPosition->quantity) < 1e-12);
+    assert(std::abs(sessionAccount.pnl().unrealizedPnL) < 1e-12);
+
     research::Experiment experiment;
     experiment.id = "exp-1";
     experiment.hypothesis = "positive observations should have positive average return";
