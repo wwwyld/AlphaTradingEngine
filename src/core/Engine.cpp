@@ -124,7 +124,10 @@ void Engine::run() {
   ErrorModel err{"market_data","SOURCE_START_FAILED",why,"startup",false};
   eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""}); return;
  }
- while(auto tick=marketDataSource->next()) {
+ while(!stopRequested.load(std::memory_order_relaxed)) {
+  auto tick=marketDataSource->next();
+  if(!tick.has_value()) break;
+  if(stopRequested.load(std::memory_order_relaxed)) break;
   const auto now=epochSeconds(tick->timestamp);
   if(now<=0) {
    ErrorModel err{"market_data","INVALID_TIMESTAMP","timestamp must be Unix epoch seconds","market-data",false};
