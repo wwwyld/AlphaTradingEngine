@@ -19,6 +19,8 @@ public:
      return decision;
  }
  virtual void recordTradePnl(double realizedPnl)=0;
+ virtual void recordCashflowPnl(double cashflowPnl) { recordTradePnl(cashflowPnl); }
+ virtual void beginDailyReplay(std::int64_t nowEpochSec) { (void)nowEpochSec; }
  virtual void resetDaily()=0;
  virtual bool isHalted() const=0;
 };

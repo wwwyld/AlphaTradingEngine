@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <string>
 
 enum class SignalAction {
@@ -14,4 +15,5 @@ struct Signal {
     double qty = 0.0;
     std::string reason;
     double stopPrice = 0.0;
+    std::int64_t signalCandleOpenTimeMs = 0;
 };

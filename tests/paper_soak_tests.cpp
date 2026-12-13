@@ -56,6 +56,55 @@ int testRiskStatePersistsAndRollsDaily() {
     return 0;
 }
 
+int testDailyRiskStateRebuiltFromJournal() {
+    const std::string path="test_risk_rebuild_state.dat";
+    std::filesystem::remove(path);
+    RiskConfig config;
+    config.maxDailyLoss=2.0;
+    config.maxConsecutiveLosses=2;
+    const std::int64_t day=300*86400+10;
+    {
+        RiskManager original(config,path);
+        original.beginDailyReplay(day);
+        original.recordTradePnl(-1.25);
+        if(!closeTo(original.dailyPnlSnapshot(),-1.25)) return 1;
+    }
+    {
+        RiskManager recovered(config,path);
+        if(!closeTo(recovered.dailyPnlSnapshot(),-1.25)) return 2;
+        recovered.beginDailyReplay(day+86400);
+        if(!closeTo(recovered.dailyPnlSnapshot(),0.0) ||
+           recovered.consecutiveLossesSnapshot()!=0 || recovered.isHalted()) return 3;
+        recovered.recordTradePnl(-0.5);
+    }
+    {
+        RiskManager recovered(config,path);
+        if(!closeTo(recovered.dailyPnlSnapshot(),-0.5) ||
+           recovered.consecutiveLossesSnapshot()!=1) return 4;
+    }
+    std::filesystem::remove(path);
+    return 0;
+}
+
+int testFundingCashflowsDoNotCountAsConsecutiveTradeLosses() {
+    RiskConfig config;
+    config.maxDailyLoss=0.5;
+    config.maxConsecutiveLosses=2;
+    RiskManager risk(config);
+    const std::int64_t day=400*86400+10;
+    risk.beginDailyReplay(day);
+    risk.recordTradePnl(-0.1);
+    if(risk.consecutiveLossesSnapshot()!=1 || risk.isHalted()) return 1;
+    risk.recordCashflowPnl(-0.15);
+    risk.recordCashflowPnl(-0.15);
+    if(!closeTo(risk.dailyPnlSnapshot(),-0.4) ||
+       risk.consecutiveLossesSnapshot()!=1 || risk.isHalted()) return 2;
+    risk.recordCashflowPnl(-0.11);
+    if(!closeTo(risk.dailyPnlSnapshot(),-0.51) ||
+       risk.consecutiveLossesSnapshot()!=1 || !risk.isHalted()) return 3;
+    return 0;
+}
+
 int testCorruptRiskStateFailsClosed() {
     const std::string path="test_risk_state_corrupt.dat";
     { std::ofstream out(path,std::ios::trunc); out<<"broken-state\n"; }
@@ -96,6 +145,74 @@ int testExecutionLedgerMismatchDetection() {
     if(account::executionPositionMatchesLedger(restoredLedger,emptyExecution,"BTCUSDT")) return 4;
     std::remove(executionPath.c_str());
     std::remove(emptyExecutionPath.c_str());
+    return 0;
+}
+
+int testExecutionJournalCrashWindowsFailClosed() {
+    const std::string pendingPath="test_crash_pending_execution.csv";
+    std::remove(pendingPath.c_str());
+    {
+        Execution beforeCrash(pendingPath);
+        Signal buy;
+        buy.symbol="BTCUSDT"; buy.action=SignalAction::BUY;
+        buy.qty=0.001; buy.stopPrice=66000.0;
+        const auto submitted=beforeCrash.submitOrder(buy,"1797033600","crash-before-order-event");
+        if(submitted.orderEvent.type!=EventType::ORDER) return 1;
+    }
+    {
+        Execution recovered(pendingPath);
+        if(account::executionHasNoPendingOrders(recovered)) return 2;
+    }
+    std::remove(pendingPath.c_str());
+
+    const std::string filledPath="test_crash_filled_execution.csv";
+    std::remove(filledPath.c_str());
+    {
+        Execution beforeCrash(filledPath);
+        Signal buy;
+        buy.symbol="BTCUSDT"; buy.action=SignalAction::BUY;
+        buy.qty=0.001; buy.stopPrice=66000.0;
+        const auto submitted=beforeCrash.submitOrder(buy,"1797033600","crash-before-fill-event");
+        const auto filled=beforeCrash.onFill(submitted.orderId,0.001,67000.0,"1797033601");
+        if(filled.tradeEvent.type!=EventType::TRADE) return 3;
+    }
+    {
+        Execution recovered(filledPath);
+        account::AccountManager emptyLedger(100.0);
+        if(account::executionPositionMatchesLedger(emptyLedger,recovered,"BTCUSDT")) return 4;
+        if(!account::executionPositionHasProtectiveStop(recovered)) return 5;
+    }
+    std::remove(filledPath.c_str());
+
+    const std::string journalPath="test_crash_journal_only.journal";
+    const std::string missingExecutionPath="test_crash_missing_execution.csv";
+    std::remove(journalPath.c_str());
+    std::remove(missingExecutionPath.c_str());
+    {
+        FileEventStore store(journalPath);
+        EventBus bus;
+        bus.setEventStore(&store);
+        Event trade;
+        trade.type=EventType::TRADE;
+        trade.symbol="BTCUSDT";
+        trade.action="BUY|id=77";
+        trade.price=67000.0;
+        trade.qty=0.001;
+        trade.fee=0.0268;
+        trade.timestamp="1797033601";
+        bus.publish(trade);
+    }
+    {
+        FileEventStore store(journalPath);
+        account::AccountManager replayedLedger(100.0);
+        EventBus replayBus;
+        account::AccountEventHandler replayHandler(replayBus,replayedLedger);
+        for(const auto& event:store.readAll()) replayHandler.onEvent(event);
+        Execution missingExecution(missingExecutionPath);
+        if(account::executionPositionMatchesLedger(replayedLedger,missingExecution,"BTCUSDT")) return 6;
+    }
+    std::remove(journalPath.c_str());
+    std::remove(missingExecutionPath.c_str());
     return 0;
 }
 
@@ -160,11 +277,20 @@ int main() {
     if(const int rc=testRiskStatePersistsAndRollsDaily();rc!=0) {
         std::cerr<<"risk state persistence test failed: "<<rc<<"\n"; return rc;
     }
+    if(const int rc=testDailyRiskStateRebuiltFromJournal();rc!=0) {
+        std::cerr<<"daily risk journal rebuild test failed: "<<rc<<"\n"; return 5+rc;
+    }
+    if(const int rc=testFundingCashflowsDoNotCountAsConsecutiveTradeLosses();rc!=0) {
+        std::cerr<<"funding cashflow loss-streak test failed: "<<rc<<"\n"; return 9+rc;
+    }
     if(const int rc=testCorruptRiskStateFailsClosed();rc!=0) {
         std::cerr<<"corrupt risk state test failed: "<<rc<<"\n"; return 10+rc;
     }
     if(const int rc=testExecutionLedgerMismatchDetection();rc!=0) {
         std::cerr<<"execution/account reconciliation test failed: "<<rc<<"\n"; return 20+rc;
+    }
+    if(const int rc=testExecutionJournalCrashWindowsFailClosed();rc!=0) {
+        std::cerr<<"execution/event-journal crash-window test failed: "<<rc<<"\n"; return 25+rc;
     }
     if(const int rc=testPaperRoundTripSoakAndJournalReplay();rc!=0) {
         std::cerr<<"paper soak/replay test failed: "<<rc<<"\n"; return 30+rc;

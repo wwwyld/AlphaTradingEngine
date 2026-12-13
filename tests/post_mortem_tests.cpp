@@ -22,7 +22,7 @@ Event makeEvent(EventType type, const std::string& symbol, const std::string& ac
 int testLosingLongTradeIsExplainedByMarkout() {
     std::vector<Event> events{
         makeEvent(EventType::MARKET, "BTCUSDT", "TICK", 100.0, 0.0, "1000", "m1"),
-        makeEvent(EventType::SIGNAL, "BTCUSDT", "BUY", 100.0, 1.0, "1000", "trade-1"),
+        makeEvent(EventType::SIGNAL, "BTCUSDT", "BUY|candle_open_ms=1797033600000", 100.0, 1.0, "1000", "trade-1"),
         makeEvent(EventType::ORDER, "BTCUSDT", "BUY|NEW|id=1", 0.0, 1.0, "1000", "trade-1"),
         makeEvent(EventType::TRADE, "BTCUSDT", "BUY|id=1", 101.0, 1.0, "1001", "trade-1"),
         makeEvent(EventType::MARKET, "BTCUSDT", "TICK", 96.0, 0.0, "1002", "m2")

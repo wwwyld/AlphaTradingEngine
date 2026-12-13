@@ -44,4 +44,5 @@ private:
  bool accountRecoveryConsistent = true;
  std::atomic<bool> stopRequested{false};
  std::int64_t lastNextFundingTimeMs = 0;
+ std::int64_t lastProcessedSignalCandleOpenTimeMs = 0;
 };

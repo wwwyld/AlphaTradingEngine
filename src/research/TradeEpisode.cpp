@@ -10,8 +10,8 @@
 namespace research {
 namespace {
 bool isTradeSide(const std::string& action, std::string& side) {
-    if (action == "BUY") { side = "BUY"; return true; }
-    if (action == "SELL") { side = "SELL"; return true; }
+    if (action == "BUY" || action.rfind("BUY|", 0) == 0) { side = "BUY"; return true; }
+    if (action == "SELL" || action.rfind("SELL|", 0) == 0) { side = "SELL"; return true; }
     return false;
 }
 

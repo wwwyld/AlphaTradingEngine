@@ -33,8 +33,11 @@ int main() {
     data.candles15m[28]=makeCandle(102.45,102.5);
     data.candles15m[29]=makeCandle(103.0,103.5);
     data.candles15m[29].high=103.6;
+    for(std::size_t i=0;i<data.candles15m.size();++i)
+        data.candles15m[i].openTimeMs=1797033600000LL+static_cast<std::int64_t>(i)*900000LL;
     auto signal=strategy.onMarketData(data);
-    if(!signal || signal->action!=SignalAction::BUY || signal->stopPrice<=0.0 || signal->qty!=0.0) {
+    if(!signal || signal->action!=SignalAction::BUY || signal->stopPrice<=0.0 || signal->qty!=0.0 ||
+       signal->signalCandleOpenTimeMs!=data.candles15m.back().openTimeMs) {
         std::cerr<<"long trend/pullback/breakout signal test failed\n"; return 1;
     }
     if (strategy.onMarketData(data).has_value()) return 8;

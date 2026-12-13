@@ -37,6 +37,15 @@ std::int64_t fundingNextFromAction(const std::string& action) {
  try { std::size_t parsed=0; const auto value=std::stoll(token,&parsed); return parsed==token.size()?value:0; }
  catch(const std::exception&) { return 0; }
 }
+std::int64_t signalCandleFromAction(const std::string& action) {
+ const auto marker = action.find("candle_open_ms=");
+ if (marker == std::string::npos) return 0;
+ const auto begin = marker + 15;
+ const auto end = action.find("|", begin);
+ const auto token = action.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
+ try { std::size_t parsed=0; const auto value=std::stoll(token,&parsed); return parsed==token.size()?value:0; }
+ catch(const std::exception&) { return 0; }
+}
 std::int64_t epochSeconds(const std::string& value) {
  try { std::size_t n=0; auto t=std::stoll(value,&n); return n==value.size()?t:0; }
  catch(const std::exception&) { return 0; }
@@ -79,16 +88,44 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
    accountManager(100.0),accountEventHandler(eventBus,accountManager) {
  eventBus.setEventStore(&eventStore);
  double latestMark = 0.0;
- for (const auto& storedEvent : eventStore.readAll()) {
-  if (storedEvent.type == EventType::MARKET && storedEvent.symbol == "BTCUSDT") {
-   latestMark = storedEvent.price;
-   accountManager.markToMarket(storedEvent.symbol, storedEvent.price);
+ const auto storedEvents = eventStore.readAll();
+ if (!storedEvents.empty()) {
+  const auto nowEpochSec = std::chrono::duration_cast<std::chrono::seconds>(
+      std::chrono::system_clock::now().time_since_epoch()).count();
+  const auto utcDayStart = (nowEpochSec / 86400) * 86400;
+  riskManager->beginDailyReplay(nowEpochSec);
+  for (const auto& storedEvent : storedEvents) {
+   const double realizedBefore = accountManager.pnl().realizedPnL;
+   const double feesBefore = accountManager.pnl().feesPaid;
+   if (storedEvent.type == EventType::MARKET && storedEvent.symbol == "BTCUSDT") {
+    latestMark = storedEvent.price;
+    accountManager.markToMarket(storedEvent.symbol, storedEvent.price);
+   }
+   accountEventHandler.onEvent(storedEvent);
+   if (storedEvent.type == EventType::FUNDING)
+    lastNextFundingTimeMs = std::max(lastNextFundingTimeMs, fundingNextFromAction(storedEvent.action));
+   if (storedEvent.type == EventType::SIGNAL && storedEvent.symbol == "BTCUSDT")
+    lastProcessedSignalCandleOpenTimeMs = std::max(lastProcessedSignalCandleOpenTimeMs,
+                                                   signalCandleFromAction(storedEvent.action));
+
+   const auto eventTime = epochSeconds(storedEvent.timestamp);
+   if (eventTime >= utcDayStart) {
+    if (storedEvent.type == EventType::TRADE) {
+     const double realizedDelta = accountManager.pnl().realizedPnL - realizedBefore;
+     const double feeDelta = accountManager.pnl().feesPaid - feesBefore;
+     riskManager->recordTradePnl(realizedDelta - feeDelta);
+    } else if (storedEvent.type == EventType::FUNDING) {
+     if (storedEvent.action.rfind("PAY|", 0) == 0)
+      riskManager->recordCashflowPnl(-storedEvent.fee);
+     else if (storedEvent.action.rfind("RECEIVE|", 0) == 0)
+      riskManager->recordCashflowPnl(storedEvent.fee);
+    }
+   }
   }
-  accountEventHandler.onEvent(storedEvent);
-  if (storedEvent.type == EventType::FUNDING)
-   lastNextFundingTimeMs = std::max(lastNextFundingTimeMs, fundingNextFromAction(storedEvent.action));
  }
  if (latestMark > 0.0) accountManager.markToMarket("BTCUSDT", latestMark);
+ if (riskManager->isHalted() && !circuitBreaker.isHalted())
+  circuitBreaker.halt(makeEventId(),"daily_risk_halt_rebuilt_from_event_journal");
  accountRecoveryConsistent = account::executionPositionMatchesLedger(
      accountManager, execution, "BTCUSDT", 1e-8) &&
      account::executionPositionHasProtectiveStop(execution, 1e-8) &&
@@ -171,7 +208,7 @@ void Engine::run() {
      fundingEvent.fee = std::abs(cashAdjustment);
      decorateEvent(fundingEvent,"funding",makeEventId(),strategy.get());
      eventBus.publish(fundingEvent);
-     riskManager->recordTradePnl(cashAdjustment);
+     riskManager->recordCashflowPnl(cashAdjustment);
     } else {
      fundingEvent.action = "CHECKPOINT|paidAt=" + std::to_string(lastNextFundingTimeMs) +
                            "|next=" + std::to_string(nextFunding);
@@ -235,12 +272,20 @@ void Engine::run() {
   }
   auto signalOpt=strategy->onMarketData(*tick); if(!signalOpt) continue;
   auto signal=*signalOpt;
+  if (signal.signalCandleOpenTimeMs > 0 &&
+      signal.signalCandleOpenTimeMs <= lastProcessedSignalCandleOpenTimeMs) continue;
   const auto decision=riskManager->evaluateSized(signal,tick->markPrice,executionGateway->positionQty(),
                                                  accountManager.account().equity,now);
   if(decision.approved) signal.qty=decision.quantity;
-  Event signalEvent{EventType::SIGNAL,signal.symbol,actionName(signal.action),tick->markPrice,signal.qty,tick->timestamp};
+  std::string signalAction = actionName(signal.action);
+  if (signal.signalCandleOpenTimeMs > 0)
+   signalAction += "|candle_open_ms=" + std::to_string(signal.signalCandleOpenTimeMs);
+  Event signalEvent{EventType::SIGNAL,signal.symbol,signalAction,tick->markPrice,signal.qty,tick->timestamp};
   decorateEvent(signalEvent,"strategy",makeEventId(),strategy.get());
   eventBus.publish(signalEvent);
+  if (signal.signalCandleOpenTimeMs > 0)
+   lastProcessedSignalCandleOpenTimeMs = std::max(lastProcessedSignalCandleOpenTimeMs,
+                                                  signal.signalCandleOpenTimeMs);
   if(!decision.approved) {
    ++engineMetrics.riskRejections;
    ErrorModel err{"risk","RISK_REJECT",decision.reason,"market-data",false};

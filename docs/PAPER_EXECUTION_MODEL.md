@@ -8,7 +8,7 @@ On startup, Engine replays persisted TRADE events into the 100 USDT account ledg
 
 Execution and risk state files are written atomically. Protective stops are persisted with the execution position and checked against every incoming mark price. When crossed, the engine submits a simulated close and applies the paper fee/slippage model. SIGINT and SIGTERM request a graceful shutdown and write a post-mortem report.
 
-This recovery check detects position divergence, but it is not a substitute for a transactional database or a full reconciliation protocol. A process crash between writing execution state and appending the corresponding event can still require manual recovery. Daily risk state is persisted; a persistent circuit-breaker halt still requires explicit operator recovery.
+This recovery check detects position divergence, but it is not a substitute for a transactional database or a full reconciliation protocol. A process crash between writing execution state and appending the corresponding event can still require manual recovery. Daily risk state is persisted and rebuilt from the current UTC day's journaled trade/funding cashflows on startup, closing the crash window between event append and risk-state write. A persistent circuit-breaker halt still requires explicit operator recovery.
 
 ## Live-market PAPER command
 
