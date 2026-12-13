@@ -55,6 +55,32 @@ public:
         pnlEngine_.markToMarket(positionManager_, symbol, price);
     }
 
+    bool restoreState(const Account& restoredAccount,
+                      const Position& restoredPosition,
+                      double realizedPnL,
+                      double unrealizedPnL,
+                      double totalFees)
+    {
+        const double accountValues[] = {restoredAccount.cash, restoredAccount.equity,
+            restoredAccount.margin, restoredAccount.available, realizedPnL, unrealizedPnL, totalFees};
+        for (double value : accountValues) if (!std::isfinite(value)) return false;
+        if (restoredAccount.cash < 0.0 || restoredAccount.equity < 0.0 ||
+            restoredAccount.margin < 0.0 || restoredAccount.available < -1e-8 ||
+            totalFees < 0.0 ||
+            (!restoredPosition.symbol.empty() && restoredPosition.symbol != "BTCUSDT") ||
+            !std::isfinite(restoredPosition.quantity) || !std::isfinite(restoredPosition.averagePrice) ||
+            restoredPosition.averagePrice < 0.0 ||
+            (std::abs(restoredPosition.quantity) > 1e-12 && restoredPosition.averagePrice <= 0.0))
+            return false;
+
+        account_ = restoredAccount;
+        positionManager_.restore(restoredPosition);
+        pnlEngine_.realizedPnL = realizedPnL;
+        pnlEngine_.unrealizedPnL = unrealizedPnL;
+        pnlEngine_.totalFees = totalFees;
+        return true;
+    }
+
     const Account& account() const { return account_; }
     const PositionManager& positions() const { return positionManager_; }
     const PnLEngine& pnl() const { return pnlEngine_; }
