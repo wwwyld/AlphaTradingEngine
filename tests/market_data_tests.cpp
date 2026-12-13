@@ -55,6 +55,13 @@ int main() {
     BinanceMarkPriceSource invalidSymbol("ETHUSDT");
     if (invalidSymbol.start()) return 12;
 
+    const std::string klines = R"([[1797033600000,"100.0","102.0","99.0","101.0","12.5",1797034499999],[1797034500000,"101.0","103.0","100.0","102.0","13.5",1797035399999]])";
+    std::vector<Candle> parsedCandles;
+    if (!BinanceMultiTimeframeMarketDataSource::parseKlines(klines, parsedCandles, parseError)) return 16;
+    if (parsedCandles.size() != 2 || parsedCandles[1].close != 102.0 || parsedCandles[0].volume != 12.5) return 17;
+    const std::string badKlines = R"([[1797033600000,"100.0","99.0","99.5","101.0","12.5",1797034499999]])";
+    if (BinanceMultiTimeframeMarketDataSource::parseKlines(badKlines, parsedCandles, parseError)) return 18;
+
     auto never = std::make_unique<NeverStartSource>();
     auto* neverPtr = never.get();
     Engine engine("default", RunMode::LIVE_TRADE, std::move(never));
