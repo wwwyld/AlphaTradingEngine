@@ -23,6 +23,7 @@ public:
                  std::unique_ptr<Strategy> strategy=nullptr,
                  std::unique_ptr<IRiskManager> riskManager=nullptr);
  void run();
+ void requestStop() noexcept;
  EngineMetrics metrics() const { return engineMetrics; }
  const account::Account& accountSnapshot() const { return accountManager.account(); }
  EventBus eventBus;
