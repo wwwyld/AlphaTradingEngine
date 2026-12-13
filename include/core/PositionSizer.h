@@ -8,8 +8,9 @@ namespace risk {
 struct PositionSizingConfig {
     double riskFraction = 0.01;
     double maxLeverage = 1.0;
-    double quantityStep = 0.000001;
-    double minQuantity = 0.000001;
+    // Must be populated from the exchange symbol filters before live use.
+    double quantityStep = 0.0;
+    double minQuantity = 0.0;
 };
 
 struct PositionSizingResult {
