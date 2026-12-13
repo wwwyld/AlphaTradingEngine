@@ -43,6 +43,11 @@ public:
             return result;
         }
 
+        if (!execution.openOrders().empty()) {
+            result.reason = "paper execution has an unresolved open order";
+            return result;
+        }
+
         const double side = signal.action == SignalAction::BUY ? 1.0 : -1.0;
         const double slippage = config.slippageBps / 10000.0;
         const double fillPrice = referencePrice * (side > 0.0 ? 1.0 + slippage : 1.0 - slippage);
