@@ -44,10 +44,10 @@ ExecutionReport Execution::submitOrder(const Signal& signal, const std::string& 
     return report;
 }
 
-ExecutionReport Execution::onFill(long long orderId, double fillQty, double fillPrice, const std::string& timestamp) {
+ExecutionReport Execution::onFill(long long orderId, double fillQty, double fillPrice, const std::string& timestamp, double fee) {
     ExecutionReport report;
     auto it = orders.find(orderId);
-    if (it == orders.end() || fillQty <= 0.0 || fillPrice <= 0.0) {
+    if (it == orders.end() || !std::isfinite(fillQty) || !std::isfinite(fillPrice) || !std::isfinite(fee) || fillQty <= 0.0 || fillPrice <= 0.0 || fee < 0.0) {
         report.orderEvent.type = EventType::RISK;
         report.orderEvent.action = "invalid fill report";
         report.tradeEvent.type = EventType::RISK;
@@ -118,6 +118,7 @@ ExecutionReport Execution::onFill(long long orderId, double fillQty, double fill
     report.tradeEvent.price = fillPrice;
     report.tradeEvent.qty = fill;
     report.tradeEvent.timestamp = timestamp;
+    report.tradeEvent.fee = fee;
 
     if (order.status == OrderStatus::FILLED) {
         orders.erase(it);
