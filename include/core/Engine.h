@@ -38,4 +38,5 @@ private:
  FileEventStore eventStore;
  account::AccountManager accountManager;
  account::AccountEventHandler accountEventHandler;
+ bool accountRecoveryConsistent = true;
 };
