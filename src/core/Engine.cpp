@@ -3,7 +3,7 @@
 #include "core/ErrorModel.h"
 #include "core/PaperExecutionGateway.h"
 #include "core/RiskConfigLoader.h"
-#include "strategies/FundingRateStrategy.h"
+#include "strategies/TrendPullbackBreakoutStrategy.h"
 #include "strategies/StrategyConfigLoader.h"
 #include "research/PostMortem.h"
 #include <chrono>
