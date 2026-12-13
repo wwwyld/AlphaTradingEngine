@@ -29,8 +29,8 @@ public:
             ? -(fill.quantity * fill.price)
             : (fill.quantity * fill.price);
         account_.cash += cashDelta;
-        positionManager_.onFill(fill);
         pnlEngine_.onFill(fill, positionManager_);
+        positionManager_.onFill(fill);
         markToMarket(fill.symbol, fill.price);
     }
 
