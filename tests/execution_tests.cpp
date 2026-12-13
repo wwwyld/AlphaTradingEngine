@@ -6,6 +6,7 @@
 #include <iostream>
 #include <fstream>
 #include <stdexcept>
+#include <vector>
 #include <limits>
 namespace {
 int testOrderManagerTransitions(){
@@ -99,12 +100,12 @@ int testRejectInvalidOrdersAndFills(){
 int testCorruptExecutionStateRejected() {
     const std::string path = "test_execution_corrupt_state.csv";
     const std::vector<std::string> invalidStates = {
-        "ORDER,1,BTCUSDT,BUY,1,0,0,NEW,1797033600,90\\n",
-        "META,2,nan,100,90\\n",
-        "META,2,1,100,90\\nORDER,1,BTCUSDT,BUY,1,0,0,UNKNOWN,1797033600,90\\n",
-        "META,2,1,100,90\\nMETA,3,1,100,90\\n",
-        "META,2,1,100,90\\nORDER,1,BTCUSDT,BUY,1,0,0,NEW,1797033600,90\\nORDER,1,BTCUSDT,BUY,1,0,0,NEW,1797033600,90\\n",
-        "META,2,1,100,90\\nORDER,1,BTCUSDT,BUY,1,0,0,NEW,1797033600,90"
+        "ORDER,1,BTCUSDT,BUY,1,0,0,NEW,1797033600,90\n",
+        "META,2,nan,100,90\n",
+        "META,2,1,100,90\nORDER,1,BTCUSDT,BUY,1,0,0,UNKNOWN,1797033600,90\n",
+        "META,2,1,100,90\nMETA,3,1,100,90\n",
+        "META,2,1,100,90\nORDER,1,BTCUSDT,BUY,1,0,0,NEW,1797033600,90\nORDER,1,BTCUSDT,BUY,1,0,0,NEW,1797033600,90\n",
+        "META,2,1,100,90\nORDER,1,BTCUSDT,BUY,1,0,0,NEW,1797033600,90"
     };
     for (const auto& state : invalidStates) {
         { std::ofstream output(path, std::ios::trunc); if (!output) return 1; output << state; }
@@ -125,9 +126,9 @@ int main(){
     const int paperCostResult=testPaperExecutionCosts();
     if(paperCostResult!=0){std::cerr<<"paper execution cost test failed: "<<paperCostResult<<'\n';return 20+paperCostResult;}
     const int validationResult=testRejectInvalidOrdersAndFills();
-    if(validationResult!=0){std::cerr<<"order validation test failed: "<<validationResult<<'\n';return 20+validationResult;}
+    if(validationResult!=0){std::cerr<<"order validation test failed: "<<validationResult<<'\n';return 30+validationResult;}
     const int corruptStateResult=testCorruptExecutionStateRejected();
-    if(corruptStateResult!=0){std::cerr<<"corrupt execution state test failed: "<<corruptStateResult<<'\\n';return 40+corruptStateResult;}
+    if(corruptStateResult!=0){std::cerr<<"corrupt execution state test failed: "<<corruptStateResult<<'\n';return 40+corruptStateResult;}
     std::cout<<"execution tests passed\n";
     return 0;
 }
