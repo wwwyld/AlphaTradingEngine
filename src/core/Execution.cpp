@@ -283,8 +283,9 @@ OrderStatus Execution::statusFromString(const std::string& s) {
 }
 
 void Execution::loadState() {
+    if (!std::filesystem::exists(stateFilePath)) return;
     std::ifstream ifs(stateFilePath);
-    if (!ifs.is_open()) return;
+    if (!ifs.is_open()) throw std::runtime_error("cannot_read_execution_state_file");
 
     orders.clear();
 
@@ -335,26 +336,30 @@ void Execution::loadState() {
 }
 
 void Execution::saveState() const {
-    const std::filesystem::path p(stateFilePath);
-    if (!p.parent_path().empty()) {
-        std::filesystem::create_directories(p.parent_path());
+    const std::filesystem::path target(stateFilePath);
+    if (!target.parent_path().empty())
+        std::filesystem::create_directories(target.parent_path());
+    const std::string temporary = stateFilePath + ".tmp";
+    {
+        std::ofstream output(temporary, std::ios::trunc);
+        if (!output.is_open()) throw std::runtime_error("cannot_open_execution_state_temp_file");
+        output << std::setprecision(17) << "META," << nextOrderId << "," << netPositionQty
+               << "," << avgEntryPriceOpen << "," << activeStopPriceOpen << "\n";
+        for (const auto& kv : orders) {
+            const auto& order = kv.second;
+            output << "ORDER," << order.orderId << "," << order.symbol << "," << order.side << ","
+                   << order.originalQty << "," << order.filledQty << "," << order.avgFillPrice << ","
+                   << statusToString(order.status) << "," << order.createdAt << "," << order.stopPrice << "\n";
+        }
+        output.flush();
+        if (!output) throw std::runtime_error("cannot_flush_execution_state_temp_file");
     }
-
-    std::ofstream ofs(stateFilePath, std::ios::trunc);
-    if (!ofs.is_open()) return;
-
-    ofs << std::setprecision(17) << "META," << nextOrderId << "," << netPositionQty << "," << avgEntryPriceOpen << "," << activeStopPriceOpen << "\n";
-    for (const auto& kv : orders) {
-        const auto& o = kv.second;
-        ofs << "ORDER,"
-            << o.orderId << ","
-            << o.symbol << ","
-            << o.side << ","
-            << o.originalQty << ","
-            << o.filledQty << ","
-            << o.avgFillPrice << ","
-            << statusToString(o.status) << ","
-            << o.createdAt << ","
-            << o.stopPrice << "\n";
+    std::error_code error;
+    std::filesystem::rename(temporary, target, error);
+    if (error) {
+        std::filesystem::remove(target, error);
+        error.clear();
+        std::filesystem::rename(temporary, target, error);
     }
+    if (error) throw std::runtime_error("cannot_atomically_replace_execution_state_file");
 }
