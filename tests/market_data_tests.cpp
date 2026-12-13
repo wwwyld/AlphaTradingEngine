@@ -63,7 +63,8 @@ int main() {
     if (BinanceMultiTimeframeMarketDataSource::parseKlines(badKlines, parsedCandles, parseError)) return 18;
     Candle recent; recent.closeTimeMs = 950000;
     if (!BinanceMultiTimeframeMarketDataSource::hasRecentClosedCandle({recent},1000000,900000)) return 19;
-    if (BinanceMultiTimeframeMarketDataSource::hasRecentClosedCandle({recent},2000000,900000)) return 20;\n    recent.closeTimeMs = 1000001;
+    if (BinanceMultiTimeframeMarketDataSource::hasRecentClosedCandle({recent},2000000,900000)) return 20;
+    recent.closeTimeMs = 1000001;
     if (BinanceMultiTimeframeMarketDataSource::hasRecentClosedCandle({recent},1000000,900000)) return 21;
 
     auto never = std::make_unique<NeverStartSource>();
