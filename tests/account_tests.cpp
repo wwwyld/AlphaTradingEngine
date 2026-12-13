@@ -153,7 +153,7 @@ int main() {
 
     const int pnlResult = testPartialCloseAndPositionReversalPnL();
     if (pnlResult != 0) {
-        std::cerr << "partial close/reversal PnL test failed: " << pnlResult << '\\n';
+        std::cerr << "partial close/reversal PnL test failed: " << pnlResult << '\n';
         return 40 + pnlResult;
     }
 
@@ -165,7 +165,7 @@ int main() {
 
     const int paperAccountResult = testPaperAccountStartsAt100AndParsesExecutionSide();
     if (paperAccountResult != 0) {
-        std::cerr << "paper account bridge test failed: " << paperAccountResult << '\\n';
+        std::cerr << "paper account bridge test failed: " << paperAccountResult << '\n';
         return 30 + paperAccountResult;
     }
 
