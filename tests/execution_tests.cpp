@@ -20,26 +20,30 @@ int main()
         saved.protectionActive = true; saved.stopPrice = 64000.0; saved.targetPrice = 67000.0;
         saved.lastEntrySignalTime = 123456; saved.lastMarkTime = 123999; saved.lastMarkPrice = 65250.0;
         std::string error;
-        if (!store.save(saved, error)) { std::cerr << error << "\\n"; return 10; }
+        if (!store.save(saved, error)) { std::cerr << "first save: " << error << '\\n'; return 10; }
         execution::PaperAccountCheckpoint loaded;
-        if (!store.load(loaded, error)) { std::cerr << error << "\\n"; return 11; }
+        if (!store.load(loaded, error)) { std::cerr << "first load: " << error << '\\n'; return 11; }
         if (loaded.positionQty != saved.positionQty || loaded.stopPrice != saved.stopPrice ||
             loaded.lastEntrySignalTime != saved.lastEntrySignalTime || loaded.totalFees != saved.totalFees ||
-            loaded.lastMarkPrice != saved.lastMarkPrice) return 12;
+            loaded.lastMarkPrice != saved.lastMarkPrice) {
+            std::cerr << "round-trip field mismatch\\n"; return 12;
+        }
         // A second checkpoint must atomically replace the first one.
         saved.cash = 35.0;
         saved.equity = 100.25;
         saved.realizedPnL = 0.5;
         saved.available = 35.0;
         saved.lastMarkTime = 124000;
-        if (!store.save(saved, error)) { std::cerr << error << '\\n'; return 14; }
-        if (!store.load(loaded, error) || loaded.cash != 35.0 ||
-            loaded.lastMarkTime != 124000) return 15;
+        if (!store.save(saved, error)) { std::cerr << "second save: " << error << '\\n'; return 14; }
+        if (!store.load(loaded, error)) { std::cerr << "second load: " << error << '\\n'; return 15; }
+        if (loaded.cash != 35.0 || loaded.lastMarkTime != 124000) {
+            std::cerr << "replacement field mismatch\\n"; return 17;
+        }
         execution::PaperAccountCheckpoint invalid = saved;
         invalid.available += 5.0;
-        if (store.save(invalid, error)) return 16;
+        if (store.save(invalid, error)) { std::cerr << "invalid collateral accepted\\n"; return 16; }
         { std::ofstream corrupt(checkpointPath, std::ios::app); corrupt << "BROKEN"; }
-        if (store.load(loaded, error)) return 13;
+        if (store.load(loaded, error)) { std::cerr << "corrupt checkpoint accepted\\n"; return 13; }
         std::remove(checkpointPath.c_str());
     }
     execution::OrderManager manager;
