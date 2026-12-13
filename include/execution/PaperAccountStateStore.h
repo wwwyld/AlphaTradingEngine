@@ -190,13 +190,15 @@ private:
             if (!std::isfinite(value)) { error = "checkpoint contains non-finite number"; return false; }
         }
         if (s.schemaVersion != 2 || s.symbol != "BTCUSDT" || s.cash < 0.0 ||
-            s.equity < 0.0 || s.margin < 0.0 || s.available < -1e-8 ||
+            s.equity < 0.0 || s.margin < 0.0 ||
             std::abs(s.available - (s.equity - s.margin)) > 1e-6 ||
             s.averagePrice < 0.0 || s.totalFees < 0.0 || s.lastEntrySignalTime < -1 || s.lastMarkTime < 0 ||
             (s.lastMarkTime > 0 && s.lastMarkPrice <= 0.0) ||
             (std::abs(s.positionQty) < 1e-12 && s.protectionActive) ||
             (std::abs(s.positionQty) >= 1e-12 &&
-             (!s.protectionActive || s.averagePrice <= 0.0 || s.stopPrice <= 0.0 || s.targetPrice <= 0.0))) {
+             (!s.protectionActive || s.averagePrice <= 0.0 || s.stopPrice <= 0.0 || s.targetPrice <= 0.0)) ||
+            (s.positionQty > 1e-12 && !(s.stopPrice < s.averagePrice && s.targetPrice > s.averagePrice)) ||
+            (s.positionQty < -1e-12 && !(s.stopPrice > s.averagePrice && s.targetPrice < s.averagePrice))) {
             error = "checkpoint violates PAPER account invariants";
             return false;
         }
