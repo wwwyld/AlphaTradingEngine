@@ -25,6 +25,33 @@ std::string FuturesAPI::getKlinesRaw(const std::string& symbol, const std::strin
     return HttpClient::get(url);
 }
 
+std::string FuturesAPI::getExchangeInfoRaw() const {
+    return HttpClient::get("https://fapi.binance.com/fapi/v1/exchangeInfo");
+}
+
+std::string FuturesAPI::getMarkPriceRaw(const std::string& symbol) const {
+    if (symbol.empty()) return {};
+    for (const unsigned char ch : symbol) {
+        if (!std::isalnum(ch)) return {};
+    }
+    return HttpClient::get("https://fapi.binance.com/fapi/v1/premiumIndex?symbol=" + symbol);
+}
+
+std::optional<double> FuturesAPI::parseMarkPrice(const std::string& raw) {
+    auto value = SimpleJson::extractString(raw, "markPrice");
+    if (!value) {
+        if (auto numeric = SimpleJson::extractDouble(raw, "markPrice")) value = std::to_string(*numeric);
+    }
+    if (!value) return std::nullopt;
+    try {
+        const double price = std::stod(*value);
+        if (!std::isfinite(price) || price <= 0.0) return std::nullopt;
+        return price;
+    } catch (...) {
+        return std::nullopt;
+    }
+}
+
 std::string FuturesAPI::getServerTime() const {
     const auto text = HttpClient::get("https://fapi.binance.com/fapi/v1/time");
     if (text.empty()) {
