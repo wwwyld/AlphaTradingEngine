@@ -158,7 +158,7 @@ void Engine::runPaperMarketData()
     if (!restoring) {
         // Establish a valid flat-account checkpoint before the first network poll.
         // This makes an early shutdown/restart distinguishable from an untracked journal.
-        execution::PaperAccountCheckpoint initialCheckpoint;
+        ::execution::PaperAccountCheckpoint initialCheckpoint;
         if (!stateStore.save(initialCheckpoint, stateError)) {
             eventBus.publish({EventType::RISK, "BTCUSDT",
                               "PAPER_START_BLOCKED|reason=initial_checkpoint_failed|" + stateError,
