@@ -3,7 +3,7 @@
 #include "utils/SimpleJson.h"
 #include <cmath>
 #include <cstdlib>
-#include <thread>
+#include <thread>\n#include <chrono>
 #include <utility>
 namespace {
 bool parseFiniteDouble(const std::string& text, double& value) {
@@ -34,6 +34,20 @@ std::optional<MarketData> BinanceMarkPriceSource::next() {
     return tick;
 }
 std::string BinanceMarkPriceSource::lastError() const { return error_; }
+bool BinanceMarkPriceSource::isFreshTimestamp(const std::string& timestamp,
+                                              std::int64_t nowEpochSeconds,
+                                              std::int64_t maxAgeSeconds) {
+    if (nowEpochSeconds <= 0 || maxAgeSeconds < 0 || timestamp.empty()) return false;
+    try {
+        std::size_t parsed = 0;
+        const auto eventTime = std::stoll(timestamp, &parsed);
+        return parsed == timestamp.size() && eventTime > 0 &&
+               eventTime >= nowEpochSeconds - maxAgeSeconds &&
+               eventTime <= nowEpochSeconds + 2;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
 bool BinanceMarkPriceSource::parseResponse(const std::string& json, const std::string& expectedSymbol,
                                            MarketData& output, std::string& error) {
     const auto symbol = SimpleJson::extractString(json, "symbol");
