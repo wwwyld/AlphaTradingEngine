@@ -2,8 +2,13 @@
 #include "core/ErrorModel.h"
 #include "core/Event.h"
 #include "core/RiskConfigLoader.h"
+#include "execution/PaperTradingSession.h"
+#include "exchange/BinanceMarketDataFeed.h"
+#include "exchange/SymbolFilters.h"
 #include "utils/SimpleJson.h"
 #include <chrono>
+#include <cmath>
+#include <iostream>
 #include <cstdlib>
 #include <thread>
 #include <vector>
@@ -14,7 +19,7 @@ Engine::Engine(std::string profile, RunMode runMode)
       permissionGate(this->runMode),
       strategy(0.0005, 0.001),
       riskManager(RiskConfigLoader::loadFromProfile(this->profile, RiskConfig{})),
-      execution(),
+      execution(runMode == RunMode::PAPER ? "runtime/paper_execution_state.csv" : "runtime/execution_state.csv"),
       futuresApi(std::getenv("BINANCE_API_KEY") ? std::getenv("BINANCE_API_KEY") : "",
                  std::getenv("BINANCE_API_SECRET") ? std::getenv("BINANCE_API_SECRET") : ""),
       userStream(execution,
@@ -62,8 +67,92 @@ bool Engine::runLivePreflight(const std::string& timestamp) {
     return true;
 }
 
+
+void Engine::runPaperMarketData()
+{
+    const std::string startupTimestamp = "paper-market-start";
+    const auto filtersRaw = futuresApi.getExchangeInfoRaw();
+    const auto filters = exchange::parseSymbolFilters(filtersRaw, "BTCUSDT");
+    if (!filters.isValid()) {
+        eventBus.publish({EventType::RISK, "BTCUSDT",
+                          "PAPER_START_BLOCKED|reason=exchange_symbol_filters_unavailable",
+                          0.0, 0.0, startupTimestamp});
+        return;
+    }
+
+    // Execution state survives restarts, but the paper account ledger and protective
+    // stop state do not yet. Never resume an old position against a fresh 100 USDT ledger.
+    if (std::abs(execution.positionQty()) > 1e-12 || !execution.openOrders().empty()) {
+        eventBus.publish({EventType::RISK, "BTCUSDT",
+                          "PAPER_START_BLOCKED|reason=existing_position_or_unresolved_order_requires_reconciliation",
+                          0.0, execution.positionQty(), startupTimestamp});
+        return;
+    }
+
+    execution::PaperSessionConfig config;
+    config.sizing.riskFraction = 0.01;
+    config.sizing.maxLeverage = 1.0;
+    config.sizing.quantityStep = filters.quantityStep;
+    config.sizing.minQuantity = filters.minQuantity;
+
+    execution::PaperTradingSession session(accountManager, execution, config);
+    exchange::BinanceMarketDataFeed feed(futuresApi);
+    eventBus.publish({EventType::DECISION, "BTCUSDT",
+                      "PAPER_PUBLIC_MARKET_DATA_STARTED|intervals=15m,1h,4h|risk=1%|max_leverage=1x",
+                      0.0, 0.0, startupTimestamp});
+
+    while (true) {
+        exchange::BinanceMarketSnapshot snapshot;
+        std::string reason;
+        if (!feed.fetchClosedSnapshot(snapshot, reason, "BTCUSDT", 500)) {
+            eventBus.publish({EventType::RISK, "BTCUSDT",
+                              "MARKET_DATA_REJECTED|" + reason,
+                              0.0, 0.0, "server-time-unavailable"});
+            std::this_thread::sleep_for(std::chrono::seconds(10));
+            continue;
+        }
+
+        const std::string timestamp = std::to_string(snapshot.serverTimeMs);
+        eventBus.publish({EventType::MARKET, "BTCUSDT",
+                          "BINANCE_MARK_PRICE|closed_15m=" +
+                              std::to_string(snapshot.m15.candles.back().closeTimeMs) +
+                              "|closed_1h=" + std::to_string(snapshot.h1.candles.back().closeTimeMs) +
+                              "|closed_4h=" + std::to_string(snapshot.h4.candles.back().closeTimeMs),
+                          snapshot.markPrice, 0.0, timestamp});
+
+        const auto result = session.onMarketData(
+            snapshot.m15, snapshot.h1, snapshot.h4, snapshot.markPrice, timestamp);
+        if (result.acted) {
+            const std::string action = result.entered ? "PAPER_ENTRY" : "PAPER_EXIT";
+            eventBus.publish({EventType::ORDER, "BTCUSDT", action,
+                              result.fillPrice, result.quantity, timestamp});
+            Event trade{EventType::TRADE, "BTCUSDT", action + "|fee=" + std::to_string(result.fee),
+                        result.fillPrice, result.quantity, timestamp};
+            trade.fee = result.fee;
+            eventBus.publish(trade);
+        } else if (result.reason.find("rejected") != std::string::npos ||
+                   result.reason.find("invalid") != std::string::npos ||
+                   result.reason.find("unprotected") != std::string::npos) {
+            eventBus.publish({EventType::RISK, "BTCUSDT",
+                              "PAPER_DECISION_REJECTED|" + result.reason,
+                              snapshot.markPrice, 0.0, timestamp});
+        } else {
+            eventBus.publish({EventType::DECISION, "BTCUSDT",
+                              "PAPER_NO_ACTION|" + result.reason,
+                              snapshot.markPrice, 0.0, timestamp});
+        }
+
+        std::this_thread::sleep_for(std::chrono::seconds(10));
+    }
+}
+
 void Engine::run()
 {
+    if (runMode == RunMode::PAPER) {
+        runPaperMarketData();
+        return;
+    }
+
     const double prices[] = {65000, 65120, 64980, 65210, 65090};
     const double fundingRates[] = {-0.0008, -0.0002, 0.0009, 0.0003, -0.0011};
     const std::int64_t t0 = 1714176000;
