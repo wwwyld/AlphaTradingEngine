@@ -78,7 +78,8 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
  }
  if (latestMark > 0.0) accountManager.markToMarket("BTCUSDT", latestMark);
  accountRecoveryConsistent = account::executionPositionMatchesLedger(
-     accountManager, execution, "BTCUSDT", 1e-8);
+     accountManager, execution, "BTCUSDT", 1e-8) &&
+     account::executionPositionHasProtectiveStop(execution, 1e-8);
 }
 void Engine::writePostMortemReport() const {
  const auto report=research::PostMortemEngine{}.analyze(eventStore.readAll());
