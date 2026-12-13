@@ -2,7 +2,7 @@ name: Security
 
 on:
   push:
-    branches: [main, feat/paper-protective-stops]
+    branches: [main, feat/paper-protective-stops, feat/paper-funding-accrual]
   pull_request:
     branches: [main]
   schedule:

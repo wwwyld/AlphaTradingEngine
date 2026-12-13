@@ -43,4 +43,5 @@ private:
  account::AccountEventHandler accountEventHandler;
  bool accountRecoveryConsistent = true;
  std::atomic<bool> stopRequested{false};
+ std::int64_t lastNextFundingTimeMs = 0;
 };

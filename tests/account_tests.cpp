@@ -74,6 +74,18 @@ int testExecutionTradeEventDirections(){
     Event malformed=buy; malformed.action="NONE|id=44"; malformed.qty=1.0;
     bus.publish(malformed);
     if(!closeTo(manager.positions().get("ETHUSDT")->quantity,1.5)) return 5;
+    Event fundingPay;
+    fundingPay.type=EventType::FUNDING; fundingPay.symbol="ETHUSDT";
+    fundingPay.action="PAY|paidAt=100|next=200"; fundingPay.fee=0.25;
+    bus.publish(fundingPay);
+    if(!closeTo(manager.account().cash,7049.55)) return 6;
+    Event fundingReceive=fundingPay;
+    fundingReceive.action="RECEIVE|paidAt=200|next=300"; fundingReceive.fee=0.10;
+    bus.publish(fundingReceive);
+    if(!closeTo(manager.account().cash,7049.65)) return 7;
+    if(!closeTo(manager.pnl().fundingNet,-0.15)) return 8;
+    if(!closeTo(manager.pnl().totalPnL(),199.65)) return 9;
+    if(!closeTo(manager.account().equity,10199.65)) return 10;
     return 0;
 }
 }
