@@ -135,20 +135,21 @@ int testPaperAccountStartsAt100AndParsesExecutionSide() {
 
 int testOnePercentRiskAndOneXLeverage() {
     risk::PositionSizingConfig config;
-    config.quantityStep = 0.001;
-    config.minQuantity = 0.001;
+    config.quantityStep = 0.0001;
+    config.minQuantity = 0.0001;
     const auto sized = risk::calculatePositionSize(100.0, 65000.0, 64000.0, true, config);
     if (!sized.approved) return 1;
     if (!closeTo(sized.riskBudget, 1.0)) return 2;
-    if (!closeTo(sized.quantity, 0.001)) return 3;
-    if (!closeTo(sized.estimatedStopLoss, 1.0)) return 4;
+    if (!closeTo(sized.quantity, 0.0009)) return 3;
+    if (sized.estimatedTotalLoss > sized.riskBudget + 1e-9) return 4;
+    if (sized.estimatedCosts <= 0.0) return 10;
     if (sized.leverage > 1.0 + 1e-9) return 5;
 
     const auto leverageCapped = risk::calculatePositionSize(200.0, 65000.0, 64900.0, true, config);
     if (!leverageCapped.approved) return 6;
     if (leverageCapped.leverage > 1.0 + 1e-9) return 7;
     if (leverageCapped.leverage < 0.95) return 8;
-    if (leverageCapped.estimatedStopLoss > 1.0 + 1e-9) return 9;
+    if (leverageCapped.estimatedTotalLoss > leverageCapped.riskBudget + 1e-9) return 9;
     return 0;
 }
 
