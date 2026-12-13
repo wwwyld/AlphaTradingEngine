@@ -6,6 +6,7 @@
 #include "core/ErrorModel.h"
 #include "exchange/FuturesAPI.h"
 #include "exchange/KlineParser.h"
+#include "exchange/SymbolFilters.h"
 #include "exchange/BinanceUserStream.h"
 #include "strategies/FundingRateStrategy.h"
 #include "utils/Signer.h"
@@ -312,6 +313,19 @@ int testKlineParsingAndValidation() {
     return 0;
 }
 
+int testExchangeSymbolFiltersAndMarkPrice() {
+    const std::string info = R"({"symbols":[{"symbol":"ETHUSDT","filters":[{"filterType":"LOT_SIZE","minQty":"0.01","stepSize":"0.01"}]},{"symbol":"BTCUSDT","filters":[{"filterType":"PRICE_FILTER","tickSize":"0.10"},{"filterType":"LOT_SIZE","minQty":"0.001","stepSize":"0.001"}]}]})";
+    const auto filters = exchange::parseSymbolFilters(info, "BTCUSDT");
+    if (!filters.isValid()) return 1;
+    if (std::fabs(filters.quantityStep - 0.001) > 1e-12) return 2;
+    if (std::fabs(filters.minQuantity - 0.001) > 1e-12) return 3;
+    if (exchange::parseSymbolFilters(info, "XRPUSDT").isValid()) return 4;
+    const auto mark = FuturesAPI::parseMarkPrice(R"({"symbol":"BTCUSDT","markPrice":"65123.45"})");
+    if (!mark || std::fabs(*mark - 65123.45) > 1e-9) return 5;
+    if (FuturesAPI::parseMarkPrice(R"({"symbol":"BTCUSDT","markPrice":"0"})")) return 6;
+    return 0;
+}
+
 int testExchangeReportParsing() {
     FuturesAPI api("k", "s");
     const std::string raw = R"({"orderId":42,"symbol":"BTCUSDT","side":"BUY","executedQty":"0.250","avgPrice":"65010.5","status":"PARTIALLY_FILLED"})";
@@ -419,6 +433,10 @@ int main() {
     }
     if (int rc = testKlineParsingAndValidation(); rc != 0) {
         std::cerr << "testKlineParsingAndValidation failed: " << rc << "\n";
+        return rc;
+    }
+    if (int rc = testExchangeSymbolFiltersAndMarkPrice(); rc != 0) {
+        std::cerr << "testExchangeSymbolFiltersAndMarkPrice failed: " << rc << "\n";
         return rc;
     }
     if (int rc = testExchangeReportParsing(); rc != 0) {
