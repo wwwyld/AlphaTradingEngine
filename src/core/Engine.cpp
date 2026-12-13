@@ -79,16 +79,41 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
    accountManager(100.0),accountEventHandler(eventBus,accountManager) {
  eventBus.setEventStore(&eventStore);
  double latestMark = 0.0;
- for (const auto& storedEvent : eventStore.readAll()) {
-  if (storedEvent.type == EventType::MARKET && storedEvent.symbol == "BTCUSDT") {
-   latestMark = storedEvent.price;
-   accountManager.markToMarket(storedEvent.symbol, storedEvent.price);
+ const auto storedEvents = eventStore.readAll();
+ if (!storedEvents.empty()) {
+  const auto nowEpochSec = std::chrono::duration_cast<std::chrono::seconds>(
+      std::chrono::system_clock::now().time_since_epoch()).count();
+  const auto utcDayStart = (nowEpochSec / 86400) * 86400;
+  riskManager->beginDailyReplay(nowEpochSec);
+  for (const auto& storedEvent : storedEvents) {
+   const double realizedBefore = accountManager.pnl().realizedPnL;
+   const double feesBefore = accountManager.pnl().feesPaid;
+   if (storedEvent.type == EventType::MARKET && storedEvent.symbol == "BTCUSDT") {
+    latestMark = storedEvent.price;
+    accountManager.markToMarket(storedEvent.symbol, storedEvent.price);
+   }
+   accountEventHandler.onEvent(storedEvent);
+   if (storedEvent.type == EventType::FUNDING)
+    lastNextFundingTimeMs = std::max(lastNextFundingTimeMs, fundingNextFromAction(storedEvent.action));
+
+   const auto eventTime = epochSeconds(storedEvent.timestamp);
+   if (eventTime >= utcDayStart) {
+    if (storedEvent.type == EventType::TRADE) {
+     const double realizedDelta = accountManager.pnl().realizedPnL - realizedBefore;
+     const double feeDelta = accountManager.pnl().feesPaid - feesBefore;
+     riskManager->recordTradePnl(realizedDelta - feeDelta);
+    } else if (storedEvent.type == EventType::FUNDING) {
+     if (storedEvent.action.rfind("PAY|", 0) == 0)
+      riskManager->recordTradePnl(-storedEvent.fee);
+     else if (storedEvent.action.rfind("RECEIVE|", 0) == 0)
+      riskManager->recordTradePnl(storedEvent.fee);
+    }
+   }
   }
-  accountEventHandler.onEvent(storedEvent);
-  if (storedEvent.type == EventType::FUNDING)
-   lastNextFundingTimeMs = std::max(lastNextFundingTimeMs, fundingNextFromAction(storedEvent.action));
  }
  if (latestMark > 0.0) accountManager.markToMarket("BTCUSDT", latestMark);
+ if (riskManager->isHalted() && !circuitBreaker.isHalted())
+  circuitBreaker.halt(makeEventId(),"daily_risk_halt_rebuilt_from_event_journal");
  accountRecoveryConsistent = account::executionPositionMatchesLedger(
      accountManager, execution, "BTCUSDT", 1e-8) &&
      account::executionPositionHasProtectiveStop(execution, 1e-8) &&
