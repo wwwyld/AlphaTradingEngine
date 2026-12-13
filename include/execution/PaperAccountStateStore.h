@@ -20,7 +20,7 @@ namespace execution {
 // Versioned, checksummed checkpoint for the PAPER account and strategy guard state.
 // This store is deliberately independent of live-exchange credentials and APIs.
 struct PaperAccountCheckpoint {
-    int schemaVersion = 1;
+    int schemaVersion = 2;
     std::string symbol = "BTCUSDT";
     double cash = 100.0;
     double equity = 100.0;
@@ -36,6 +36,7 @@ struct PaperAccountCheckpoint {
     double targetPrice = 0.0;
     std::int64_t lastEntrySignalTime = -1;
     std::int64_t lastMarkTime = 0;
+    double lastMarkPrice = 0.0;
 };
 
 class PaperAccountStateStore {
@@ -131,7 +132,8 @@ private:
             << "POSITION," << s.positionQty << "," << s.averagePrice << "\n"
             << "PNL," << s.realizedPnL << "," << s.unrealizedPnL << "," << s.totalFees << "\n"
             << "PROTECTION," << (s.protectionActive ? 1 : 0) << "," << s.stopPrice << "," << s.targetPrice << "\n"
-            << "GUARDS," << s.lastEntrySignalTime << "," << s.lastMarkTime << "\n";
+            << "GUARDS," << s.lastEntrySignalTime << "," << s.lastMarkTime << "\n"
+            << "MARK," << s.lastMarkPrice << "\n";
         return out.str();
     }
 
@@ -165,6 +167,9 @@ private:
                 } else if (tag == "GUARDS") {
                     char comma; row >> s.lastEntrySignalTime >> comma >> s.lastMarkTime;
                     if (!row || comma != ',') throw 1; seen |= 64;
+                } else if (tag == "MARK") {
+                    row >> s.lastMarkPrice;
+                    if (!row) throw 1; seen |= 128;
                 } else {
                     error = "unknown checkpoint record";
                     return false;
@@ -174,20 +179,21 @@ private:
             error = "malformed checkpoint record";
             return false;
         }
-        if (seen != 127) { error = "checkpoint is missing required records"; return false; }
+        if (seen != 255) { error = "checkpoint is missing required records"; return false; }
         return true;
     }
 
     static bool valid(const PaperAccountCheckpoint& s, std::string& error) {
         const double values[] = {s.cash, s.equity, s.margin, s.available, s.positionQty,
-            s.averagePrice, s.realizedPnL, s.unrealizedPnL, s.totalFees, s.stopPrice, s.targetPrice};
+            s.averagePrice, s.realizedPnL, s.unrealizedPnL, s.totalFees, s.stopPrice, s.targetPrice, s.lastMarkPrice};
         for (double value : values) {
             if (!std::isfinite(value)) { error = "checkpoint contains non-finite number"; return false; }
         }
-        if (s.schemaVersion != 1 || s.symbol != "BTCUSDT" || s.cash < 0.0 ||
+        if (s.schemaVersion != 2 || s.symbol != "BTCUSDT" || s.cash < 0.0 ||
             s.equity < 0.0 || s.margin < 0.0 || s.available < -1e-8 ||
             std::abs(s.available - (s.equity - s.margin)) > 1e-6 ||
-            s.averagePrice < 0.0 || s.totalFees < 0.0 ||
+            s.averagePrice < 0.0 || s.totalFees < 0.0 || s.lastEntrySignalTime < -1 || s.lastMarkTime < 0 ||
+            (s.lastMarkTime > 0 && s.lastMarkPrice <= 0.0) ||
             (std::abs(s.positionQty) < 1e-12 && s.protectionActive) ||
             (std::abs(s.positionQty) >= 1e-12 &&
              (!s.protectionActive || s.averagePrice <= 0.0 || s.stopPrice <= 0.0 || s.targetPrice <= 0.0))) {
