@@ -279,60 +279,107 @@ OrderStatus Execution::statusFromString(const std::string& s) {
     if (s == "FILLED") return OrderStatus::FILLED;
     if (s == "CANCELED") return OrderStatus::CANCELED;
     if (s == "REJECTED") return OrderStatus::REJECTED;
-    return OrderStatus::NEW;
+    throw std::runtime_error("execution_state_contains_unknown_order_status");
 }
 
 void Execution::loadState() {
-    if (!std::filesystem::exists(stateFilePath)) return;
-    std::ifstream ifs(stateFilePath);
-    if (!ifs.is_open()) throw std::runtime_error("cannot_read_execution_state_file");
+    namespace fs = std::filesystem;
+    if (!fs::exists(stateFilePath)) return;
+    std::ifstream input(stateFilePath);
+    if (!input.is_open()) throw std::runtime_error("cannot_read_execution_state_file");
 
-    orders.clear();
-
+    std::unordered_map<long long, OrderRecord> loadedOrders;
+    long long loadedNextOrderId = 0;
+    double loadedPositionQty = 0.0;
+    double loadedEntryPrice = 0.0;
+    double loadedStopPrice = 0.0;
+    bool sawMeta = false;
     std::string line;
-    while (std::getline(ifs, line)) {
-        if (line.rfind("META,", 0) == 0) {
-            std::stringstream ss(line);
-            std::string tag, sid, sqty, sprice, sstop;
-            std::getline(ss, tag, ',');
-            std::getline(ss, sid, ',');
-            std::getline(ss, sqty, ',');
-            std::getline(ss, sprice, ',');
-            std::getline(ss, sstop, ',');
-            nextOrderId = std::stoll(sid);
-            netPositionQty = std::stod(sqty);
-            avgEntryPriceOpen = std::stod(sprice);
-            activeStopPriceOpen = sstop.empty() ? 0.0 : std::stod(sstop);
-            continue;
-        }
-        if (line.rfind("ORDER,", 0) == 0) {
-            std::stringstream ss(line);
-            std::string tag;
-            OrderRecord rec;
-            std::string status;
-            std::getline(ss, tag, ',');
-            std::string id;
-            std::getline(ss, id, ',');
-            std::getline(ss, rec.symbol, ',');
-            std::getline(ss, rec.side, ',');
-            std::string oq, fq, ap;
-            std::getline(ss, oq, ',');
-            std::getline(ss, fq, ',');
-            std::getline(ss, ap, ',');
-            std::getline(ss, status, ',');
-            std::getline(ss, rec.createdAt, ',');
-            std::string stop;
-            std::getline(ss, stop, ',');
+    std::size_t lineNumber = 0;
 
-            rec.stopPrice = stop.empty() ? 0.0 : std::stod(stop);
-            rec.orderId = std::stoll(id);
-            rec.originalQty = std::stod(oq);
-            rec.filledQty = std::stod(fq);
-            rec.avgFillPrice = std::stod(ap);
-            rec.status = statusFromString(status);
-            orders[rec.orderId] = rec;
+    const auto parseNumber = [](const std::string& value, const char* field) {
+        std::size_t consumed = 0;
+        double parsed = 0.0;
+        try { parsed = std::stod(value, &consumed); }
+        catch (const std::exception&) { throw std::runtime_error(std::string("invalid_execution_state_") + field); }
+        if (consumed != value.size() || !std::isfinite(parsed))
+            throw std::runtime_error(std::string("invalid_execution_state_") + field);
+        return parsed;
+    };
+    const auto split = [](const std::string& value) {
+        std::vector<std::string> fields;
+        std::stringstream stream(value);
+        std::string field;
+        while (std::getline(stream, field, ',')) fields.push_back(field);
+        if (!value.empty() && value.back() == ',') fields.emplace_back();
+        return fields;
+    };
+
+    while (std::getline(input, line)) {
+        ++lineNumber;
+        if (line.empty()) throw std::runtime_error("execution_state_contains_empty_record");
+        const auto fields = split(line);
+        if (fields[0] == "META") {
+            if (sawMeta || (fields.size() != 4 && fields.size() != 5))
+                throw std::runtime_error("execution_state_has_duplicate_or_malformed_meta");
+            std::size_t consumed = 0;
+            try { loadedNextOrderId = std::stoll(fields[1], &consumed); }
+            catch (const std::exception&) { throw std::runtime_error("invalid_execution_state_next_order_id"); }
+            if (consumed != fields[1].size() || loadedNextOrderId <= 0)
+                throw std::runtime_error("invalid_execution_state_next_order_id");
+            loadedPositionQty = parseNumber(fields[2], "position_qty");
+            loadedEntryPrice = parseNumber(fields[3], "entry_price");
+            loadedStopPrice = fields.size() == 5 && !fields[4].empty()
+                ? parseNumber(fields[4], "active_stop") : 0.0;
+            sawMeta = true;
+        } else if (fields[0] == "ORDER") {
+            if ((fields.size() != 9 && fields.size() != 10) || !sawMeta)
+                throw std::runtime_error("execution_state_has_malformed_order");
+            OrderRecord order;
+            std::size_t consumed = 0;
+            try { order.orderId = std::stoll(fields[1], &consumed); }
+            catch (const std::exception&) { throw std::runtime_error("invalid_execution_state_order_id"); }
+            if (consumed != fields[1].size() || order.orderId <= 0 ||
+                loadedOrders.find(order.orderId) != loadedOrders.end())
+                throw std::runtime_error("duplicate_or_invalid_execution_state_order_id");
+            order.symbol = fields[2];
+            order.side = fields[3];
+            if (order.symbol.empty() || (order.side != "BUY" && order.side != "SELL"))
+                throw std::runtime_error("invalid_execution_state_order_identity");
+            order.originalQty = parseNumber(fields[4], "original_qty");
+            order.filledQty = parseNumber(fields[5], "filled_qty");
+            order.avgFillPrice = parseNumber(fields[6], "avg_fill_price");
+            if (order.originalQty <= 0.0 || order.filledQty < 0.0 ||
+                order.filledQty >= order.originalQty || order.avgFillPrice < 0.0)
+                throw std::runtime_error("invalid_execution_state_order_quantities");
+            order.status = statusFromString(fields[7]);
+            if (order.status != OrderStatus::NEW && order.status != OrderStatus::PARTIALLY_FILLED)
+                throw std::runtime_error("invalid_execution_state_open_order_status");
+            order.createdAt = fields[8];
+            order.stopPrice = fields.size() == 10 && !fields[9].empty()
+                ? parseNumber(fields[9], "order_stop") : 0.0;
+            if (order.stopPrice < 0.0) throw std::runtime_error("invalid_execution_state_order_stop");
+            loadedOrders.emplace(order.orderId, std::move(order));
+        } else {
+            throw std::runtime_error("execution_state_contains_unknown_record");
         }
     }
+    if (!input.eof()) throw std::runtime_error("execution_state_read_failed");
+    if (!sawMeta) throw std::runtime_error("execution_state_missing_meta");
+    if (loadedNextOrderId <= (loadedOrders.empty() ? 0 : loadedOrders.rbegin()->first))
+        throw std::runtime_error("execution_state_next_order_id_not_monotonic");
+    if (std::abs(loadedPositionQty) <= 1e-12) {
+        if (std::abs(loadedEntryPrice) > 1e-12 || std::abs(loadedStopPrice) > 1e-12)
+            throw std::runtime_error("flat_execution_state_has_entry_or_stop");
+    } else if (loadedEntryPrice <= 0.0 || loadedStopPrice <= 0.0) {
+        throw std::runtime_error("open_execution_state_missing_entry_or_protective_stop");
+    }
+
+    nextOrderId = loadedNextOrderId;
+    netPositionQty = loadedPositionQty;
+    avgEntryPriceOpen = loadedEntryPrice;
+    activeStopPriceOpen = loadedStopPrice;
+    orders = std::move(loadedOrders);
 }
 
 void Execution::saveState() const {
@@ -356,10 +403,5 @@ void Execution::saveState() const {
     }
     std::error_code error;
     std::filesystem::rename(temporary, target, error);
-    if (error) {
-        std::filesystem::remove(target, error);
-        error.clear();
-        std::filesystem::rename(temporary, target, error);
-    }
     if (error) throw std::runtime_error("cannot_atomically_replace_execution_state_file");
 }
