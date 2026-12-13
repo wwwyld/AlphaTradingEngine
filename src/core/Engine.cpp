@@ -131,6 +131,9 @@ void Engine::runPaperMarketData()
             Event trade{EventType::TRADE, "BTCUSDT", action + "|fee=" + std::to_string(result.fee),
                         result.fillPrice, result.quantity, timestamp};
             trade.fee = result.fee;
+            // PaperBroker has already applied this fill to AccountManager.
+            // Keep the event for telemetry without booking the same fill twice.
+            trade.accountApplied = true;
             eventBus.publish(trade);
         } else if (result.reason.find("rejected") != std::string::npos ||
                    result.reason.find("invalid") != std::string::npos ||
