@@ -379,8 +379,8 @@ void Execution::loadState() {
     if (std::abs(loadedPositionQty) <= 1e-12) {
         if (std::abs(loadedEntryPrice) > 1e-12 || std::abs(loadedStopPrice) > 1e-12)
             throw std::runtime_error("flat_execution_state_has_entry_or_stop");
-    } else if (loadedEntryPrice <= 0.0 || loadedStopPrice <= 0.0) {
-        throw std::runtime_error("open_execution_state_missing_entry_or_protective_stop");
+    } else if (loadedEntryPrice <= 0.0) {
+        throw std::runtime_error("open_execution_state_missing_entry_price");
     }
 
     nextOrderId = loadedNextOrderId;
