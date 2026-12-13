@@ -6,10 +6,7 @@
 A modular C++17 trading-engine research project. It contains strategy, risk, execution,
 account, exchange connectivity, research, and simulation components.
 
-> **Under development; not approved for production trading.** The current supported
-> runtime uses file-backed replay data in PAPER mode with a 100 USDT starting paper
-> balance. LIVE_TRADE is rejected by the engine. Do not use real funds. The current
-> 15m/1h/4h strategy and equity-aware risk sizing are under validation; live-market PAPER execution remains blocked pending fee/slippage, account-ledger and recovery tests.
+> **Under development; not approved for production trading.** The engine supports a 100 USDT paper account, live public Binance 15m/1h/4h market data in PAPER mode, 1% equity risk sizing, a 1x exposure cap, modeled fees/slippage, persisted daily risk state and protective-stop exits. LIVE_TRADE is rejected. Do not use real funds. A 24-hour soak on the user's own host and final crash-window reconciliation tests remain before routine paper operation.
 
 ## Requirements
 - CMake 3.16+
@@ -27,6 +24,12 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 cp config/market_data.csv.example config/market_data.csv
 ./build/binance_trader --run-mode=paper
+
+# Live public Binance market data, simulated orders only
+./build/binance_trader --market-source=binance-mtf --run-mode=paper
+
+# Observe signals without simulated orders
+./build/binance_trader --market-source=binance-mtf --run-mode=shadow
 ```
 
 ## Configuration
@@ -40,7 +43,8 @@ See docs/PAPER_EXECUTION_MODEL.md, docs/REALTIME_MARKET_DATA.md, docs/ARCHITECTU
 docs/TESTING.md, SECURITY.md, CONTRIBUTING.md, and CHANGELOG.md.
 
 ## Run modes
-- paper: deterministic local paper execution using CSV replay data.
-- shadow / live_readonly: observe signals and risk decisions; no order writes.
+- paper: deterministic local paper execution using CSV replay data, or live public Binance data with --market-source=binance-mtf. No exchange orders are sent.
+- shadow: observe signals and risk decisions; no simulated or exchange order writes.
+- live_readonly: observe-only mode where supported by the selected market adapter.
 - live_trade: fail-closed and disabled until production market-data, execution,
   reconciliation, and authorization components are implemented and independently tested.
