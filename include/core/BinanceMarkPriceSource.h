@@ -1,16 +1,28 @@
 #pragma once
+
 #include "core/IMarketDataSource.h"
 #include <chrono>
+#include <cstdint>
 #include <string>
+
 class BinanceMarkPriceSource final : public IMarketDataSource {
 public:
-    explicit BinanceMarkPriceSource(std::string symbol = "BTCUSDT",
+    explicit BinanceMarkPriceSource(
+        std::string symbol = "BTCUSDT",
         std::chrono::milliseconds pollInterval = std::chrono::milliseconds(1000));
+
     bool start() override;
     std::optional<MarketData> next() override;
     std::string lastError() const override;
-    static bool isFreshTimestamp(const std::string& timestamp, std::int64_t nowEpochSeconds,\n                                 std::int64_t maxAgeSeconds = 10);\n    static bool parseResponse(const std::string& json, const std::string& expectedSymbol,
-                              MarketData& output, std::string& error);
+
+    static bool isFreshTimestamp(const std::string& timestamp,
+                                 std::int64_t nowEpochSeconds,
+                                 std::int64_t maxAgeSeconds = 10);
+    static bool parseResponse(const std::string& json,
+                              const std::string& expectedSymbol,
+                              MarketData& output,
+                              std::string& error);
+
 private:
     std::string symbol_;
     std::chrono::milliseconds pollInterval_;
