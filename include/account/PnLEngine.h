@@ -16,6 +16,7 @@ public:
     // and its average entry price are still available.
     void onFill(const FillEvent& fill, const PositionManager& positions)
     {
+        if (std::isfinite(fill.fee) && fill.fee >= 0.0) totalFees += fill.fee;
         const Position* position = positions.get(fill.symbol);
         if (position == nullptr || position->quantity == 0.0) return;
 
@@ -42,11 +43,12 @@ public:
 
     double totalPnL() const
     {
-        return realizedPnL + unrealizedPnL;
+        return realizedPnL + unrealizedPnL - totalFees;
     }
 
     double realizedPnL = 0.0;
     double unrealizedPnL = 0.0;
+    double totalFees = 0.0;
 };
 
 }
