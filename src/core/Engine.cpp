@@ -82,8 +82,8 @@ void Engine::runPaperMarketData()
         return;
     }
 
-    execution::PaperAccountStateStore stateStore("runtime/paper_account_state.csv");
-    execution::PaperAccountCheckpoint checkpoint;
+    ::execution::PaperAccountStateStore stateStore("runtime/paper_account_state.csv");
+    ::execution::PaperAccountCheckpoint checkpoint;
     const bool restoring = stateStore.exists();
     std::string stateError;
     if (restoring) {
@@ -212,7 +212,7 @@ void Engine::runPaperMarketData()
 
         const auto sessionState = session.checkpointState();
         const auto* savedPosition = accountManager.positions().get("BTCUSDT");
-        execution::PaperAccountCheckpoint nextCheckpoint;
+        ::execution::PaperAccountCheckpoint nextCheckpoint;
         nextCheckpoint.cash = paperAccount.cash;
         nextCheckpoint.equity = paperAccount.equity;
         nextCheckpoint.margin = paperAccount.margin;
