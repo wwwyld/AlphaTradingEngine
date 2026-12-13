@@ -7,7 +7,7 @@ RiskManager::RiskManager(RiskConfig config)
     if (!std::isfinite(config.maxAbsPositionQty) || config.maxAbsPositionQty <= 0.0 ||
         !std::isfinite(config.maxOrderNotional) || config.maxOrderNotional <= 0.0 ||
         config.maxOrdersPerMinute <= 0 || config.maxConsecutiveLosses <= 0 ||
-        !std::isfinite(config.maxDailyLoss) || config.maxDailyLoss <= 0.0) {
+        !std::isfinite(config.maxDailyLoss) || config.maxDailyLoss <= 0.0 ||\n        !std::isfinite(config.riskPerTrade) || config.riskPerTrade <= 0.0 || config.riskPerTrade > 0.02 ||\n        !std::isfinite(config.maxLeverage) || config.maxLeverage <= 0.0 || config.maxLeverage > 1.0) {
         throw std::invalid_argument("risk_config_limits_must_be_finite_and_positive");
     }
 }
@@ -18,7 +18,7 @@ void RiskManager::pruneOrderWindow(std::int64_t nowEpochSec) {
     }
 }
 
-RiskDecision RiskManager::evaluate(const Signal& signal,
+RiskDecision RiskManager::evaluateSized(const Signal& signal,\n                                       double currentPrice,\n                                       double currentPositionQty,\n                                       double equity,\n                                       std::int64_t nowEpochSec) {\n    if (!std::isfinite(equity) || equity <= 0.0 || !std::isfinite(currentPrice) || currentPrice <= 0.0 ||\n        !std::isfinite(currentPositionQty)) return {false, "invalid equity, price, or position", 0.0};\n    if (signal.action != SignalAction::BUY && signal.action != SignalAction::SELL)\n        return {false, "hold signal", 0.0};\n    if (!std::isfinite(signal.stopPrice) || signal.stopPrice <= 0.0 ||\n        (signal.action == SignalAction::BUY && signal.stopPrice >= currentPrice) ||\n        (signal.action == SignalAction::SELL && signal.stopPrice <= currentPrice))\n        return {false, "invalid stop price or stop on wrong side of entry", 0.0};\n\n    const double stopDistance = std::abs(currentPrice - signal.stopPrice);\n    const double riskBudget = equity * config.riskPerTrade;\n    const double riskQuantity = riskBudget / stopDistance;\n    const double leverageNotionalCap = equity * config.maxLeverage;\n    const double configuredNotionalCap = std::min(config.maxOrderNotional, leverageNotionalCap);\n    const double positionQtyCap = std::min(config.maxAbsPositionQty, configuredNotionalCap / currentPrice);\n    const double direction = signal.action == SignalAction::BUY ? 1.0 : -1.0;\n    const bool increasingExposure = currentPositionQty == 0.0 || currentPositionQty * direction > 0.0;\n    const double remainingQty = increasingExposure\n        ? std::max(0.0, positionQtyCap - std::abs(currentPositionQty))\n        : std::abs(currentPositionQty) + positionQtyCap;\n    const double quantity = std::min(riskQuantity, remainingQty);\n    if (!std::isfinite(quantity) || quantity <= 0.0)\n        return {false, "risk sizing produced zero quantity under 1x equity cap", 0.0};\n\n    Signal sized = signal;\n    sized.qty = quantity;\n    auto decision = evaluate(sized, currentPrice, currentPositionQty, nowEpochSec);\n    if (!decision.approved) return {false, decision.reason, 0.0};\n    return {true, "approved; risk_sized_at_1pct_equity_and_1x_max_leverage", quantity};\n}\n\nRiskDecision RiskManager::evaluate(const Signal& signal,
                                    double currentPrice,
                                    double currentPositionQty,
                                    std::int64_t nowEpochSec) {
