@@ -27,9 +27,9 @@ public:
         if (position == nullptr || !std::isfinite(price) || price <= 0.0) return;
         unrealizedPnL = position->quantity * (price - position->averagePrice);
     }
-    double totalPnL() const { return realizedPnL + unrealizedPnL - feesPaid; }
+    void recordFunding(double cashAdjustment) {\n        if (std::isfinite(cashAdjustment)) fundingNet += cashAdjustment;\n    }\n    double totalPnL() const { return realizedPnL + unrealizedPnL - feesPaid + fundingNet; }
     double realizedPnL = 0.0;
     double unrealizedPnL = 0.0;
-    double feesPaid = 0.0;
+    double feesPaid = 0.0;\n    double fundingNet = 0.0;
 };
 }
