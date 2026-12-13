@@ -21,7 +21,7 @@ struct BinanceKlineEvent {
 
 namespace websocket_detail {
 inline std::optional<std::string> objectForKey(const std::string& json, const std::string& key) {
-    const std::regex keyPattern("\\"" + key + "\\"\\s*:\\s*\\{");
+    const std::regex keyPattern(std::string("\"") + key + "\"\\s*:\\s*\\{");
     std::smatch match;
     if (!std::regex_search(json, match, keyPattern)) return std::nullopt;
     std::size_t pos = static_cast<std::size_t>(match.position() + match.length() - 1);
@@ -43,7 +43,7 @@ inline std::optional<std::string> objectForKey(const std::string& json, const st
     return std::nullopt;
 }
 inline std::optional<bool> boolForKey(const std::string& json, const std::string& key) {
-    const std::regex pattern("\\"" + key + "\\"\\s*:\\s*(true|false)");
+    const std::regex pattern(std::string("\"") + key + "\"\\s*:\\s*(true|false)");
     std::smatch match;
     if (!std::regex_search(json, match, pattern)) return std::nullopt;
     return match[1].str() == "true";
