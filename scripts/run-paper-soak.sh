@@ -33,7 +33,7 @@ export ALPHA_POST_MORTEM_REPORT_FILE="${STATE_DIR}/post_mortem.txt"
 echo "Starting live-market PAPER soak for ${DURATION_SECONDS}s"
 echo "Market data: Binance USD-M BTCUSDT 15m/1h/4h public endpoints"
 echo "Execution: local simulated fills only; no exchange order endpoints"
-echo "Starting equity: 100 USDT"
+echo "Paper baseline: 100 USDT; existing state in this directory will be resumed"
 echo "Log: ${LOG_FILE}"
 echo "State: ${STATE_DIR}"
 
