@@ -105,7 +105,11 @@ int testCorruptExecutionStateRejected() {
         "META,2,1,100,90\nORDER,1,BTCUSDT,BUY,1,0,0,UNKNOWN,1797033600,90\n",
         "META,2,1,100,90\nMETA,3,1,100,90\n",
         "META,2,1,100,90\nORDER,1,BTCUSDT,BUY,1,0,0,NEW,1797033600,90\nORDER,1,BTCUSDT,BUY,1,0,0,NEW,1797033600,90\n",
-        "META,2,1,100,90\nORDER,1,BTCUSDT,BUY,1,0,0,NEW,1797033600,90"
+        "META,2,1,100,90\nORDER,1,BTCUSDT,BUY,1,0,0,NEW,1797033600,90",
+        "META,2,1,100,90\\nORDER,1,BTCUSDT,BUY,1,0.5,100,NEW,1797033600,90",
+        "META,2,1,100,90\\nORDER,1,BTCUSDT,BUY,1,0,0,PARTIALLY_FILLED,1797033600,90",
+        "META,2,1,100,90\\nORDER,1,BTCUSDT,BUY,1,0,100,NEW,1797033600,90",
+        "META,2,1,100,90\\nORDER,1,BTCUSDT,BUY,1,0.5,0,PARTIALLY_FILLED,1797033600,90"
     };
     for (const auto& state : invalidStates) {
         { std::ofstream output(path, std::ios::trunc); if (!output) return 1; output << state; }
