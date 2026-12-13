@@ -463,7 +463,7 @@ int main() {
         return rc;
     }
     if (int rc = testMarketSnapshotValidation(); rc != 0) {
-        std::cerr << "testMarketSnapshotValidation failed: " << rc << "\\n";
+        std::cerr << "testMarketSnapshotValidation failed: " << rc << "\n";
         return rc;
     }
     if (int rc = testExchangeSymbolFiltersAndMarkPrice(); rc != 0) {
