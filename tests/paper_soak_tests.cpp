@@ -71,7 +71,7 @@ int testExecutionLedgerMismatchDetection() {
     std::remove(executionPath.c_str());
     Execution execution(executionPath);
     Signal buy;
-    buy.symbol="BTCUSDT"; buy.action=SignalAction::BUY; buy.qty=0.001;
+    buy.symbol="BTCUSDT"; buy.action=SignalAction::BUY; buy.qty=0.001; buy.stopPrice=66000.0;
     const auto submitted=execution.submitOrder(buy,"1797033600");
     const auto fill=execution.onFill(submitted.orderId,0.001,67000.0,"1797033601");
     account::AccountManager emptyLedger(100.0);
@@ -83,12 +83,69 @@ int testExecutionLedgerMismatchDetection() {
     restoredLedger.onFill(*fillEvent);
     if(!account::executionPositionMatchesLedger(restoredLedger,execution,"BTCUSDT")) return 3;
 
+    account::AccountManager wrongAverageLedger(100.0);
+    auto wrongAverageFill=*fillEvent;
+    wrongAverageFill.price += 25.0;
+    wrongAverageLedger.onFill(wrongAverageFill);
+    if(account::executionPositionMatchesLedger(wrongAverageLedger,execution,"BTCUSDT")) return 6;
+    if(!account::executionPositionHasProtectiveStop(execution)) return 5;
+
     const std::string emptyExecutionPath="test_recovery_empty_execution.csv";
     std::remove(emptyExecutionPath.c_str());
     Execution emptyExecution(emptyExecutionPath);
     if(account::executionPositionMatchesLedger(restoredLedger,emptyExecution,"BTCUSDT")) return 4;
     std::remove(executionPath.c_str());
     std::remove(emptyExecutionPath.c_str());
+    return 0;
+}
+
+int testBothExecutionJournalCrashWindowsFailClosed() {
+    const std::string executionPath="test_crash_window_execution.csv";
+    const std::string journalPath="test_crash_window_events.journal";
+    const std::string emptyExecutionPath="test_crash_window_empty_execution.csv";
+    std::filesystem::remove(executionPath);
+    std::filesystem::remove(journalPath);
+    std::filesystem::remove(emptyExecutionPath);
+
+    Execution filledExecution(executionPath);
+    Signal buy;
+    buy.symbol="BTCUSDT";
+    buy.action=SignalAction::BUY;
+    buy.qty=0.1;
+    buy.stopPrice=90.0;
+    const auto submitted=filledExecution.submitOrder(buy,"1797033600");
+    const auto fill=filledExecution.onFill(submitted.orderId,0.1,100.0,"1797033601");
+    if(fill.tradeEvent.type!=EventType::TRADE) return 1;
+
+    // Crash window A: execution state reached disk, but the trade event did not.
+    FileEventStore emptyJournal(journalPath);
+    account::AccountManager journalOnlyLedger(100.0);
+    for(const auto& event:emptyJournal.readAll()) {
+        const auto converted=account::toFillEvent(event);
+        if(converted) journalOnlyLedger.onFill(*converted);
+    }
+    if(account::executionPositionMatchesLedger(journalOnlyLedger,filledExecution,"BTCUSDT"))
+        return 2;
+
+    // Crash window B: the trade event reached the journal, but execution state did not.
+    Event trade=fill.tradeEvent;
+    trade.eventId="crash-window-trade";
+    trade.correlationId="crash-window-correlation";
+    trade.source="paper-execution";
+    FileEventStore committedJournal(journalPath);
+    committedJournal.append(trade);
+    Execution missingExecution(emptyExecutionPath);
+    account::AccountManager eventOnlyLedger(100.0);
+    for(const auto& event:committedJournal.readAll()) {
+        const auto converted=account::toFillEvent(event);
+        if(converted) eventOnlyLedger.onFill(*converted);
+    }
+    if(account::executionPositionMatchesLedger(eventOnlyLedger,missingExecution,"BTCUSDT"))
+        return 3;
+
+    std::filesystem::remove(executionPath);
+    std::filesystem::remove(journalPath);
+    std::filesystem::remove(emptyExecutionPath);
     return 0;
 }
 
@@ -111,14 +168,14 @@ int testPaperRoundTripSoakAndJournalReplay() {
     for(int i=0;i<roundTrips;++i) {
         const std::string timestamp=std::to_string(1797033600+i*2);
         Signal buy;
-        buy.symbol="BTCUSDT"; buy.action=SignalAction::BUY; buy.qty=quantity;
+        buy.symbol="BTCUSDT"; buy.action=SignalAction::BUY; buy.qty=quantity; buy.stopPrice=66000.0;
         const auto buyOrder=gateway.submit(buy,timestamp,"soak-buy");
         const auto buyFill=gateway.fill(buyOrder.orderId,quantity,67000.0,timestamp);
         if(buyFill.tradeEvent.type!=EventType::TRADE || buyFill.feePaid<=0.0) return 1;
         bus.publish(buyFill.tradeEvent);
 
         Signal sell;
-        sell.symbol="BTCUSDT"; sell.action=SignalAction::SELL; sell.qty=quantity;
+        sell.symbol="BTCUSDT"; sell.action=SignalAction::SELL; sell.qty=quantity; sell.stopPrice=68000.0;
         const auto sellOrder=gateway.submit(sell,timestamp,"soak-sell");
         const auto sellFill=gateway.fill(sellOrder.orderId,quantity,67020.0,timestamp);
         if(sellFill.tradeEvent.type!=EventType::TRADE || sellFill.feePaid<=0.0) return 2;
@@ -158,6 +215,9 @@ int main() {
     }
     if(const int rc=testExecutionLedgerMismatchDetection();rc!=0) {
         std::cerr<<"execution/account reconciliation test failed: "<<rc<<"\n"; return 20+rc;
+    }
+    if(const int rc=testBothExecutionJournalCrashWindowsFailClosed();rc!=0) {
+        std::cerr<<"execution/journal crash-window recovery test failed: "<<rc<<"\\n"; return 25+rc;
     }
     if(const int rc=testPaperRoundTripSoakAndJournalReplay();rc!=0) {
         std::cerr<<"paper soak/replay test failed: "<<rc<<"\n"; return 30+rc;

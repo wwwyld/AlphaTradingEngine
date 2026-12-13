@@ -124,6 +124,13 @@ std::optional<MarketData> BinanceMultiTimeframeMarketDataSource::next() {
         started_ = false;
         return std::nullopt;
     }
+    if (!hasRecentClosedCandle(data.candles15m, nowMs, 15 * 60 * 1000) ||
+        !hasRecentClosedCandle(data.candles1h, nowMs, 60 * 60 * 1000) ||
+        !hasRecentClosedCandle(data.candles4h, nowMs, 4 * 60 * 60 * 1000)) {
+        error_ = "stale_multitimeframe_candles";
+        started_ = false;
+        return std::nullopt;
+    }
     const auto nowSec = nowMs / 1000;
     if (!BinanceMarkPriceSource::isFreshTimestamp(data.timestamp, nowSec, 10)) {
         error_ = "stale_or_future_mark_price_timestamp";
@@ -134,6 +141,13 @@ std::optional<MarketData> BinanceMultiTimeframeMarketDataSource::next() {
 }
 
 std::string BinanceMultiTimeframeMarketDataSource::lastError() const { return error_; }
+
+bool BinanceMultiTimeframeMarketDataSource::hasRecentClosedCandle(
+    const std::vector<Candle>& candles, std::int64_t nowMs, std::int64_t intervalMs, std::int64_t graceMs) {
+    if (candles.empty() || nowMs <= 0 || intervalMs <= 0 || graceMs < 0) return false;
+    const auto closeTime = candles.back().closeTimeMs;
+    return closeTime > 0 && closeTime < nowMs && nowMs - closeTime <= intervalMs + graceMs;
+}
 
 bool BinanceMultiTimeframeMarketDataSource::fetchInterval(
     const std::string& interval, std::vector<Candle>& candles) {

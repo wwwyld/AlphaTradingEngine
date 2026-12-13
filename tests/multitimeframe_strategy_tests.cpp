@@ -37,6 +37,8 @@ int main() {
     if(!signal || signal->action!=SignalAction::BUY || signal->stopPrice<=0.0 || signal->qty!=0.0) {
         std::cerr<<"long trend/pullback/breakout signal test failed\n"; return 1;
     }
+    if (strategy.onMarketData(data).has_value()) return 8;
+
     RiskManager risk;
     const auto sized=risk.evaluateSized(*signal,data.markPrice,0.0,100.0,1797033600);
     if(!sized.approved || sized.quantity<=0.0) {

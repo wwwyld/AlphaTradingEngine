@@ -13,6 +13,7 @@
 #include "account/AccountManager.h"
 #include "core/Strategy.h"
 #include <memory>
+#include <atomic>
 #include <string>
 class Engine {
 public:
@@ -22,6 +23,7 @@ public:
                  std::unique_ptr<Strategy> strategy=nullptr,
                  std::unique_ptr<IRiskManager> riskManager=nullptr);
  void run();
+ void requestStop() noexcept;
  EngineMetrics metrics() const { return engineMetrics; }
  const account::Account& accountSnapshot() const { return accountManager.account(); }
  EventBus eventBus;
@@ -40,4 +42,5 @@ private:
  account::AccountManager accountManager;
  account::AccountEventHandler accountEventHandler;
  bool accountRecoveryConsistent = true;
+ std::atomic<bool> stopRequested{false};
 };

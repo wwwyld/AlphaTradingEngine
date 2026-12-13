@@ -78,7 +78,9 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
  }
  if (latestMark > 0.0) accountManager.markToMarket("BTCUSDT", latestMark);
  accountRecoveryConsistent = account::executionPositionMatchesLedger(
-     accountManager, execution, "BTCUSDT", 1e-8);
+     accountManager, execution, "BTCUSDT", 1e-8) &&
+     account::executionPositionHasProtectiveStop(execution, 1e-8) &&
+     account::executionHasNoPendingOrders(execution);
 }
 void Engine::writePostMortemReport() const {
  const auto report=research::PostMortemEngine{}.analyze(eventStore.readAll());
@@ -90,6 +92,8 @@ void Engine::writePostMortemReport() const {
  output.flush();
  if(!output) throw std::runtime_error("cannot persist post-mortem report");
 }
+void Engine::requestStop() noexcept { stopRequested.store(true, std::memory_order_relaxed); }
+
 void Engine::run() {
  ScopeExit postMortemOnExit([this] { writePostMortemReport(); });
  if (!accountRecoveryConsistent) {
@@ -120,7 +124,10 @@ void Engine::run() {
   ErrorModel err{"market_data","SOURCE_START_FAILED",why,"startup",false};
   eventBus.publish({EventType::RISK,"ENGINE",err.toAction(),0.0,0.0,""}); return;
  }
- while(auto tick=marketDataSource->next()) {
+ while(!stopRequested.load(std::memory_order_relaxed)) {
+  auto tick=marketDataSource->next();
+  if(!tick.has_value()) break;
+  if(stopRequested.load(std::memory_order_relaxed)) break;
   const auto now=epochSeconds(tick->timestamp);
   if(now<=0) {
    ErrorModel err{"market_data","INVALID_TIMESTAMP","timestamp must be Unix epoch seconds","market-data",false};
@@ -131,6 +138,48 @@ void Engine::run() {
   decorateEvent(marketEvent,"market_data","");
   eventBus.publish(marketEvent);
   accountManager.markToMarket(tick->symbol,tick->markPrice);
+  const double currentPosition = executionGateway->positionQty();
+  if (isProtectiveStopTriggered(currentPosition, execution.activeStopPrice(), tick->markPrice)) {
+   Signal exitSignal;
+   exitSignal.symbol = tick->symbol;
+   exitSignal.action = currentPosition > 0.0 ? SignalAction::SELL : SignalAction::BUY;
+   exitSignal.qty = std::abs(currentPosition);
+   exitSignal.reason = "protective_stop_triggered";
+   Event stopEvent{EventType::SIGNAL,exitSignal.symbol,"STOP_EXIT",tick->markPrice,
+                   exitSignal.qty,tick->timestamp};
+   decorateEvent(stopEvent,"risk",makeEventId(),strategy.get());
+   eventBus.publish(stopEvent);
+
+   auto exitOrder = executionGateway->submit(exitSignal,tick->timestamp,"protective-stop");
+   if (exitOrder.orderEvent.type != EventType::ORDER || exitOrder.orderId <= 0) {
+    ErrorModel err{"execution","PROTECTIVE_STOP_SUBMIT_FAILED",
+                   "protective stop exit order was rejected","protective-stop",false};
+    eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,exitSignal.qty,tick->timestamp});
+    circuitBreaker.halt(makeEventId(),"protective_stop_submit_failed");
+    break;
+   }
+   decorateEvent(exitOrder.orderEvent,"execution",stopEvent.correlationId,strategy.get());
+   eventBus.publish(exitOrder.orderEvent);
+   auto exitFill = executionGateway->fill(exitOrder.orderId,exitSignal.qty,tick->markPrice,tick->timestamp);
+   if (exitFill.tradeEvent.type != EventType::TRADE) {
+    ErrorModel err{"execution","PROTECTIVE_STOP_FILL_FAILED",
+                   "protective stop exit could not be confirmed; engine halted","protective-stop",false};
+    eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,exitSignal.qty,tick->timestamp});
+    circuitBreaker.halt(makeEventId(),"protective_stop_fill_failed");
+    break;
+   }
+   decorateEvent(exitFill.orderEvent,"execution",stopEvent.correlationId,strategy.get());
+   decorateEvent(exitFill.tradeEvent,"execution",stopEvent.correlationId,strategy.get());
+   eventBus.publish(exitFill.orderEvent);
+   eventBus.publish(exitFill.tradeEvent);
+   riskManager->recordTradePnl(exitFill.realizedPnl - exitFill.feePaid);
+   if (riskManager->isHalted()) {
+    const auto incidentId = makeEventId();
+    circuitBreaker.halt(incidentId,"risk_manager_halted_after_protective_stop");
+    break;
+   }
+   continue;
+  }
   auto signalOpt=strategy->onMarketData(*tick); if(!signalOpt) continue;
   auto signal=*signalOpt;
   const auto decision=riskManager->evaluateSized(signal,tick->markPrice,executionGateway->positionQty(),

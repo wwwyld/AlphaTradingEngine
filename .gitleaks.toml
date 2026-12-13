@@ -1,0 +1,7 @@
+# The RFC 6455 example Sec-WebSocket-Key is a public protocol test vector,
+# not a credential. Scope this exception to that exact value in its test file.
+[[allowlists]]
+description = "RFC 6455 WebSocket handshake sample key used by protocol test"
+condition = "AND"
+paths = ['''tests/websocket_server_tests\.cpp''']
+regexes = ['''Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==''']

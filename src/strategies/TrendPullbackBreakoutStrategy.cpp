@@ -46,6 +46,7 @@ std::optional<Signal> TrendPullbackBreakoutStrategy::onMarketData(const MarketDa
     const auto& bars = tick.candles15m;
     const double ema20_15m = ema(bars, 20);
     const Candle& latest = bars.back();
+    if (latest.openTimeMs == lastSignalCandleOpenTimeMs_) return std::nullopt;
     const std::size_t lookback = 10;
     double priorHigh = 0.0;
     double priorLow = std::numeric_limits<double>::max();
@@ -73,6 +74,7 @@ std::optional<Signal> TrendPullbackBreakoutStrategy::onMarketData(const MarketDa
         signal.action = SignalAction::BUY;
         signal.stopPrice = stop;
         signal.reason = "4h_and_1h_uptrend;15m_pullback_then_10_bar_breakout";
+        lastSignalCandleOpenTimeMs_ = latest.openTimeMs;
         return signal;
     }
     if (bearish && hadShortPullback && latest.close < priorLow && latest.close < latest.open) {
@@ -83,6 +85,7 @@ std::optional<Signal> TrendPullbackBreakoutStrategy::onMarketData(const MarketDa
         signal.action = SignalAction::SELL;
         signal.stopPrice = stop;
         signal.reason = "4h_and_1h_downtrend;15m_pullback_then_10_bar_breakdown";
+        lastSignalCandleOpenTimeMs_ = latest.openTimeMs;
         return signal;
     }
     return std::nullopt;

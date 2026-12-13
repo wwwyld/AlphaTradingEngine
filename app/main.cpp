@@ -5,7 +5,13 @@
 #include "core/BinanceMultiTimeframeMarketDataSource.h"
 #include "utils/Logger.h"
 #include <iostream>
+#include <csignal>
 #include <memory>
+namespace {
+Engine* activeEngine = nullptr;
+void handleStopSignal(int) { if (activeEngine) activeEngine->requestStop(); }
+}
+
 int main(int argc, char** argv) {
     std::string profile = "default";
     std::string marketSource = "csv";
@@ -30,8 +36,13 @@ int main(int argc, char** argv) {
     if (marketSource != "csv" && marketSource != "binance-rest" && marketSource != "binance-mtf") {
         std::cerr << "invalid market source (expected: csv|binance-rest|binance-mtf)\n"; return 2;
     }
-    if ((marketSource == "binance-rest" || marketSource == "binance-mtf") && runMode != RunMode::SHADOW) {
-        std::cerr << "binance-rest is currently shadow-only; PAPER is blocked until the BTCUSDT multi-timeframe strategy and risk sizing are integrated\n";
+    if (marketSource == "binance-rest" && runMode != RunMode::SHADOW) {
+        std::cerr << "binance-rest is shadow-only\n";
+        return 2;
+    }
+    if (marketSource == "binance-mtf" &&
+        runMode != RunMode::SHADOW && runMode != RunMode::PAPER) {
+        std::cerr << "binance-mtf supports only paper or shadow modes; live trading is disabled\n";
         return 2;
     }
     if (diagnose) {
@@ -47,7 +58,10 @@ int main(int argc, char** argv) {
         std::cout << "Starting Binance BTCUSDT mark-price polling in SHADOW mode; no orders will be submitted.\n";
     } else if (marketSource == "binance-mtf") {
         source = std::make_unique<BinanceMultiTimeframeMarketDataSource>("BTCUSDT");
-        std::cout << "Starting Binance BTCUSDT 15m/1h/4h closed-candle feed in SHADOW mode; no orders will be submitted.\n";
+        if (runMode == RunMode::PAPER)
+            std::cout << "Starting Binance BTCUSDT 15m/1h/4h feed with simulated PAPER execution only; no exchange orders will be sent.\n";
+        else
+            std::cout << "Starting Binance BTCUSDT 15m/1h/4h feed in SHADOW mode; no orders will be submitted.\n";
     }
     Engine engine(profile, runMode, std::move(source));
     Logger logger;
@@ -56,6 +70,10 @@ int main(int argc, char** argv) {
         std::cout << "[event] type=" << static_cast<int>(e.type) << " symbol=" << e.symbol
                   << " action=" << e.action << " price=" << e.price << " qty=" << e.qty << "\n";
     });
+    activeEngine = &engine;
+    std::signal(SIGINT, handleStopSignal);
+    std::signal(SIGTERM, handleStopSignal);
     engine.run();
+    activeEngine = nullptr;
     return 0;
 }

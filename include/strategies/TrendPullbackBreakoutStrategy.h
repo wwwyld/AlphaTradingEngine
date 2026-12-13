@@ -1,5 +1,6 @@
 #pragma once
 #include "core/Strategy.h"
+#include <cstdint>
 
 class TrendPullbackBreakoutStrategy final : public Strategy {
 public:
@@ -9,4 +10,5 @@ public:
 
 private:
     static double ema(const std::vector<Candle>& candles, std::size_t period);
+    std::int64_t lastSignalCandleOpenTimeMs_ = -1;
 };

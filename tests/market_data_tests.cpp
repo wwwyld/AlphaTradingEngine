@@ -61,6 +61,11 @@ int main() {
     if (parsedCandles.size() != 2 || parsedCandles[1].close != 102.0 || parsedCandles[0].volume != 12.5) return 17;
     const std::string badKlines = R"([[1797033600000,"100.0","99.0","99.5","101.0","12.5",1797034499999]])";
     if (BinanceMultiTimeframeMarketDataSource::parseKlines(badKlines, parsedCandles, parseError)) return 18;
+    Candle recent; recent.closeTimeMs = 950000;
+    if (!BinanceMultiTimeframeMarketDataSource::hasRecentClosedCandle({recent},1000000,900000)) return 19;
+    if (BinanceMultiTimeframeMarketDataSource::hasRecentClosedCandle({recent},2000000,900000)) return 20;
+    recent.closeTimeMs = 1000001;
+    if (BinanceMultiTimeframeMarketDataSource::hasRecentClosedCandle({recent},1000000,900000)) return 21;
 
     auto never = std::make_unique<NeverStartSource>();
     auto* neverPtr = never.get();
