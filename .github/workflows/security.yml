@@ -2,7 +2,7 @@ name: Security
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/paper-protective-stops]
   pull_request:
     branches: [main]
   schedule:
@@ -47,4 +47,30 @@ jobs:
           fetch-depth: 0
       - name: Scan repository history
         run: |
-          docker run --rm -v "$PWD:/path" zricethezav/gitleaks:v8.24.2 detect --source=/path --redact --exit-code 1
+          set +e
+          docker run --rm -v "$PWD:/path" -v "$RUNNER_TEMP:/reports" zricethezav/gitleaks:v8.24.2 detect --source=/path --report-format json --report-path=/reports/gitleaks.json --redact --exit-code 1
+          scan_status=$?
+          python3 - <<'PY'
+          import json, os
+          path = os.path.join(os.environ["RUNNER_TEMP"], "gitleaks.json")
+          try:
+              findings = json.load(open(path, encoding="utf-8"))
+          except (OSError, json.JSONDecodeError):
+              findings = []
+          for item in findings:
+              print("GITLEAKS_FINDING", json.dumps({
+                  key: item.get(key) for key in
+                  ("RuleID", "File", "StartLine", "EndLine", "Commit", "Date", "Fingerprint")
+              }, ensure_ascii=False))
+          print("GITLEAKS_FINDING_COUNT", len(findings))
+          PY
+          exit "$scan_status"
+
+      - name: Upload redacted secret-scan report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: redacted-gitleaks-report
+          path: ${{ runner.temp }}/gitleaks.json
+          if-no-files-found: ignore
+          retention-days: 7
