@@ -356,6 +356,11 @@ void Execution::loadState() {
             order.status = statusFromString(fields[7]);
             if (order.status != OrderStatus::NEW && order.status != OrderStatus::PARTIALLY_FILLED)
                 throw std::runtime_error("invalid_execution_state_open_order_status");
+            if ((order.status == OrderStatus::NEW && order.filledQty > 1e-12) ||
+                (order.status == OrderStatus::PARTIALLY_FILLED && order.filledQty <= 1e-12) ||
+                (order.filledQty <= 1e-12 && order.avgFillPrice > 1e-12) ||
+                (order.filledQty > 1e-12 && order.avgFillPrice <= 0.0))
+                throw std::runtime_error("inconsistent_execution_state_order_fill_status");
             order.createdAt = fields[8];
             order.stopPrice = fields.size() == 10 && !fields[9].empty()
                 ? parseNumber(fields[9], "order_stop") : 0.0;
