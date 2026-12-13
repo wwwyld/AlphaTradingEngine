@@ -100,6 +100,53 @@ int main()
     const auto* closedPosition = sessionAccount.positions().get("BTCUSDT");
     assert(closedPosition == nullptr || std::abs(closedPosition->quantity) < 1e-12);
     assert(std::abs(sessionAccount.pnl().unrealizedPnL) < 1e-12);
+    assert(sessionAccount.pnl().totalFees > 0.0);
+    assert(std::isfinite(sessionAccount.account().equity));
+    assert(sessionAccount.account().equity > 0.0);
+    assert(std::abs(sessionAccount.account().margin) < 1e-12);
+
+    // Exercise the take-profit branch independently from the stop-loss branch.
+    account::AccountManager targetAccount(100.0);
+    Execution targetExecution("test_paper_target_state.csv");
+    execution::PaperTradingSession targetSession(targetAccount, targetExecution, paperConfig);
+    const auto targetEntry = targetSession.onMarketData(m15, h1, h4, 104.0, "target-entry");
+    assert(targetEntry.entered);
+    const auto targetExit = targetSession.onMarketData(
+        m15, h1, h4, signals.back().targetPrice + 0.1, "target-exit");
+    assert(targetExit.acted && targetExit.exited);
+    const auto* targetClosedPosition = targetAccount.positions().get("BTCUSDT");
+    assert(targetClosedPosition == nullptr || std::abs(targetClosedPosition->quantity) < 1e-12);
+    assert(targetAccount.pnl().totalFees > targetEntry.fee);
+    assert(std::isfinite(targetAccount.pnl().realizedPnL));
+    assert(std::abs(targetAccount.pnl().unrealizedPnL) < 1e-12);
+
+    // Invalid symbol/market data must fail closed without creating an order.
+    account::AccountManager invalidAccount(100.0);
+    Execution invalidExecution("test_paper_invalid_state.csv");
+    execution::PaperTradingSession invalidSession(invalidAccount, invalidExecution, paperConfig);
+    auto invalidM15 = m15;
+    invalidM15.symbol = "ETHUSDT";
+    const auto invalidResult = invalidSession.onMarketData(invalidM15, h1, h4, 104.0, "invalid");
+    assert(!invalidResult.acted);
+    assert(invalidExecution.openOrders().empty());
+    assert(invalidAccount.positions().get("BTCUSDT") == nullptr);
+
+    // A pre-existing position without restored stop/target state must not be traded.
+    account::AccountManager unprotectedAccount(100.0);
+    account::FillEvent preExisting;
+    preExisting.symbol = "BTCUSDT";
+    preExisting.quantity = 0.0001;
+    preExisting.price = 100.0;
+    preExisting.isBuy = true;
+    unprotectedAccount.onFill(preExisting);
+    Execution unprotectedExecution("test_paper_unprotected_state.csv");
+    execution::PaperTradingSession unprotectedSession(
+        unprotectedAccount, unprotectedExecution, paperConfig);
+    const auto unprotectedResult = unprotectedSession.onMarketData(
+        m15, h1, h4, 104.0, "unprotected");
+    assert(!unprotectedResult.acted);
+    assert(unprotectedResult.reason.find("no persisted protection") != std::string::npos);
+    assert(unprotectedExecution.openOrders().empty());
 
     research::Experiment experiment;
     experiment.id = "exp-1";
