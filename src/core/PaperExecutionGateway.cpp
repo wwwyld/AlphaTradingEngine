@@ -1,4 +1,5 @@
 #include "core/PaperExecutionGateway.h"
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 PaperExecutionGateway::PaperExecutionGateway(Execution& execution, double feeRate, double slippageBps)
