@@ -32,7 +32,7 @@ int main() {
  if(!BinanceMarkPriceSource::parseResponse(payload,"BTCUSDT",liveTick,parseError)) return 4;
  if(liveTick.symbol!="BTCUSDT" || std::abs(liveTick.markPrice-67234.50)>1e-9 ||
     std::abs(liveTick.fundingRate-0.0001)>1e-12 || liveTick.timestamp!="1797033600") return 5;
- if(BinanceMarkPriceSource::parseResponse(payload,"ETHUSDT",liveTick,parseError)) return 6;
+ if(BinanceMarkPriceSource::parseResponse(payload,"ETHUSDT",liveTick,parseError)) return 6;\n if(!BinanceMarkPriceSource::isFreshTimestamp("995",1000,10)) return 12;\n if(BinanceMarkPriceSource::isFreshTimestamp("989",1000,10)) return 13;\n if(BinanceMarkPriceSource::isFreshTimestamp("1003",1000,10)) return 14;\n if(BinanceMarkPriceSource::isFreshTimestamp("bad",1000,10)) return 15;
  if(BinanceMarkPriceSource::parseResponse(R"({"symbol":"BTCUSDT","markPrice":"NaN","lastFundingRate":"0","time":1797033600123})","BTCUSDT",liveTick,parseError)) return 7;
  BinanceMarkPriceSource invalidSymbol("ETHUSDT");
  if(invalidSymbol.start()) return 8;
