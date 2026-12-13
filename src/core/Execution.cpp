@@ -3,10 +3,11 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <sstream>
 
 Execution::Execution(const std::string& stateFilePath)
-    : stateFilePath(stateFilePath), nextOrderId(1), netPositionQty(0.0), avgEntryPriceOpen(0.0) {
+    : stateFilePath(stateFilePath), nextOrderId(1), netPositionQty(0.0), avgEntryPriceOpen(0.0), activeStopPriceOpen(0.0) {
     loadState();
 }
 
@@ -29,6 +30,7 @@ ExecutionReport Execution::submitOrder(const Signal& signal, const std::string& 
     rec.side = (signal.action == SignalAction::BUY) ? "BUY" : "SELL";
     rec.originalQty = signal.qty;
     rec.createdAt = timestamp;
+    rec.stopPrice = std::isfinite(signal.stopPrice) && signal.stopPrice > 0.0 ? signal.stopPrice : 0.0;
     rec.status = OrderStatus::NEW;
 
     orders[rec.orderId] = rec;
@@ -108,6 +110,19 @@ ExecutionReport Execution::onFill(long long orderId, double fillQty, double fill
         } else if ((oldPos > 0 && netPositionQty < 0) || (oldPos < 0 && netPositionQty > 0)) {
             avgEntryPriceOpen = fillPrice;
         }
+    }
+
+    if (netPositionQty == 0.0) {
+        activeStopPriceOpen = 0.0;
+    } else if (oldPos == 0.0 || oldPos * netPositionQty < 0.0) {
+        activeStopPriceOpen = order.stopPrice;
+    } else if (order.stopPrice > 0.0) {
+        if (netPositionQty > 0.0)
+            activeStopPriceOpen = activeStopPriceOpen > 0.0
+                ? std::max(activeStopPriceOpen, order.stopPrice) : order.stopPrice;
+        else
+            activeStopPriceOpen = activeStopPriceOpen > 0.0
+                ? std::min(activeStopPriceOpen, order.stopPrice) : order.stopPrice;
     }
 
     const double prevFilled = order.filledQty;
@@ -235,6 +250,10 @@ double Execution::avgEntryPrice() const {
     return avgEntryPriceOpen;
 }
 
+double Execution::activeStopPrice() const {
+    return activeStopPriceOpen;
+}
+
 std::vector<OrderRecord> Execution::openOrders() const {
     std::vector<OrderRecord> out;
     out.reserve(orders.size());
@@ -273,14 +292,16 @@ void Execution::loadState() {
     while (std::getline(ifs, line)) {
         if (line.rfind("META,", 0) == 0) {
             std::stringstream ss(line);
-            std::string tag, sid, sqty, sprice;
+            std::string tag, sid, sqty, sprice, sstop;
             std::getline(ss, tag, ',');
             std::getline(ss, sid, ',');
             std::getline(ss, sqty, ',');
             std::getline(ss, sprice, ',');
+            std::getline(ss, sstop, ',');
             nextOrderId = std::stoll(sid);
             netPositionQty = std::stod(sqty);
             avgEntryPriceOpen = std::stod(sprice);
+            activeStopPriceOpen = sstop.empty() ? 0.0 : std::stod(sstop);
             continue;
         }
         if (line.rfind("ORDER,", 0) == 0) {
@@ -299,7 +320,10 @@ void Execution::loadState() {
             std::getline(ss, ap, ',');
             std::getline(ss, status, ',');
             std::getline(ss, rec.createdAt, ',');
+            std::string stop;
+            std::getline(ss, stop, ',');
 
+            rec.stopPrice = stop.empty() ? 0.0 : std::stod(stop);
             rec.orderId = std::stoll(id);
             rec.originalQty = std::stod(oq);
             rec.filledQty = std::stod(fq);
@@ -319,7 +343,7 @@ void Execution::saveState() const {
     std::ofstream ofs(stateFilePath, std::ios::trunc);
     if (!ofs.is_open()) return;
 
-    ofs << "META," << nextOrderId << "," << netPositionQty << "," << avgEntryPriceOpen << "\n";
+    ofs << std::setprecision(17) << "META," << nextOrderId << "," << netPositionQty << "," << avgEntryPriceOpen << "," << activeStopPriceOpen << "\n";
     for (const auto& kv : orders) {
         const auto& o = kv.second;
         ofs << "ORDER,"
@@ -330,6 +354,7 @@ void Execution::saveState() const {
             << o.filledQty << ","
             << o.avgFillPrice << ","
             << statusToString(o.status) << ","
-            << o.createdAt << "\n";
+            << o.createdAt << ","
+            << o.stopPrice << "\n";
     }
 }
