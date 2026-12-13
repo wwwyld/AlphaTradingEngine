@@ -6,6 +6,7 @@
 #include "strategies/TrendPullbackBreakoutStrategy.h"
 #include "research/PostMortem.h"
 #include <chrono>
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -27,6 +28,15 @@ std::string circuitBreakerStatePath() { return envOr("ALPHA_CIRCUIT_BREAKER_STAT
 std::string riskStatePath() { return envOr("ALPHA_RISK_STATE_FILE","runtime/risk_state.dat"); }
 std::string eventStorePath() { return envOr("ALPHA_EVENT_STORE_FILE","runtime/events.journal"); }
 std::string postMortemReportPath() { return envOr("ALPHA_POST_MORTEM_REPORT_FILE","runtime/post_mortem/latest.txt"); }
+std::int64_t fundingNextFromAction(const std::string& action) {
+ const auto marker = action.find("next=");
+ if (marker == std::string::npos) return 0;
+ const auto begin = marker + 5;
+ const auto end = action.find("|", begin);
+ const auto token = action.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
+ try { std::size_t parsed=0; const auto value=std::stoll(token,&parsed); return parsed==token.size()?value:0; }
+ catch(const std::exception&) { return 0; }
+}
 std::int64_t epochSeconds(const std::string& value) {
  try { std::size_t n=0; auto t=std::stoll(value,&n); return n==value.size()?t:0; }
  catch(const std::exception&) { return 0; }
@@ -75,6 +85,8 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
    accountManager.markToMarket(storedEvent.symbol, storedEvent.price);
   }
   accountEventHandler.onEvent(storedEvent);
+  if (storedEvent.type == EventType::FUNDING)
+   lastNextFundingTimeMs = std::max(lastNextFundingTimeMs, fundingNextFromAction(storedEvent.action));
  }
  if (latestMark > 0.0) accountManager.markToMarket("BTCUSDT", latestMark);
  accountRecoveryConsistent = account::executionPositionMatchesLedger(
@@ -138,6 +150,47 @@ void Engine::run() {
   decorateEvent(marketEvent,"market_data","");
   eventBus.publish(marketEvent);
   accountManager.markToMarket(tick->symbol,tick->markPrice);
+  if (tick->nextFundingTimeMs > 0) {
+   const auto nextFunding = tick->nextFundingTimeMs;
+   if (lastNextFundingTimeMs == 0) {
+    Event checkpoint{EventType::FUNDING,tick->symbol,
+                     "CHECKPOINT|next=" + std::to_string(nextFunding),
+                     tick->markPrice,executionGateway->positionQty(),tick->timestamp};
+    decorateEvent(checkpoint,"funding",makeEventId(),strategy.get());
+    eventBus.publish(checkpoint);
+    lastNextFundingTimeMs = nextFunding;
+   } else if (nextFunding > lastNextFundingTimeMs) {
+    const double fundingPosition = executionGateway->positionQty();
+    const double cashAdjustment = -fundingPosition * tick->markPrice * tick->fundingRate;
+    Event fundingEvent{EventType::FUNDING,tick->symbol,
+       std::string(cashAdjustment < 0.0 ? "PAY|" : "RECEIVE|") +
+           "paidAt=" + std::to_string(lastNextFundingTimeMs) +
+           "|next=" + std::to_string(nextFunding),
+       tick->markPrice,fundingPosition,tick->timestamp};
+    if (std::abs(cashAdjustment) > 1e-12 && std::abs(fundingPosition) > 1e-12) {
+     fundingEvent.fee = std::abs(cashAdjustment);
+     decorateEvent(fundingEvent,"funding",makeEventId(),strategy.get());
+     eventBus.publish(fundingEvent);
+     riskManager->recordTradePnl(cashAdjustment);
+    } else {
+     fundingEvent.action = "CHECKPOINT|paidAt=" + std::to_string(lastNextFundingTimeMs) +
+                           "|next=" + std::to_string(nextFunding);
+     decorateEvent(fundingEvent,"funding",makeEventId(),strategy.get());
+     eventBus.publish(fundingEvent);
+    }
+    lastNextFundingTimeMs = nextFunding;
+    if (riskManager->isHalted()) {
+     circuitBreaker.halt(makeEventId(),"risk_limit_breached_by_funding_payment");
+     break;
+    }
+   } else if (nextFunding < lastNextFundingTimeMs) {
+    ErrorModel err{"market_data","FUNDING_SCHEDULE_REGRESSION",
+                   "exchange nextFundingTime moved backwards; paper engine halted","funding",false};
+    eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,0.0,tick->timestamp});
+    circuitBreaker.halt(makeEventId(),"funding_schedule_regression");
+    break;
+   }
+  }
   const double currentPosition = executionGateway->positionQty();
   if (isProtectiveStopTriggered(currentPosition, execution.activeStopPrice(), tick->markPrice)) {
    Signal exitSignal;
