@@ -29,7 +29,7 @@ int testPaperExecutionCosts(){
     if(fill.tradeEvent.type!=EventType::TRADE) return 1;
     if(std::abs(fill.tradeEvent.price-100.1)>1e-9) return 2;
     if(std::abs(fill.feePaid-0.01001)>1e-9) return 3;
-    if(std::abs(fill.tradeEvent.fee-0.1001)>1e-9) return 4;
+    if(std::abs(fill.tradeEvent.fee-0.01001)>1e-9) return 4;
     return 0;
 }
 int testRejectInvalidOrdersAndFills(){
