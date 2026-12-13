@@ -1,6 +1,7 @@
 #pragma once
 #include "core/Event.h"
 #include "core/Signal.h"
+#include <cmath>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -22,6 +23,7 @@ struct OrderRecord {
     double avgFillPrice = 0.0;
     OrderStatus status = OrderStatus::NEW;
     std::string createdAt;
+    double stopPrice = 0.0;
 };
 struct ExecutionReport {
     Event orderEvent;
@@ -44,6 +46,7 @@ public:
                                                     const std::string& timestamp);
     double positionQty() const;
     double avgEntryPrice() const;
+    double activeStopPrice() const;
     std::vector<OrderRecord> openOrders() const;
 private:
     void loadState();
@@ -54,5 +57,13 @@ private:
     long long nextOrderId;
     double netPositionQty;
     double avgEntryPriceOpen;
+    double activeStopPriceOpen;
     std::unordered_map<long long, OrderRecord> orders;
 };
+
+inline bool isProtectiveStopTriggered(double positionQty, double stopPrice, double markPrice) {
+    if (!std::isfinite(positionQty) || !std::isfinite(stopPrice) ||
+        !std::isfinite(markPrice) || positionQty == 0.0 || stopPrice <= 0.0 || markPrice <= 0.0)
+        return false;
+    return positionQty > 0.0 ? markPrice <= stopPrice : markPrice >= stopPrice;
+}
