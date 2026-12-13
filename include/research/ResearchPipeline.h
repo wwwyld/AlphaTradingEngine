@@ -9,7 +9,7 @@
 
 namespace research {
 
-struct FactorObservation {
+struct ExperimentObservation {
     std::string symbol;
     std::string factor;
     double value = 0.0;
@@ -19,7 +19,7 @@ struct FactorObservation {
 struct Experiment {
     std::string id;
     std::string hypothesis;
-    std::vector<FactorObservation> observations;
+    std::vector<ExperimentObservation> observations;
 };
 
 struct ExperimentResult {
@@ -47,13 +47,9 @@ public:
         double maxDrawdown = 0.0;
 
         for (const auto& observation : experiment.observations) {
-            if (!std::isfinite(observation.value)) return result;
-
+            if (!std::isfinite(observation.value) || observation.value <= -1.0) return result;
             sum += observation.value;
             if (observation.value > 0.0) ++wins;
-
-            // Treat value as a simple return and compound equity. This avoids
-            // the invalid "drawdown from zero" produced by cumulative returns.
             equity *= (1.0 + observation.value);
             peak = std::max(peak, equity);
             if (peak > std::numeric_limits<double>::epsilon()) {
