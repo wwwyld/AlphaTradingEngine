@@ -5,8 +5,9 @@
 #include "core/BinanceMultiTimeframeMarketDataSource.h"
 #include "utils/Logger.h"
 #include <iostream>
+#include <csignal>
 #include <memory>
-int main(int argc, char** argv) {
+namespace {\nEngine* activeEngine = nullptr;\nvoid handleStopSignal(int) { if (activeEngine) activeEngine->requestStop(); }\n}\n\nint main(int argc, char** argv) {
     std::string profile = "default";
     std::string marketSource = "csv";
     RunMode runMode = RunMode::PAPER;
