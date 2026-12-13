@@ -114,11 +114,13 @@ void Engine::run() {
   decorateEvent(marketEvent,"market_data","");
   eventBus.publish(marketEvent);
   auto signalOpt=strategy->onMarketData(*tick); if(!signalOpt) continue;
-  const auto& signal=*signalOpt;
+  auto signal=*signalOpt;
+  const auto decision=riskManager->evaluateSized(signal,tick->markPrice,executionGateway->positionQty(),
+                                                 accountManager.account().equity,now);
+  if(decision.approved) signal.qty=decision.quantity;
   Event signalEvent{EventType::SIGNAL,signal.symbol,actionName(signal.action),tick->markPrice,signal.qty,tick->timestamp};
   decorateEvent(signalEvent,"strategy",makeEventId(),strategy.get());
   eventBus.publish(signalEvent);
-  const auto decision=riskManager->evaluate(signal,tick->markPrice,executionGateway->positionQty(),now);
   if(!decision.approved) {
    ++engineMetrics.riskRejections;
    ErrorModel err{"risk","RISK_REJECT",decision.reason,"market-data",false};
