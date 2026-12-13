@@ -172,6 +172,9 @@ void Engine::runPaperMarketData()
 
         const auto result = session.onMarketData(
             snapshot.m15, snapshot.h1, snapshot.h4, snapshot.markPrice, timestamp);
+        // Normalize the ledger mark after a fill so checkpoint equity/PnL use
+        // the exchange mark price, not the simulated slippage-adjusted fill.
+        accountManager.markToMarket("BTCUSDT", snapshot.markPrice);
         if (result.acted) {
             const std::string action = result.entered ? "PAPER_ENTRY" : "PAPER_EXIT";
             eventBus.publish({EventType::ORDER, "BTCUSDT", action,
@@ -227,6 +230,7 @@ void Engine::runPaperMarketData()
         nextCheckpoint.targetPrice = sessionState.targetPrice;
         nextCheckpoint.lastEntrySignalTime = sessionState.lastEntrySignalTime;
         nextCheckpoint.lastMarkTime = snapshot.serverTimeMs;
+        nextCheckpoint.lastMarkPrice = snapshot.markPrice;
         if (!stateStore.save(nextCheckpoint, stateError)) {
             eventBus.publish({EventType::RISK, "BTCUSDT",
                               "PAPER_CHECKPOINT_FAILED|reason=" + stateError,
