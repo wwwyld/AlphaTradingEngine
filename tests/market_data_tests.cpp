@@ -1,4 +1,5 @@
 #include "core/BinanceMarkPriceSource.h"
+#include "core/BinanceMultiTimeframeMarketDataSource.h"
 #include "core/CsvMarketDataSource.h"
 #include "core/Engine.h"
 
