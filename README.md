@@ -9,7 +9,7 @@ account, exchange connectivity, research, and simulation components.
 > **Under development; not approved for production trading.** The current supported
 > runtime uses file-backed replay data in PAPER mode with a 100 USDT starting paper
 > balance. LIVE_TRADE is rejected by the engine. Do not use real funds. The current
-> strategy and risk model are not yet approved for live-market paper operation.
+> 15m/1h/4h strategy and equity-aware risk sizing are under validation; live-market PAPER execution remains blocked pending fee/slippage, account-ledger and recovery tests.
 
 ## Requirements
 - CMake 3.16+
