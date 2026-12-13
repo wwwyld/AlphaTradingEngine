@@ -32,7 +32,17 @@ cp config/market_data.csv.example config/market_data.csv
 ./build/binance_trader --market-source=binance-mtf --run-mode=shadow
 ```
 
-## 24-hour paper soak\n\nRun live public Binance data with simulated fills for 24 hours, then request a graceful shutdown and write the post-mortem report:\n\n```sh\nDURATION_SECONDS=86400 ./scripts/run-paper-soak.sh\n```\n\nThe script keeps execution, event, risk and circuit-breaker state under `runtime/paper-soak/` and writes the process log under `logs/paper-soak/`.\n\n## Configuration
+## 24-hour paper soak
+
+Run live public Binance data with simulated fills for 24 hours, then request a graceful shutdown and write the post-mortem report:
+
+```sh
+DURATION_SECONDS=86400 ./scripts/run-paper-soak.sh
+```
+
+The script keeps execution, event, risk and circuit-breaker state under `runtime/paper-soak/` and writes the process log under `logs/paper-soak/`.
+
+## Configuration
 - Risk: config/risk.conf or config/<profile>/risk.conf.
 - Strategy: config/strategy.conf or config/<profile>/strategy.conf.
 - Replay input: config/market_data.csv; override with ALPHA_MARKET_DATA_FILE.
