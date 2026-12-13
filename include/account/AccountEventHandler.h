@@ -18,7 +18,7 @@ public:
 
     void onEvent(const ::Event& event)
     {
-        if (event.type != EventType::TRADE || event.qty <= 0.0 || event.price < 0.0) return;
+        if (event.type != EventType::TRADE || event.qty <= 0.0 || event.price <= 0.0) return;
         account_.onFill(toFillEvent(event));
     }
 
