@@ -71,7 +71,7 @@ int testExecutionLedgerMismatchDetection() {
     std::remove(executionPath.c_str());
     Execution execution(executionPath);
     Signal buy;
-    buy.symbol="BTCUSDT"; buy.action=SignalAction::BUY; buy.qty=0.001;
+    buy.symbol="BTCUSDT"; buy.action=SignalAction::BUY; buy.qty=0.001; buy.stopPrice=66000.0;
     const auto submitted=execution.submitOrder(buy,"1797033600");
     const auto fill=execution.onFill(submitted.orderId,0.001,67000.0,"1797033601");
     account::AccountManager emptyLedger(100.0);
@@ -111,14 +111,14 @@ int testPaperRoundTripSoakAndJournalReplay() {
     for(int i=0;i<roundTrips;++i) {
         const std::string timestamp=std::to_string(1797033600+i*2);
         Signal buy;
-        buy.symbol="BTCUSDT"; buy.action=SignalAction::BUY; buy.qty=quantity;
+        buy.symbol="BTCUSDT"; buy.action=SignalAction::BUY; buy.qty=quantity; buy.stopPrice=66000.0;
         const auto buyOrder=gateway.submit(buy,timestamp,"soak-buy");
         const auto buyFill=gateway.fill(buyOrder.orderId,quantity,67000.0,timestamp);
         if(buyFill.tradeEvent.type!=EventType::TRADE || buyFill.feePaid<=0.0) return 1;
         bus.publish(buyFill.tradeEvent);
 
         Signal sell;
-        sell.symbol="BTCUSDT"; sell.action=SignalAction::SELL; sell.qty=quantity;
+        sell.symbol="BTCUSDT"; sell.action=SignalAction::SELL; sell.qty=quantity; sell.stopPrice=68000.0;
         const auto sellOrder=gateway.submit(sell,timestamp,"soak-sell");
         const auto sellFill=gateway.fill(sellOrder.orderId,quantity,67020.0,timestamp);
         if(sellFill.tradeEvent.type!=EventType::TRADE || sellFill.feePaid<=0.0) return 2;
