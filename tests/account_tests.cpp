@@ -69,7 +69,8 @@ int testPaperAccountStartsAt100AndParsesExecutionSide() {
     if (!position || !closeTo(position->quantity, 0.001)) return 1;
     if (!closeTo(manager.account().cash, 35.0)) return 2;
     if (!closeTo(manager.account().equity, 100.0)) return 3;
-    if (!closeTo(manager.account().available, 100.0)) return 4;
+    if (!closeTo(manager.account().margin, 65.0)) return 4;
+    if (!closeTo(manager.account().available, 35.0)) return 5;
     return 0;
 }
 
