@@ -22,4 +22,7 @@ struct Event {
 
     std::string timestamp;
     double fee = 0.0;
+    // True when the component producing this event has already applied the fill
+    // to the account ledger. Subscribers must treat it as telemetry, not a new fill.
+    bool accountApplied = false;
 };
