@@ -48,7 +48,7 @@ jobs:
       - name: Scan repository history
         run: |
           set +e
-          docker run --rm -v "$PWD:/path" -v "$RUNNER_TEMP:/reports" zricethezav/gitleaks:v8.24.2 detect --source=/path --report-format json --report-path=/reports/gitleaks.json --redact --exit-code 1
+          docker run --rm -v "$PWD:/path" -v "$RUNNER_TEMP:/reports" zricethezav/gitleaks:v8.24.2 detect --source=/path --config=/path/.gitleaks.toml --report-format json --report-path=/reports/gitleaks.json --redact --exit-code 1
           scan_status=$?
           python3 - <<'PY'
           import json, os
