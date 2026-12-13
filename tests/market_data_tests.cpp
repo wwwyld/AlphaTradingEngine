@@ -35,16 +35,16 @@ int main() {
     std::remove(path.c_str());
 
     const std::string payload =
-        R"({"symbol":"BTCUSDT","markPrice":"67234.50","lastFundingRate":"0.00010000","time":1797033600123})";
+        R"({"symbol":"BTCUSDT","markPrice":"67234.50","lastFundingRate":"0.00010000","time":1797033600123,"nextFundingTime":1797062400000})";
     MarketData liveTick;
     std::string parseError;
     if (!BinanceMarkPriceSource::parseResponse(payload, "BTCUSDT", liveTick, parseError)) return 4;
     if (liveTick.symbol != "BTCUSDT" || std::abs(liveTick.markPrice - 67234.50) > 1e-9 ||
         std::abs(liveTick.fundingRate - 0.0001) > 1e-12 ||
-        liveTick.timestamp != "1797033600") return 5;
+        liveTick.timestamp != "1797033600" || liveTick.nextFundingTimeMs != 1797062400000) return 5;
     if (BinanceMarkPriceSource::parseResponse(payload, "ETHUSDT", liveTick, parseError)) return 6;
     if (BinanceMarkPriceSource::parseResponse(
-            R"({"symbol":"BTCUSDT","markPrice":"NaN","lastFundingRate":"0","time":1797033600123})",
+            R"({"symbol":"BTCUSDT","markPrice":"NaN","lastFundingRate":"0","time":1797033600123,"nextFundingTime":1797062400000})",
             "BTCUSDT", liveTick, parseError)) return 7;
 
     if (!BinanceMarkPriceSource::isFreshTimestamp("995", 1000, 10)) return 8;
