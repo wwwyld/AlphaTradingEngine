@@ -45,6 +45,9 @@ int main(int argc, char** argv) {
     if (marketSource == "binance-rest") {
         source = std::make_unique<BinanceMarkPriceSource>("BTCUSDT");
         std::cout << "Starting Binance BTCUSDT mark-price polling in SHADOW mode; no orders will be submitted.\n";
+    } else if (marketSource == "binance-mtf") {
+        source = std::make_unique<BinanceMultiTimeframeMarketDataSource>("BTCUSDT");
+        std::cout << "Starting Binance BTCUSDT 15m/1h/4h closed-candle feed in SHADOW mode; no orders will be submitted.\n";
     }
     Engine engine(profile, runMode, std::move(source));
     Logger logger;
