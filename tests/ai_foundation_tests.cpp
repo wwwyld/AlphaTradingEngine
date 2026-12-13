@@ -85,6 +85,7 @@ int main()
     account::AccountManager sessionAccount(100.0);
     Execution sessionExecution("test_paper_session_state.csv");
     execution::PaperSessionConfig paperConfig;
+    paperConfig.strategy = strategyConfig;
     paperConfig.sizing.quantityStep = 0.0001;
     paperConfig.sizing.minQuantity = 0.0001;
     execution::PaperTradingSession paperSession(sessionAccount, sessionExecution, paperConfig);
