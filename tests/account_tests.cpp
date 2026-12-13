@@ -84,6 +84,8 @@ int testExecutionTradeEventDirections(){
     bus.publish(fundingReceive);
     if(!closeTo(manager.account().cash,7049.65)) return 7;
     if(!closeTo(manager.pnl().fundingNet,-0.15)) return 8;
+    if(!closeTo(manager.pnl().totalPnL(),199.65)) return 9;
+    if(!closeTo(manager.account().equity,10199.65)) return 10;
     return 0;
 }
 }
