@@ -10,7 +10,7 @@ bool parseFiniteDouble(const std::string& text, double& value) {
     if (text.empty()) return false;
     char* end = nullptr;
     value = std::strtod(text.c_str(), &end);
-    return end != text.c_str() && end != nullptr && *end == '\\0' && std::isfinite(value);
+    return end != text.c_str() && end != nullptr && *end == '\0' && std::isfinite(value);
 }
 }
 BinanceMarkPriceSource::BinanceMarkPriceSource(std::string symbol, std::chrono::milliseconds pollInterval)
