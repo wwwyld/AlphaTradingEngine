@@ -92,6 +92,8 @@ void Engine::writePostMortemReport() const {
  output.flush();
  if(!output) throw std::runtime_error("cannot persist post-mortem report");
 }
+void Engine::requestStop() noexcept { stopRequested.store(true, std::memory_order_relaxed); }
+
 void Engine::run() {
  ScopeExit postMortemOnExit([this] { writePostMortemReport(); });
  if (!accountRecoveryConsistent) {
