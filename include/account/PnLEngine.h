@@ -37,7 +37,7 @@ public:
                       double price)
     {
         const Position* position = positions.get(symbol);
-        if (position == nullptr) return;
+        if (position == nullptr) { unrealizedPnL = 0.0; return; }
         unrealizedPnL = position->quantity * (price - position->averagePrice);
     }
 
