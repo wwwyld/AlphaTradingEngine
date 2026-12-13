@@ -6,6 +6,7 @@
 #include "core/ErrorModel.h"
 #include "exchange/FuturesAPI.h"
 #include "exchange/KlineParser.h"
+#include "exchange/KlineParser.h"
 #include "exchange/BinanceUserStream.h"
 #include "strategies/FundingRateStrategy.h"
 #include "utils/Signer.h"
@@ -312,6 +313,19 @@ int testKlineParsingAndValidation() {
     return 0;
 }
 
+int testKlineParsingAndValidation() {
+    const std::string raw = R"([[1000,"65000.0","65100.0","64900.0","65050.0","12.5",1999],[2000,"65050.0","65200.0","65000.0","65150.0","9.0",2999]])";
+    const auto series = exchange::parseBinanceKlines("BTCUSDT", "15m", raw);
+    if (!series.isValid() || series.candles.size() != 2) return 1;
+    if (series.candles[0].openTimeMs != 1000 || series.candles[1].closeTimeMs != 2999) return 2;
+    if (std::fabs(series.candles[0].volume - 12.5) > 1e-12) return 3;
+    const auto malformed = exchange::parseBinanceKlines("BTCUSDT", "15m", R"([[1000,"65000","64900","65100","65050","12.5",1999]])");
+    if (malformed.isValid()) return 4;
+    const auto unordered = exchange::parseBinanceKlines("BTCUSDT", "15m", R"([[2000,"65000","65100","64900","65050","12.5",2999],[1000,"65050","65200","65000","65150","9.0",3999]])");
+    if (unordered.isValid()) return 5;
+    return 0;
+}
+
 int testExchangeReportParsing() {
     FuturesAPI api("k", "s");
     const std::string raw = R"({"orderId":42,"symbol":"BTCUSDT","side":"BUY","executedQty":"0.250","avgPrice":"65010.5","status":"PARTIALLY_FILLED"})";
@@ -415,6 +429,10 @@ int main() {
     }
     if (int rc = testBufferedReplayOrderingDuringSwitch(); rc != 0) {
         std::cerr << "testBufferedReplayOrderingDuringSwitch failed: " << rc << "\n";
+        return rc;
+    }
+    if (int rc = testKlineParsingAndValidation(); rc != 0) {
+        std::cerr << "testKlineParsingAndValidation failed: " << rc << "\n";
         return rc;
     }
     if (int rc = testKlineParsingAndValidation(); rc != 0) {
