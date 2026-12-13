@@ -33,6 +33,20 @@ int testPaperBrokerFeesSlippageAndOneXCap() {
 
     const auto rejected = execution::PaperBroker{}.execute(engine, manager, buy, 65000.0, "t2", config);
     if (rejected.approved || rejected.reason != "paper order exceeds available 1x equity") return 8;
+
+    Signal invalid = buy;
+    invalid.qty = 0.0;
+    const auto invalidResult = execution::PaperBroker{}.execute(
+        engine, manager, invalid, 65000.0, "invalid", config);
+    if (invalidResult.approved || invalidResult.reason != "invalid paper order or execution configuration") return 9;
+
+    // An unresolved order blocks any subsequent paper order to prevent duplicate exposure.
+    Execution pendingEngine("test_paper_pending_state.csv");
+    pendingEngine.submitOrder(buy, "pending", "paper-test");
+    const auto blocked = execution::PaperBroker{}.execute(
+        pendingEngine, manager, buy, 65000.0, "blocked", config);
+    if (blocked.approved || blocked.reason != "paper execution has an unresolved open order") return 10;
+    if (pendingEngine.openOrders().size() != 1) return 11;
     return 0;
 }
 
