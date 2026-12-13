@@ -75,6 +75,7 @@ int testRiskManager() {
 
 int testExecutionStateMachineAndRecovery() {
     const std::string statePath = "test_execution_state.csv";
+    std::filesystem::remove(statePath);
     {
         Execution exec(statePath);
 
@@ -112,6 +113,19 @@ int testExecutionStateMachineAndRecovery() {
         auto ev2 = recovered.reconcileWithExchangeReports(unknown, "2026-04-27");
         if (ev2.empty() || ev2[0].type != EventType::RISK) return 9;
     }
+
+    {
+        std::ofstream corrupt(statePath, std::ios::trunc);
+        corrupt << "BROKEN,TRUNCATED\\n";
+    }
+    bool rejectedCorruptJournal = false;
+    try {
+        Execution invalid(statePath);
+    } catch (const std::runtime_error&) {
+        rejectedCorruptJournal = true;
+    }
+    std::filesystem::remove(statePath);
+    if (!rejectedCorruptJournal) return 10;
 
     return 0;
 }
