@@ -52,6 +52,27 @@ int testTradeEventBridge() {
     return 0;
 }
 
+int testPaperAccountStartsAt100AndParsesExecutionSide() {
+    account::AccountManager manager(100.0);
+    EventBus bus;
+    account::AccountEventHandler handler(bus, manager);
+
+    Event trade;
+    trade.type = EventType::TRADE;
+    trade.symbol = "BTCUSDT";
+    trade.action = "BUY|id=7";
+    trade.price = 65000.0;
+    trade.qty = 0.001;
+    bus.publish(trade);
+
+    const auto* position = manager.positions().get("BTCUSDT");
+    if (!position || !closeTo(position->quantity, 0.001)) return 1;
+    if (!closeTo(manager.account().cash, 35.0)) return 2;
+    if (!closeTo(manager.account().equity, 100.0)) return 3;
+    if (!closeTo(manager.account().available, 100.0)) return 4;
+    return 0;
+}
+
 int testOnePercentRiskAndOneXLeverage() {
     risk::PositionSizingConfig config;
     config.quantityStep = 0.001;
@@ -98,6 +119,12 @@ int main() {
     if (bridgeResult != 0) {
         std::cerr << "trade event bridge test failed: " << bridgeResult << '\n';
         return bridgeResult;
+    }
+
+    const int paperAccountResult = testPaperAccountStartsAt100AndParsesExecutionSide();
+    if (paperAccountResult != 0) {
+        std::cerr << "paper account bridge test failed: " << paperAccountResult << '\\n';
+        return 30 + paperAccountResult;
     }
 
     const int sizingResult = testOnePercentRiskAndOneXLeverage();
