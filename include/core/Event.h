@@ -5,7 +5,7 @@
 #include <string>
 
 enum class EventType {
-    MARKET, SIGNAL, ORDER, TRADE, RISK, RESEARCH, DECISION
+    MARKET, SIGNAL, ORDER, TRADE, RISK, RESEARCH, DECISION, FUNDING
 };
 
 inline std::string makeEventId() {
