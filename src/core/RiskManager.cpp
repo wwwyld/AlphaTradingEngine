@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iomanip>
 #include <stdexcept>
+#include <utility>
 
 RiskManager::RiskManager(RiskConfig config, std::string stateFilePath)
     : config(config), consecutiveLosses(0), dailyPnl(0.0), halted(false),
