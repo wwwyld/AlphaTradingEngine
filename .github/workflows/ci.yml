@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, feature/paper-account-baseline-100usdt, feat/multitimeframe-strategy-risk-sizing, feat/paper-costs-ledger-recovery, feat/paper-soak-risk-recovery]
+    branches: [main, feature/paper-account-baseline-100usdt, feat/multitimeframe-strategy-risk-sizing, feat/paper-costs-ledger-recovery, feat/paper-soak-risk-recovery, feat/paper-protective-stops]
   pull_request:
     branches: [main, feature/paper-account-baseline-100usdt]
   workflow_dispatch:
