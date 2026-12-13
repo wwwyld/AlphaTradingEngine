@@ -6,6 +6,7 @@
 #include "research/ResearchPipeline.h"
 #include "research/RiskEvaluator.h"
 #include "research/StrategyEvaluator.h"
+#include "research/TrendPullbackBreakoutStrategy.h"
 #include "research/StrategyRegistry.h"
 #include "research/WalkForwardEngine.h"
 #include "simulation/AgentTrader.h"
@@ -32,6 +33,41 @@ int main()
     const auto nextTask = scheduler.next();
     assert(nextTask.has_value());
     assert(nextTask->id == "task-2");
+
+    research::TrendPullbackBreakoutConfig strategyConfig;
+    strategyConfig.trendFastEma = 2;
+    strategyConfig.trendSlowEma = 3;
+    strategyConfig.pullbackEma = 2;
+    strategyConfig.atrPeriod = 2;
+    strategyConfig.pullbackLookback = 2;
+    strategyConfig.breakoutLookback = 2;
+    strategyConfig.atrStopMultiplier = 1.5;
+    strategyConfig.rewardRisk = 2.0;
+    strategyConfig.minAtrPercent = 0.0;
+
+    market::KlineSeries m15{"BTCUSDT", "15m", {
+        {1000, 1999, 100.0, 101.0, 99.0, 100.0, 1.0},
+        {2000, 2999, 100.0, 103.0, 99.0, 102.0, 1.0},
+        {3000, 3999, 102.0, 103.0, 100.0, 101.0, 1.0},
+        {4000, 4999, 101.0, 103.0, 101.0, 102.0, 1.0},
+        {5000, 5999, 102.0, 102.0, 100.0, 101.0, 1.0},
+        {6000, 6999, 102.0, 105.0, 101.0, 104.0, 1.0}
+    }};
+    market::KlineSeries h1{"BTCUSDT", "1h", {
+        {1000, 1999, 99.0, 101.0, 98.0, 100.0, 1.0},
+        {2000, 2999, 100.0, 102.0, 99.0, 101.0, 1.0},
+        {3000, 3999, 101.0, 103.0, 100.0, 102.0, 1.0},
+        {4000, 4999, 102.0, 104.0, 101.0, 103.0, 1.0},
+        {5000, 5999, 103.0, 105.0, 102.0, 104.0, 1.0}
+    }};
+    market::KlineSeries h4 = h1;
+    h4.interval = "4h";
+    const auto signals = research::TrendPullbackBreakoutStrategy(strategyConfig).generate(m15, h1, h4);
+    assert(signals.size() == m15.candles.size());
+    assert(signals.back().valid);
+    assert(signals.back().side == research::TradeSide::Long);
+    assert(signals.back().stopPrice > 0.0 && signals.back().stopPrice < m15.candles.back().close);
+    assert(signals.back().targetPrice > m15.candles.back().close);
 
     research::Experiment experiment;
     experiment.id = "exp-1";
