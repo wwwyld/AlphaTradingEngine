@@ -164,6 +164,11 @@ int testOnePercentRiskAndOneXLeverage() {
     if (leverageCapped.leverage > 1.0 + 1e-9) return 7;
     if (leverageCapped.leverage < 0.95) return 8;
     if (leverageCapped.estimatedTotalLoss > leverageCapped.riskBudget + 1e-9) return 9;
+
+    const auto shortSized = risk::calculatePositionSize(100.0, 65000.0, 66000.0, false, config);
+    if (!shortSized.approved) return 11;
+    if (shortSized.estimatedTotalLoss > shortSized.riskBudget + 1e-9) return 12;
+    if (shortSized.leverage > 1.0 + 1e-9) return 13;
     return 0;
 }
 
