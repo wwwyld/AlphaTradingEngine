@@ -6,6 +6,7 @@
 #include "core/ErrorModel.h"
 #include "exchange/FuturesAPI.h"
 #include "exchange/KlineParser.h"
+#include "exchange/BinanceMarketDataFeed.h"
 #include "exchange/SymbolFilters.h"
 #include "exchange/BinanceUserStream.h"
 #include "strategies/FundingRateStrategy.h"
@@ -322,6 +323,23 @@ int testKlineParsingAndValidation() {
     return 0;
 }
 
+int testMarketSnapshotValidation() {
+    exchange::BinanceMarketSnapshot snapshot;
+    snapshot.serverTimeMs = 5000;
+    snapshot.markPrice = 65000.0;
+    const std::string raw = R"([[1000,"65000","65100","64900","65050","12.5",1999],[2000,"65050","65200","65000","65150","9.0",2999]])";
+    snapshot.m15 = exchange::retainClosedKlines(
+        exchange::parseBinanceKlines("BTCUSDT", "15m", raw), 5000);
+    snapshot.h1 = exchange::retainClosedKlines(
+        exchange::parseBinanceKlines("BTCUSDT", "1h", raw), 5000);
+    snapshot.h4 = exchange::retainClosedKlines(
+        exchange::parseBinanceKlines("BTCUSDT", "4h", raw), 5000);
+    if (!snapshot.isValid()) return 1;
+    snapshot.markPrice = 0.0;
+    if (snapshot.isValid()) return 2;
+    return 0;
+}
+
 int testExchangeSymbolFiltersAndMarkPrice() {
     const std::string info = R"({"symbols":[{"symbol":"ETHUSDT","filters":[{"filterType":"LOT_SIZE","minQty":"0.01","stepSize":"0.01"}]},{"symbol":"BTCUSDT","filters":[{"filterType":"PRICE_FILTER","tickSize":"0.10"},{"filterType":"LOT_SIZE","minQty":"0.001","stepSize":"0.001"}]}]})";
     const auto filters = exchange::parseSymbolFilters(info, "BTCUSDT");
@@ -442,6 +460,10 @@ int main() {
     }
     if (int rc = testKlineParsingAndValidation(); rc != 0) {
         std::cerr << "testKlineParsingAndValidation failed: " << rc << "\n";
+        return rc;
+    }
+    if (int rc = testMarketSnapshotValidation(); rc != 0) {
+        std::cerr << "testMarketSnapshotValidation failed: " << rc << "\\n";
         return rc;
     }
     if (int rc = testExchangeSymbolFiltersAndMarkPrice(); rc != 0) {
