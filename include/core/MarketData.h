@@ -21,4 +21,5 @@ struct MarketData {
     std::vector<Candle> candles15m;
     std::vector<Candle> candles1h;
     std::vector<Candle> candles4h;
+    std::int64_t nextFundingTimeMs = 0;
 };
