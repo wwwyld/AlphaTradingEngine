@@ -83,7 +83,7 @@ public:
             return result;
         }
 
-        const auto candidates = strategy_.generate(m15, h1, h4);
+        if (m15.candles.back().closeTimeMs <= lastEntrySignalTime_) {\n            result.reason = "15m candle already evaluated";\n            return result;\n        }\n        lastEntrySignalTime_ = m15.candles.back().closeTimeMs;\n        const auto candidates = strategy_.generate(m15, h1, h4);
         if (candidates.empty() || !candidates.back().valid) {
             result.reason = "no closed-candle strategy signal";
             return result;
@@ -120,7 +120,7 @@ private:
     PaperBroker broker_;
     bool protectionActive_ = false;
     double stopPrice_ = 0.0;
-    double targetPrice_ = 0.0;
+    double targetPrice_ = 0.0;\n    std::int64_t lastEntrySignalTime_ = -1;
 };
 
 } // namespace execution
