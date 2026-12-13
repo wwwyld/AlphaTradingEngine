@@ -42,6 +42,7 @@ add_test(NAME core_tests COMMAND core_tests)
 add_executable(ai_foundation_tests
   tests/ai_foundation_tests.cpp
   src/organization/TaskScheduler.cpp
+  src/research/TrendPullbackBreakoutStrategy.cpp
 )
 target_include_directories(ai_foundation_tests PRIVATE include)
 add_test(NAME ai_foundation_tests COMMAND ai_foundation_tests)
