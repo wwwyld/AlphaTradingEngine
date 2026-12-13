@@ -98,7 +98,7 @@ int testExecutionStateMachineAndRecovery() {
     {
         Execution exec(statePath);
 
-        Signal buy{"BTCUSDT", SignalAction::BUY, 1.0, 1.0, ""};
+        Signal buy{"BTCUSDT", SignalAction::BUY, 1.0, 1.0, "", 90.0};
         auto newOrder = exec.submitOrder(buy, "2026-04-27");
         if (newOrder.orderStatus != OrderStatus::NEW) return 1;
 
