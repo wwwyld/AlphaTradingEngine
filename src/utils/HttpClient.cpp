@@ -25,6 +25,9 @@ std::string HttpClient::request(const std::string& method,
     }
 
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 5000L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 10000L);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeCallback);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, curlHeaders);
@@ -38,7 +41,9 @@ std::string HttpClient::request(const std::string& method,
     }
 
     const auto rc = curl_easy_perform(curl);
-    if (rc != CURLE_OK) {
+    long httpStatus = 0;
+    if (rc == CURLE_OK) curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &httpStatus);
+    if (rc != CURLE_OK || httpStatus < 200 || httpStatus >= 300) {
         response.clear();
     }
 
