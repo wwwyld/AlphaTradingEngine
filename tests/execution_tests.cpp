@@ -100,7 +100,7 @@ int main(){
     const int stopResult=testProtectiveStopPersistenceAndTrigger();
     if(stopResult!=0){std::cerr<<"protective stop test failed: "<<stopResult<<std::endl;return 10+stopResult;}
     const int paperCostResult=testPaperExecutionCosts();
-    if(paperCostResult!=0){std::cerr<<"paper execution cost test failed: "<<paperCostResult<<'\n';return 10+paperCostResult;}
+    if(paperCostResult!=0){std::cerr<<"paper execution cost test failed: "<<paperCostResult<<'\n';return 20+paperCostResult;}
     const int validationResult=testRejectInvalidOrdersAndFills();
     if(validationResult!=0){std::cerr<<"order validation test failed: "<<validationResult<<'\n';return 20+validationResult;}
     std::cout<<"execution tests passed\n";
