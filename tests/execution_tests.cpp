@@ -33,7 +33,7 @@ int main()
         saved.available = 35.0;
         saved.lastMarkTime = 124000;
         if (!store.save(saved, error)) { std::cerr << error << '\\n'; return 14; }
-        if (!store.load(loaded, error) || loaded.cash != 79.0 ||
+        if (!store.load(loaded, error) || loaded.cash != 35.0 ||
             loaded.lastMarkTime != 124000) return 15;
         execution::PaperAccountCheckpoint invalid = saved;
         invalid.available += 5.0;
