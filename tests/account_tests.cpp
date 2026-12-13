@@ -176,6 +176,36 @@ int testPaperAccountStartsAt100AndParsesExecutionSide() {
     return 0;
 }
 
+int testAlreadyAppliedPaperTradeIsNotBookedTwice() {
+    account::AccountManager manager(100.0);
+    EventBus bus;
+    account::AccountEventHandler handler(bus, manager);
+
+    account::FillEvent fill;
+    fill.symbol = "BTCUSDT";
+    fill.quantity = 0.001;
+    fill.price = 65000.0;
+    fill.isBuy = true;
+    fill.fee = 0.0325;
+    manager.onFill(fill);
+
+    Event telemetry;
+    telemetry.type = EventType::TRADE;
+    telemetry.symbol = "BTCUSDT";
+    telemetry.action = "PAPER_ENTRY";
+    telemetry.price = 65000.0;
+    telemetry.qty = 0.001;
+    telemetry.fee = 0.0325;
+    telemetry.accountApplied = true;
+    bus.publish(telemetry);
+
+    const auto* position = manager.positions().get("BTCUSDT");
+    if (!position || !closeTo(position->quantity, 0.001)) return 1;
+    if (!closeTo(manager.account().cash, 34.9675)) return 2;
+    if (!closeTo(manager.pnl().totalFees, 0.0325)) return 3;
+    return 0;
+}
+
 int testOnePercentRiskAndOneXLeverage() {
     risk::PositionSizingConfig config;
     config.quantityStep = 0.0001;
@@ -252,6 +282,12 @@ int main() {
     if (paperAccountResult != 0) {
         std::cerr << "paper account bridge test failed: " << paperAccountResult << '\n';
         return 30 + paperAccountResult;
+    }
+
+    const int alreadyAppliedResult = testAlreadyAppliedPaperTradeIsNotBookedTwice();
+    if (alreadyAppliedResult != 0) {
+        std::cerr << "already-applied paper trade test failed: " << alreadyAppliedResult << '\\n';
+        return 70 + alreadyAppliedResult;
     }
 
     const int sizingResult = testOnePercentRiskAndOneXLeverage();
