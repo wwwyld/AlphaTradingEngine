@@ -4,7 +4,6 @@
 #include "core/PaperExecutionGateway.h"
 #include "core/RiskConfigLoader.h"
 #include "strategies/TrendPullbackBreakoutStrategy.h"
-#include "strategies/StrategyConfigLoader.h"
 #include "research/PostMortem.h"
 #include <chrono>
 #include <cstdlib>
@@ -58,8 +57,7 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
  std::unique_ptr<IExecutionGateway> gateway,std::unique_ptr<Strategy> strategyImpl,
  std::unique_ptr<IRiskManager> riskImpl)
  : profile(std::move(profile)),runMode(runMode),
-   strategy(strategyImpl?std::move(strategyImpl):std::make_unique<FundingRateStrategy>(
-       StrategyConfigLoader::loadFromProfile(this->profile,FundingRateStrategyConfig{},configRoot()))),
+   strategy(strategyImpl?std::move(strategyImpl):std::make_unique<TrendPullbackBreakoutStrategy>()),
    riskManager(riskImpl?std::move(riskImpl):std::make_unique<RiskManager>(
        RiskConfigLoader::loadFromProfile(this->profile,RiskConfig{},configRoot()))),
    execution(executionStatePath()),
