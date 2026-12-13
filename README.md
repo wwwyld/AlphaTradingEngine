@@ -7,8 +7,9 @@ A modular C++17 trading-engine research project. It contains strategy, risk, exe
 account, exchange connectivity, research, and simulation components.
 
 > **Under development; not approved for production trading.** The current supported
-> runtime uses file-backed replay data in PAPER mode. LIVE_TRADE is rejected by the
-> engine. Do not use real funds.
+> runtime uses file-backed replay data in PAPER mode with a 100 USDT starting paper
+> balance. LIVE_TRADE is rejected by the engine. Do not use real funds. The current
+> strategy and risk model are not yet approved for live-market paper operation.
 
 ## Requirements
 - CMake 3.16+
