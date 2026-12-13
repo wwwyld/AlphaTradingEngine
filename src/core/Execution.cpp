@@ -366,7 +366,9 @@ void Execution::loadState() {
     }
     if (!input.eof()) throw std::runtime_error("execution_state_read_failed");
     if (!sawMeta) throw std::runtime_error("execution_state_missing_meta");
-    if (loadedNextOrderId <= (loadedOrders.empty() ? 0 : loadedOrders.rbegin()->first))
+    long long maxOrderId = 0;
+    for (const auto& item : loadedOrders) maxOrderId = std::max(maxOrderId, item.first);
+    if (loadedNextOrderId <= maxOrderId)
         throw std::runtime_error("execution_state_next_order_id_not_monotonic");
     if (std::abs(loadedPositionQty) <= 1e-12) {
         if (std::abs(loadedEntryPrice) > 1e-12 || std::abs(loadedStopPrice) > 1e-12)
