@@ -9,6 +9,7 @@
 #include "core/Metrics.h"
 #include "core/RunMode.h"
 #include "account/AccountEventHandler.h"
+#include "account/AccountRecovery.h"
 #include "account/AccountManager.h"
 #include "core/Strategy.h"
 #include <memory>
