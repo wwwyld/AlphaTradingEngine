@@ -21,8 +21,8 @@ Engine::Engine(std::string profile, RunMode runMode)
                  ReplayGuard("runtime/replay_guard.log"),
                  [this](const std::string& key) { return futuresApi.keepAliveListenKey(key); },
                  [this]() { return futuresApi.startUserDataStream(); }),
-      accountManager(0.0),
-      accountEventHandler(accountManager) {}
+      accountManager(100.0),
+      accountEventHandler(eventBus, accountManager) {}
 
 bool Engine::checkIdempotency(const std::string& clientOrderId) {
     if (submittedClientOrderIds.find(clientOrderId) != submittedClientOrderIds.end()) return false;
