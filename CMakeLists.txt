@@ -50,6 +50,7 @@ add_test(NAME ai_foundation_tests COMMAND ai_foundation_tests)
 add_executable(account_tests
   tests/account_tests.cpp
   src/core/EventBus.cpp
+  src/core/Execution.cpp
 )
 target_include_directories(account_tests PRIVATE include)
 add_test(NAME account_tests COMMAND account_tests)
