@@ -70,6 +70,10 @@ int main(int argc, char** argv) {
         std::cout << "[event] type=" << static_cast<int>(e.type) << " symbol=" << e.symbol
                   << " action=" << e.action << " price=" << e.price << " qty=" << e.qty << "\n";
     });
+    activeEngine = &engine;
+    std::signal(SIGINT, handleStopSignal);
+    std::signal(SIGTERM, handleStopSignal);
     engine.run();
+    activeEngine = nullptr;
     return 0;
 }
