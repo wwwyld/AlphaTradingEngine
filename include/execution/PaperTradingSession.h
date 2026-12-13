@@ -7,6 +7,7 @@
 #include "research/TrendPullbackBreakoutStrategy.h"
 
 #include <cmath>
+#include <cstdint>
 #include <string>
 
 namespace execution {
@@ -15,6 +16,13 @@ struct PaperSessionConfig {
     research::TrendPullbackBreakoutConfig strategy;
     risk::PositionSizingConfig sizing;
     PaperExecutionConfig execution;
+};
+
+struct PaperSessionCheckpointState {
+    bool protectionActive = false;
+    double stopPrice = 0.0;
+    double targetPrice = 0.0;
+    std::int64_t lastEntrySignalTime = -1;
 };
 
 struct PaperSessionResult {
@@ -116,6 +124,23 @@ public:
         result.fee = fill.fee;
         result.reason = "risk-sized paper entry completed";
         return result;
+    }
+
+    PaperSessionCheckpointState checkpointState() const {
+        return {protectionActive_, stopPrice_, targetPrice_, lastEntrySignalTime_};
+    }
+
+    bool restoreCheckpointState(const PaperSessionCheckpointState& state, double positionQty) {
+        if (!std::isfinite(state.stopPrice) || !std::isfinite(state.targetPrice)) return false;
+        const bool hasPosition = std::abs(positionQty) > 1e-12;
+        if (hasPosition && (!state.protectionActive || state.stopPrice <= 0.0 || state.targetPrice <= 0.0))
+            return false;
+        if (!hasPosition && state.protectionActive) return false;
+        protectionActive_ = state.protectionActive;
+        stopPrice_ = state.stopPrice;
+        targetPrice_ = state.targetPrice;
+        lastEntrySignalTime_ = state.lastEntrySignalTime;
+        return true;
     }
 
 private:
