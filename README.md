@@ -7,8 +7,9 @@ A modular C++17 trading-engine research project. It contains strategy, risk, exe
 account, exchange connectivity, research, and simulation components.
 
 > **Under development; not approved for production trading.** The current supported
-> runtime uses file-backed replay data in PAPER mode. LIVE_TRADE is rejected by the
-> engine. Do not use real funds.
+> runtime uses file-backed replay data in PAPER mode with a 100 USDT starting paper
+> balance. LIVE_TRADE is rejected by the engine. Do not use real funds. The current
+> strategy and risk model are not yet approved for live-market paper operation.
 
 ## Requirements
 - CMake 3.16+
@@ -35,7 +36,7 @@ cp config/market_data.csv.example config/market_data.csv
 - CSV columns: symbol,mark_price,funding_rate,timestamp (Unix epoch seconds).
 - Never commit API keys, secrets, or wallet material.
 
-See docs/ARCHITECTURE.md, docs/CONFIGURATION.md, docs/POST_MORTEM.md, docs/DEPLOYMENT.md,
+See docs/REALTIME_MARKET_DATA.md, docs/ARCHITECTURE.md, docs/CONFIGURATION.md, docs/POST_MORTEM.md, docs/DEPLOYMENT.md,
 docs/TESTING.md, SECURITY.md, CONTRIBUTING.md, and CHANGELOG.md.
 
 ## Run modes

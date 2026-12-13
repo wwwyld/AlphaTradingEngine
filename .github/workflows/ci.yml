@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/paper-account-baseline-100usdt]
   pull_request:
     branches: [main]
   workflow_dispatch:
