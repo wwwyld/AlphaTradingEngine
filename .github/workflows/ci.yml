@@ -22,6 +22,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate paper soak script
+        run: bash -n scripts/run-paper-soak.sh
+
       - name: Install dependencies
         run: |
           sudo apt-get update
