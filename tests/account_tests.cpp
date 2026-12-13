@@ -2,6 +2,7 @@
 #include "account/AccountManager.h"
 #include "account/FillEvent.h"
 #include "execution/PaperBroker.h"
+#include "execution/PaperTradingSession.h"
 #include "core/PositionSizer.h"
 
 #include <cmath>
@@ -206,6 +207,49 @@ int testAlreadyAppliedPaperTradeIsNotBookedTwice() {
     return 0;
 }
 
+int testAccountLedgerRestore() {
+    account::AccountManager manager(100.0);
+    account::Account restored;
+    restored.cash = 80.0;
+    restored.equity = 81.0;
+    restored.margin = 65.0;
+    restored.available = 16.0;
+    account::Position position;
+    position.symbol = "BTCUSDT";
+    position.quantity = 0.001;
+    position.averagePrice = 65000.0;
+    position.unrealizedPnL = 1.0;
+    if (!manager.restoreState(restored, position, 2.0, 1.0, 0.5)) return 1;
+    const auto* loaded = manager.positions().get("BTCUSDT");
+    if (!loaded || !closeTo(loaded->quantity, 0.001) || !closeTo(loaded->averagePrice, 65000.0)) return 2;
+    if (!closeTo(manager.account().cash, 80.0) || !closeTo(manager.account().equity, 81.0)) return 3;
+    if (!closeTo(manager.pnl().realizedPnL, 2.0) ||
+        !closeTo(manager.pnl().unrealizedPnL, 1.0) ||
+        !closeTo(manager.pnl().totalFees, 0.5)) return 4;
+    account::Position invalid = position;
+    invalid.symbol = "ETHUSDT";
+    if (manager.restoreState(restored, invalid, 2.0, 1.0, 0.5)) return 5;
+    return 0;
+}
+
+int testPaperSessionProtectionRestore() {
+    account::AccountManager manager(100.0);
+    Execution engine("test_paper_session_restore_state.csv");
+    execution::PaperTradingSession session(manager, engine);
+    execution::PaperSessionCheckpointState protectedState;
+    protectedState.protectionActive = true;
+    protectedState.stopPrice = 64000.0;
+    protectedState.targetPrice = 67000.0;
+    protectedState.lastEntrySignalTime = 123456;
+    if (!session.restoreCheckpointState(protectedState, 0.001)) return 1;
+    const auto roundTrip = session.checkpointState();
+    if (!roundTrip.protectionActive || !closeTo(roundTrip.stopPrice, 64000.0) ||
+        !closeTo(roundTrip.targetPrice, 67000.0) ||
+        roundTrip.lastEntrySignalTime != 123456) return 2;
+    if (session.restoreCheckpointState({}, 0.001)) return 3;
+    return 0;
+}
+
 int testOnePercentRiskAndOneXLeverage() {
     risk::PositionSizingConfig config;
     config.quantityStep = 0.0001;
@@ -288,6 +332,17 @@ int main() {
     if (alreadyAppliedResult != 0) {
         std::cerr << "already-applied paper trade test failed: " << alreadyAppliedResult << '\n';
         return 70 + alreadyAppliedResult;
+    }
+
+    const int restoreResult = testAccountLedgerRestore();
+    if (restoreResult != 0) {
+        std::cerr << "account ledger restore test failed: " << restoreResult << '\\n';
+        return 80 + restoreResult;
+    }
+    const int sessionRestoreResult = testPaperSessionProtectionRestore();
+    if (sessionRestoreResult != 0) {
+        std::cerr << "paper session restore test failed: " << sessionRestoreResult << '\\n';
+        return 90 + sessionRestoreResult;
     }
 
     const int sizingResult = testOnePercentRiskAndOneXLeverage();
