@@ -286,7 +286,7 @@ int main() {
 
     const int alreadyAppliedResult = testAlreadyAppliedPaperTradeIsNotBookedTwice();
     if (alreadyAppliedResult != 0) {
-        std::cerr << "already-applied paper trade test failed: " << alreadyAppliedResult << '\\n';
+        std::cerr << "already-applied paper trade test failed: " << alreadyAppliedResult << '\n';
         return 70 + alreadyAppliedResult;
     }
 
