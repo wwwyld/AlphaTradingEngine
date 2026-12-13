@@ -21,4 +21,5 @@ struct Event {
     double qty = 0.0;
 
     std::string timestamp;
+    double fee = 0.0;
 };
