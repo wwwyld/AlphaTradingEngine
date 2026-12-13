@@ -22,6 +22,7 @@ public:
                  std::unique_ptr<IRiskManager> riskManager=nullptr);
  void run();
  EngineMetrics metrics() const { return engineMetrics; }
+ const account::Account& accountSnapshot() const { return accountManager.account(); }
  EventBus eventBus;
 private:
  void writePostMortemReport() const;
