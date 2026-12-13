@@ -104,9 +104,9 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
      riskManager->recordTradePnl(realizedDelta - feeDelta);
     } else if (storedEvent.type == EventType::FUNDING) {
      if (storedEvent.action.rfind("PAY|", 0) == 0)
-      riskManager->recordTradePnl(-storedEvent.fee);
+      riskManager->recordCashflowPnl(-storedEvent.fee);
      else if (storedEvent.action.rfind("RECEIVE|", 0) == 0)
-      riskManager->recordTradePnl(storedEvent.fee);
+      riskManager->recordCashflowPnl(storedEvent.fee);
     }
    }
   }
@@ -196,7 +196,7 @@ void Engine::run() {
      fundingEvent.fee = std::abs(cashAdjustment);
      decorateEvent(fundingEvent,"funding",makeEventId(),strategy.get());
      eventBus.publish(fundingEvent);
-     riskManager->recordTradePnl(cashAdjustment);
+     riskManager->recordCashflowPnl(cashAdjustment);
     } else {
      fundingEvent.action = "CHECKPOINT|paidAt=" + std::to_string(lastNextFundingTimeMs) +
                            "|next=" + std::to_string(nextFunding);
