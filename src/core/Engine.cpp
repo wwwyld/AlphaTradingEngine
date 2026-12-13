@@ -79,7 +79,8 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
  if (latestMark > 0.0) accountManager.markToMarket("BTCUSDT", latestMark);
  accountRecoveryConsistent = account::executionPositionMatchesLedger(
      accountManager, execution, "BTCUSDT", 1e-8) &&
-     account::executionPositionHasProtectiveStop(execution, 1e-8);
+     account::executionPositionHasProtectiveStop(execution, 1e-8) &&
+     account::executionHasNoPendingOrders(execution);
 }
 void Engine::writePostMortemReport() const {
  const auto report=research::PostMortemEngine{}.analyze(eventStore.readAll());
@@ -149,6 +150,7 @@ void Engine::run() {
     ErrorModel err{"execution","PROTECTIVE_STOP_SUBMIT_FAILED",
                    "protective stop exit order was rejected","protective-stop",false};
     eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,exitSignal.qty,tick->timestamp});
+    circuitBreaker.halt(makeEventId(),"protective_stop_submit_failed");
     break;
    }
    decorateEvent(exitOrder.orderEvent,"execution",stopEvent.correlationId,strategy.get());
@@ -158,6 +160,7 @@ void Engine::run() {
     ErrorModel err{"execution","PROTECTIVE_STOP_FILL_FAILED",
                    "protective stop exit could not be confirmed; engine halted","protective-stop",false};
     eventBus.publish({EventType::RISK,tick->symbol,err.toAction(),tick->markPrice,exitSignal.qty,tick->timestamp});
+    circuitBreaker.halt(makeEventId(),"protective_stop_fill_failed");
     break;
    }
    decorateEvent(exitFill.orderEvent,"execution",stopEvent.correlationId,strategy.get());
