@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <vector>
 
 FuturesAPI::FuturesAPI(std::string apiKey, std::string secretKey)
     : apiKey(std::move(apiKey)), secretKey(std::move(secretKey)) {}
