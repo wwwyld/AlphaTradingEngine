@@ -275,6 +275,7 @@ std::string Execution::statusToString(OrderStatus s) {
 }
 
 OrderStatus Execution::statusFromString(const std::string& s) {
+    if (s == "NEW") return OrderStatus::NEW;
     if (s == "PARTIALLY_FILLED") return OrderStatus::PARTIALLY_FILLED;
     if (s == "FILLED") return OrderStatus::FILLED;
     if (s == "CANCELED") return OrderStatus::CANCELED;
