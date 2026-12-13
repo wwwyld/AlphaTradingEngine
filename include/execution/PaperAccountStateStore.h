@@ -8,6 +8,12 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace execution {
 
@@ -55,10 +61,23 @@ public:
             out.flush();
             if (!out.good()) { error = "checkpoint write/flush failed"; return false; }
         }
-        // Never remove the previous checkpoint as a fallback: if the platform
-        // cannot atomically replace it, retain the old file and fail closed.
+#ifdef _WIN32
+        // Replace the destination atomically on Windows without deleting the
+        // last known-good checkpoint first.
+        if (!MoveFileExW(temp.c_str(), target.c_str(),
+                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+            error = "atomic checkpoint replacement failed; previous state retained; win32_error=" +
+                    std::to_string(GetLastError());
+            return false;
+        }
+#else
+        // POSIX rename atomically replaces an existing destination on the same filesystem.
         std::filesystem::rename(temp, target, ec);
-        if (ec) { error = "atomic checkpoint rename failed; previous state retained: " + ec.message(); return false; }
+        if (ec) {
+            error = "atomic checkpoint rename failed; previous state retained: " + ec.message();
+            return false;
+        }
+#endif
         error.clear();
         return true;
     }
