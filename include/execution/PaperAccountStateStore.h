@@ -211,9 +211,12 @@ private:
             const auto mismatch = [](double actual, double expected) {
                 return std::abs(actual - expected) > 1e-8 * (1.0 + std::abs(expected));
             };
+            const double pnlReconciledEquity =
+                100.0 + s.realizedPnL + s.unrealizedPnL - s.totalFees;
             if (mismatch(s.equity, expectedEquity) ||
                 mismatch(s.margin, expectedMargin) ||
-                mismatch(s.unrealizedPnL, expectedUnrealized)) {
+                mismatch(s.unrealizedPnL, expectedUnrealized) ||
+                mismatch(s.equity, pnlReconciledEquity)) {
                 error = "checkpoint account values do not reconcile to its last mark";
                 return false;
             }
