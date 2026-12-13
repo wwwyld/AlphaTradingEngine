@@ -19,6 +19,7 @@ public:
  RiskDecision evaluateSized(const Signal& signal,double currentPrice,double currentPositionQty,
                              double equity,std::int64_t nowEpochSec) override;
  void recordTradePnl(double realizedPnl) override;
+ void recordCashflowPnl(double cashflowPnl) override;
  void beginDailyReplay(std::int64_t nowEpochSec) override;
  void resetDaily() override;
  bool isHalted() const override;
