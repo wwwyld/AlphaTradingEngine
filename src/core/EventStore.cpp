@@ -10,7 +10,7 @@
 namespace {
 int eventTypeToInt(EventType type) { return static_cast<int>(type); }
 EventType eventTypeFromInt(int value) {
-    if (value < static_cast<int>(EventType::MARKET) || value > static_cast<int>(EventType::DECISION))
+    if (value < static_cast<int>(EventType::MARKET) || value > static_cast<int>(EventType::FUNDING))
         throw std::runtime_error("event journal contains unknown event type");
     return static_cast<EventType>(value);
 }
