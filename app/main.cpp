@@ -2,6 +2,7 @@
 #include "core/Engine.h"
 #include "core/RunMode.h"
 #include "core/BinanceMarkPriceSource.h"
+#include "core/BinanceMultiTimeframeMarketDataSource.h"
 #include "utils/Logger.h"
 #include <iostream>
 #include <memory>
@@ -26,10 +27,10 @@ int main(int argc, char** argv) {
             runMode = parsed.value();
         }
     }
-    if (marketSource != "csv" && marketSource != "binance-rest") {
-        std::cerr << "invalid market source (expected: csv|binance-rest)\n"; return 2;
+    if (marketSource != "csv" && marketSource != "binance-rest" && marketSource != "binance-mtf") {
+        std::cerr << "invalid market source (expected: csv|binance-rest|binance-mtf)\n"; return 2;
     }
-    if (marketSource == "binance-rest" && runMode != RunMode::SHADOW) {
+    if ((marketSource == "binance-rest" || marketSource == "binance-mtf") && runMode != RunMode::SHADOW) {
         std::cerr << "binance-rest is currently shadow-only; PAPER is blocked until the BTCUSDT multi-timeframe strategy and risk sizing are integrated\n";
         return 2;
     }
