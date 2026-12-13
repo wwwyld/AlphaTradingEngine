@@ -56,6 +56,36 @@ int testRiskStatePersistsAndRollsDaily() {
     return 0;
 }
 
+int testDailyRiskStateRebuiltFromJournal() {
+    const std::string path="test_risk_rebuild_state.dat";
+    std::filesystem::remove(path);
+    RiskConfig config;
+    config.maxDailyLoss=2.0;
+    config.maxConsecutiveLosses=2;
+    const std::int64_t day=300*86400+10;
+    {
+        RiskManager original(config,path);
+        original.beginDailyReplay(day);
+        original.recordTradePnl(-1.25);
+        if(!closeTo(original.dailyPnlSnapshot(),-1.25)) return 1;
+    }
+    {
+        RiskManager recovered(config,path);
+        if(!closeTo(recovered.dailyPnlSnapshot(),-1.25)) return 2;
+        recovered.beginDailyReplay(day+86400);
+        if(!closeTo(recovered.dailyPnlSnapshot(),0.0) ||
+           recovered.consecutiveLossesSnapshot()!=0 || recovered.isHalted()) return 3;
+        recovered.recordTradePnl(-0.5);
+    }
+    {
+        RiskManager recovered(config,path);
+        if(!closeTo(recovered.dailyPnlSnapshot(),-0.5) ||
+           recovered.consecutiveLossesSnapshot()!=1) return 4;
+    }
+    std::filesystem::remove(path);
+    return 0;
+}
+
 int testCorruptRiskStateFailsClosed() {
     const std::string path="test_risk_state_corrupt.dat";
     { std::ofstream out(path,std::ios::trunc); out<<"broken-state\n"; }
@@ -159,6 +189,9 @@ int testPaperRoundTripSoakAndJournalReplay() {
 int main() {
     if(const int rc=testRiskStatePersistsAndRollsDaily();rc!=0) {
         std::cerr<<"risk state persistence test failed: "<<rc<<"\n"; return rc;
+    }
+    if(const int rc=testDailyRiskStateRebuiltFromJournal();rc!=0) {
+        std::cerr<<"daily risk journal rebuild test failed: "<<rc<<"\n"; return 5+rc;
     }
     if(const int rc=testCorruptRiskStateFailsClosed();rc!=0) {
         std::cerr<<"corrupt risk state test failed: "<<rc<<"\n"; return 10+rc;
