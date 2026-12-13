@@ -13,6 +13,7 @@
 #include "account/AccountManager.h"
 #include "core/Strategy.h"
 #include <memory>
+#include <atomic>
 #include <string>
 class Engine {
 public:
@@ -40,4 +41,5 @@ private:
  account::AccountManager accountManager;
  account::AccountEventHandler accountEventHandler;
  bool accountRecoveryConsistent = true;
+ std::atomic<bool> stopRequested{false};
 };
