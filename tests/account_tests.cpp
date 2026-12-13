@@ -336,12 +336,12 @@ int main() {
 
     const int restoreResult = testAccountLedgerRestore();
     if (restoreResult != 0) {
-        std::cerr << "account ledger restore test failed: " << restoreResult << '\\n';
+        std::cerr << "account ledger restore test failed: " << restoreResult << '\n';
         return 80 + restoreResult;
     }
     const int sessionRestoreResult = testPaperSessionProtectionRestore();
     if (sessionRestoreResult != 0) {
-        std::cerr << "paper session restore test failed: " << sessionRestoreResult << '\\n';
+        std::cerr << "paper session restore test failed: " << sessionRestoreResult << '\n';
         return 90 + sessionRestoreResult;
     }
 
