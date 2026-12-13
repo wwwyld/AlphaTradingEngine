@@ -4,15 +4,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-
-enum class OrderStatus {
-    NEW,
-    PARTIALLY_FILLED,
-    FILLED,
-    CANCELED,
-    REJECTED
-};
-
+enum class OrderStatus { NEW, PARTIALLY_FILLED, FILLED, CANCELED, REJECTED };
 struct ExchangeOrderReport {
     long long orderId = 0;
     std::string symbol;
@@ -21,7 +13,6 @@ struct ExchangeOrderReport {
     double avgFillPrice = 0.0;
     OrderStatus status = OrderStatus::NEW;
 };
-
 struct OrderRecord {
     long long orderId = 0;
     std::string symbol;
@@ -32,7 +23,6 @@ struct OrderRecord {
     OrderStatus status = OrderStatus::NEW;
     std::string createdAt;
 };
-
 struct ExecutionReport {
     Event orderEvent;
     Event tradeEvent;
@@ -41,29 +31,25 @@ struct ExecutionReport {
     double avgEntryPriceAfter = 0.0;
     long long orderId = 0;
     OrderStatus orderStatus = OrderStatus::NEW;
+    double feePaid = 0.0;
 };
-
 class Execution {
 public:
     explicit Execution(const std::string& stateFilePath = "runtime/execution_state.csv");
-
     ExecutionReport submitOrder(const Signal& signal, const std::string& timestamp, const std::string& traceId = "");
     ExecutionReport onFill(long long orderId, double fillQty, double fillPrice, const std::string& timestamp);
     Event cancelOrder(long long orderId, const std::string& timestamp);
     Event rejectOrder(long long orderId, const std::string& reason, const std::string& timestamp);
     std::vector<Event> reconcileWithExchangeReports(const std::vector<ExchangeOrderReport>& reports,
                                                     const std::string& timestamp);
-
     double positionQty() const;
     double avgEntryPrice() const;
     std::vector<OrderRecord> openOrders() const;
-
 private:
     void loadState();
     void saveState() const;
     static std::string statusToString(OrderStatus s);
     static OrderStatus statusFromString(const std::string& s);
-
     std::string stateFilePath;
     long long nextOrderId;
     double netPositionQty;
