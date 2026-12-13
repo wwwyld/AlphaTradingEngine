@@ -6,7 +6,7 @@
 A modular C++17 trading-engine research project. It contains strategy, risk, execution,
 account, exchange connectivity, research, and simulation components.
 
-> **Under development; not approved for production trading.** The engine supports a 100 USDT paper account, live public Binance 15m/1h/4h market data in PAPER mode, 1% equity risk sizing, a 1x exposure cap, modeled fees/slippage, persisted daily risk state and protective-stop exits. LIVE_TRADE is rejected. Do not use real funds. A 24-hour soak on the user's own host and final crash-window reconciliation tests remain before routine paper operation.
+> **Under development; not approved for production trading.** The engine supports a 100 USDT paper account, live public Binance 15m/1h/4h market data in PAPER mode, 1% equity risk sizing, a 1x exposure cap, modeled fees/slippage, funding cashflows, persisted daily risk state and protective-stop exits. LIVE_TRADE is rejected. Do not use real funds. A 24-hour soak on the user's own host and final crash-window reconciliation tests remain before routine paper operation.
 
 ## Requirements
 - CMake 3.16+
