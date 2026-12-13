@@ -3,8 +3,7 @@
 #include "core/ErrorModel.h"
 #include "core/PaperExecutionGateway.h"
 #include "core/RiskConfigLoader.h"
-#include "strategies/FundingRateStrategy.h"
-#include "strategies/StrategyConfigLoader.h"
+#include "strategies/TrendPullbackBreakoutStrategy.h"
 #include "research/PostMortem.h"
 #include <chrono>
 #include <cstdlib>
@@ -58,8 +57,7 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
  std::unique_ptr<IExecutionGateway> gateway,std::unique_ptr<Strategy> strategyImpl,
  std::unique_ptr<IRiskManager> riskImpl)
  : profile(std::move(profile)),runMode(runMode),
-   strategy(strategyImpl?std::move(strategyImpl):std::make_unique<FundingRateStrategy>(
-       StrategyConfigLoader::loadFromProfile(this->profile,FundingRateStrategyConfig{},configRoot()))),
+   strategy(strategyImpl?std::move(strategyImpl):std::make_unique<TrendPullbackBreakoutStrategy>()),
    riskManager(riskImpl?std::move(riskImpl):std::make_unique<RiskManager>(
        RiskConfigLoader::loadFromProfile(this->profile,RiskConfig{},configRoot()))),
    execution(executionStatePath()),
@@ -114,11 +112,13 @@ void Engine::run() {
   decorateEvent(marketEvent,"market_data","");
   eventBus.publish(marketEvent);
   auto signalOpt=strategy->onMarketData(*tick); if(!signalOpt) continue;
-  const auto& signal=*signalOpt;
+  auto signal=*signalOpt;
+  const auto decision=riskManager->evaluateSized(signal,tick->markPrice,executionGateway->positionQty(),
+                                                 accountManager.account().equity,now);
+  if(decision.approved) signal.qty=decision.quantity;
   Event signalEvent{EventType::SIGNAL,signal.symbol,actionName(signal.action),tick->markPrice,signal.qty,tick->timestamp};
   decorateEvent(signalEvent,"strategy",makeEventId(),strategy.get());
   eventBus.publish(signalEvent);
-  const auto decision=riskManager->evaluate(signal,tick->markPrice,executionGateway->positionQty(),now);
   if(!decision.approved) {
    ++engineMetrics.riskRejections;
    ErrorModel err{"risk","RISK_REJECT",decision.reason,"market-data",false};
