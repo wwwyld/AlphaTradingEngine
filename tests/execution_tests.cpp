@@ -1,9 +1,34 @@
 #include "execution/OrderManager.h"
+#include "execution/PaperAccountStateStore.h"
+
+#include <cstdio>
+#include <cmath>
+#include <fstream>
 
 #include <iostream>
 
 int main()
 {
+    {
+        const std::string checkpointPath = "test_paper_account_checkpoint.csv";
+        std::remove(checkpointPath.c_str());
+        execution::PaperAccountStateStore store(checkpointPath);
+        execution::PaperAccountCheckpoint saved;
+        saved.cash = 80.0; saved.equity = 101.25; saved.margin = 65.0; saved.available = 36.25;
+        saved.positionQty = 0.001; saved.averagePrice = 65000.0;
+        saved.realizedPnL = 1.0; saved.unrealizedPnL = 0.25; saved.totalFees = 0.5;
+        saved.protectionActive = true; saved.stopPrice = 64000.0; saved.targetPrice = 67000.0;
+        saved.lastEntrySignalTime = 123456; saved.lastMarkTime = 123999;
+        std::string error;
+        if (!store.save(saved, error)) { std::cerr << error << "\\n"; return 10; }
+        execution::PaperAccountCheckpoint loaded;
+        if (!store.load(loaded, error)) { std::cerr << error << "\\n"; return 11; }
+        if (loaded.positionQty != saved.positionQty || loaded.stopPrice != saved.stopPrice ||
+            loaded.lastEntrySignalTime != saved.lastEntrySignalTime || loaded.totalFees != saved.totalFees) return 12;
+        { std::ofstream corrupt(checkpointPath, std::ios::app); corrupt << "BROKEN"; }
+        if (store.load(loaded, error)) return 13;
+        std::remove(checkpointPath.c_str());
+    }
     execution::OrderManager manager;
 
     execution::Order order;
