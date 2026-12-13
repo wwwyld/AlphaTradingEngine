@@ -27,7 +27,7 @@ public:
         positionManager_.onFill(fill);
         markToMarket(fill.symbol, fill.price);
     }
-    void markToMarket(const std::string& symbol, double price) {
+    void applyCashAdjustment(double adjustment) {\n        if (!std::isfinite(adjustment)) return;\n        account_.cash += adjustment;\n        account_.equity += adjustment;\n        account_.available = account_.equity - account_.margin;\n        pnlEngine_.recordFunding(adjustment);\n    }\n    void markToMarket(const std::string& symbol, double price) {
         const Position* position = positionManager_.get(symbol);
         if (position == nullptr) {
             account_.equity = account_.cash;
