@@ -16,6 +16,9 @@ public:
 
     static bool parseKlines(const std::string& json, std::vector<Candle>& candles,
                             std::string& error);
+    static bool hasRecentClosedCandle(const std::vector<Candle>& candles,
+                                      std::int64_t nowMs, std::int64_t intervalMs,
+                                      std::int64_t graceMs = 30000);
 private:
     bool fetchInterval(const std::string& interval, std::vector<Candle>& candles);
     std::string symbol_;
