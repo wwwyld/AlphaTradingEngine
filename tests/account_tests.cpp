@@ -53,6 +53,8 @@ int testTradeEventBridge() {
 
 int testOnePercentRiskAndOneXLeverage() {
     risk::PositionSizingConfig config;
+    config.quantityStep = 0.001;
+    config.minQuantity = 0.001;
     const auto sized = risk::calculatePositionSize(100.0, 65000.0, 64000.0, true, config);
     if (!sized.approved) return 1;
     if (!closeTo(sized.riskBudget, 1.0)) return 2;
@@ -60,21 +62,25 @@ int testOnePercentRiskAndOneXLeverage() {
     if (!closeTo(sized.estimatedStopLoss, 1.0)) return 4;
     if (sized.leverage > 1.0 + 1e-9) return 5;
 
-    const auto leverageCapped = risk::calculatePositionSize(100.0, 65000.0, 64900.0, true, config);
+    const auto leverageCapped = risk::calculatePositionSize(200.0, 65000.0, 64900.0, true, config);
     if (!leverageCapped.approved) return 6;
     if (leverageCapped.leverage > 1.0 + 1e-9) return 7;
-    if (leverageCapped.leverage < 0.99) return 8;
+    if (leverageCapped.leverage < 0.95) return 8;
     if (leverageCapped.estimatedStopLoss > 1.0 + 1e-9) return 9;
     return 0;
 }
 
 int testPositionSizerRejectsInvalidStopsAndInputs() {
-    if (risk::calculatePositionSize(100.0, 65000.0, 65100.0, true).approved) return 1;
-    if (risk::calculatePositionSize(100.0, 65000.0, 64900.0, false).approved) return 2;
-    if (risk::calculatePositionSize(0.0, 65000.0, 64000.0, true).approved) return 3;
-    risk::PositionSizingConfig coarse;
+    risk::PositionSizingConfig config;
+    config.quantityStep = 0.001;
+    config.minQuantity = 0.001;
+    if (risk::calculatePositionSize(100.0, 65000.0, 65100.0, true, config).approved) return 1;
+    if (risk::calculatePositionSize(100.0, 65000.0, 64900.0, false, config).approved) return 2;
+    if (risk::calculatePositionSize(0.0, 65000.0, 64000.0, true, config).approved) return 3;
+    if (risk::calculatePositionSize(100.0, 65000.0, 64000.0, true).approved) return 4;
+    risk::PositionSizingConfig coarse = config;
     coarse.quantityStep = 0.01;
-    if (risk::calculatePositionSize(100.0, 65000.0, 64999.0, true, coarse).approved) return 4;
+    if (risk::calculatePositionSize(100.0, 65000.0, 64999.0, true, coarse).approved) return 5;
     return 0;
 }
 
