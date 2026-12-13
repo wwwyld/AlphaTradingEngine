@@ -1,0 +1,126 @@
+#pragma once
+
+#include "account/AccountManager.h"
+#include "core/PositionSizer.h"
+#include "execution/PaperBroker.h"
+#include "research/SignalAdapter.h"
+#include "research/TrendPullbackBreakoutStrategy.h"
+
+#include <cmath>
+#include <string>
+
+namespace execution {
+
+struct PaperSessionConfig {
+    risk::PositionSizingConfig sizing;
+    PaperExecutionConfig execution;
+};
+
+struct PaperSessionResult {
+    bool acted = false;
+    bool entered = false;
+    bool exited = false;
+    double quantity = 0.0;
+    double fillPrice = 0.0;
+    double fee = 0.0;
+    std::string reason;
+};
+
+class PaperTradingSession {
+public:
+    PaperTradingSession(account::AccountManager& account,
+                        Execution& execution,
+                        PaperSessionConfig config = {})
+        : account_(account), execution_(execution), config_(config) {}
+
+    PaperSessionResult onMarketData(const market::KlineSeries& m15,
+                                    const market::KlineSeries& h1,
+                                    const market::KlineSeries& h4,
+                                    double markPrice,
+                                    const std::string& timestamp) {
+        PaperSessionResult result;
+        if (!m15.isValid() || !h1.isValid() || !h4.isValid() ||
+            m15.symbol != "BTCUSDT" || h1.symbol != "BTCUSDT" ||
+            h4.symbol != "BTCUSDT" || !std::isfinite(markPrice) || markPrice <= 0.0) {
+            result.reason = "invalid market data; paper session fail-closed";
+            return result;
+        }
+
+        account_.markToMarket("BTCUSDT", markPrice);
+        const auto* position = account_.positions().get("BTCUSDT");
+        const double currentQty = position == nullptr ? 0.0 : position->quantity;
+
+        if (std::abs(currentQty) > 1e-12) {
+            if (!protectionActive_) {
+                result.reason = "open position has no persisted protection; manual review required";
+                return result;
+            }
+            const bool longPosition = currentQty > 0.0;
+            const bool stopHit = longPosition ? markPrice <= stopPrice_ : markPrice >= stopPrice_;
+            const bool targetHit = longPosition ? markPrice >= targetPrice_ : markPrice <= targetPrice_;
+            if (!stopHit && !targetHit) {
+                result.reason = "position protected; no exit trigger";
+                return result;
+            }
+
+            Signal exitSignal;
+            exitSignal.symbol = "BTCUSDT";
+            exitSignal.action = longPosition ? SignalAction::SELL : SignalAction::BUY;
+            exitSignal.qty = std::abs(currentQty);
+            exitSignal.reason = stopHit ? "protective_stop_triggered" : "profit_target_triggered";
+            const auto fill = broker_.execute(execution_, account_, exitSignal, markPrice, timestamp, config_.execution);
+            if (!fill.approved) {
+                result.reason = fill.reason;
+                return result;
+            }
+            protectionActive_ = false;
+            result.acted = true;
+            result.exited = true;
+            result.quantity = exitSignal.qty;
+            result.fillPrice = fill.fillPrice;
+            result.fee = fill.fee;
+            result.reason = stopHit ? "protective stop executed" : "profit target executed";
+            return result;
+        }
+
+        const auto candidates = strategy_.generate(m15, h1, h4);
+        if (candidates.empty() || !candidates.back().valid) {
+            result.reason = "no closed-candle strategy signal";
+            return result;
+        }
+        const auto signal = research::makeRiskManagedSignal(
+            "BTCUSDT", candidates.back(), markPrice, account_.account().equity, config_.sizing);
+        if (!signal.has_value()) {
+            result.reason = "strategy signal rejected by risk sizing";
+            return result;
+        }
+
+        const auto fill = broker_.execute(execution_, account_, *signal, markPrice, timestamp, config_.execution);
+        if (!fill.approved) {
+            result.reason = fill.reason;
+            return result;
+        }
+        stopPrice_ = signal->stopPrice;
+        targetPrice_ = signal->targetPrice;
+        protectionActive_ = true;
+        result.acted = true;
+        result.entered = true;
+        result.quantity = signal->qty;
+        result.fillPrice = fill.fillPrice;
+        result.fee = fill.fee;
+        result.reason = "risk-sized paper entry completed";
+        return result;
+    }
+
+private:
+    account::AccountManager& account_;
+    Execution& execution_;
+    PaperSessionConfig config_;
+    research::TrendPullbackBreakoutStrategy strategy_;
+    PaperBroker broker_;
+    bool protectionActive_ = false;
+    double stopPrice_ = 0.0;
+    double targetPrice_ = 0.0;
+};
+
+} // namespace execution
