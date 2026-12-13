@@ -86,6 +86,25 @@ int testDailyRiskStateRebuiltFromJournal() {
     return 0;
 }
 
+int testFundingCashflowsDoNotCountAsConsecutiveTradeLosses() {
+    RiskConfig config;
+    config.maxDailyLoss=0.5;
+    config.maxConsecutiveLosses=2;
+    RiskManager risk(config);
+    const std::int64_t day=400*86400+10;
+    risk.beginDailyReplay(day);
+    risk.recordTradePnl(-0.1);
+    if(risk.consecutiveLossesSnapshot()!=1 || risk.isHalted()) return 1;
+    risk.recordCashflowPnl(-0.15);
+    risk.recordCashflowPnl(-0.15);
+    if(!closeTo(risk.dailyPnlSnapshot(),-0.4) ||
+       risk.consecutiveLossesSnapshot()!=1 || risk.isHalted()) return 2;
+    risk.recordCashflowPnl(-0.11);
+    if(!closeTo(risk.dailyPnlSnapshot(),-0.51) ||
+       risk.consecutiveLossesSnapshot()!=1 || !risk.isHalted()) return 3;
+    return 0;
+}
+
 int testCorruptRiskStateFailsClosed() {
     const std::string path="test_risk_state_corrupt.dat";
     { std::ofstream out(path,std::ios::trunc); out<<"broken-state\n"; }
@@ -193,7 +212,7 @@ int main() {
     if(const int rc=testDailyRiskStateRebuiltFromJournal();rc!=0) {
         std::cerr<<"daily risk journal rebuild test failed: "<<rc<<"\n"; return 5+rc;
     }
-    if(const int rc=testCorruptRiskStateFailsClosed();rc!=0) {
+    if(const int rc=testFundingCashflowsDoNotCountAsConsecutiveTradeLosses();rc!=0) {\n        std::cerr<<"funding cashflow loss-streak test failed: "<<rc<<"\\n"; return 9+rc;\n    }\n    if(const int rc=testCorruptRiskStateFailsClosed();rc!=0) {
         std::cerr<<"corrupt risk state test failed: "<<rc<<"\n"; return 10+rc;
     }
     if(const int rc=testExecutionLedgerMismatchDetection();rc!=0) {
