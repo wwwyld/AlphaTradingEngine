@@ -4,6 +4,41 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <iomanip>
+#include <stdexcept>
+#include <vector>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
+namespace {
+std::vector<std::string> splitCsv(const std::string& line) {
+    std::vector<std::string> fields;
+    std::stringstream stream(line);
+    std::string field;
+    while (std::getline(stream, field, ',')) fields.push_back(field);
+    return fields;
+}
+
+long long parseInteger(const std::string& value) {
+    std::size_t used = 0;
+    const auto parsed = std::stoll(value, &used);
+    if (used != value.size()) throw std::runtime_error("invalid integer field");
+    return parsed;
+}
+
+double parseNumber(const std::string& value) {
+    std::size_t used = 0;
+    const auto parsed = std::stod(value, &used);
+    if (used != value.size() || !std::isfinite(parsed))
+        throw std::runtime_error("invalid numeric field");
+    return parsed;
+}
+}
+
 
 Execution::Execution(const std::string& stateFilePath)
     : stateFilePath(stateFilePath), nextOrderId(1), netPositionQty(0.0), avgEntryPriceOpen(0.0) {
@@ -236,80 +271,115 @@ std::string Execution::statusToString(OrderStatus s) {
 }
 
 OrderStatus Execution::statusFromString(const std::string& s) {
+    if (s == "NEW") return OrderStatus::NEW;
     if (s == "PARTIALLY_FILLED") return OrderStatus::PARTIALLY_FILLED;
     if (s == "FILLED") return OrderStatus::FILLED;
     if (s == "CANCELED") return OrderStatus::CANCELED;
     if (s == "REJECTED") return OrderStatus::REJECTED;
-    return OrderStatus::NEW;
+    throw std::runtime_error("unknown execution order status");
 }
 
 void Execution::loadState() {
-    std::ifstream ifs(stateFilePath);
-    if (!ifs.is_open()) return;
+    std::ifstream ifs(stateFilePath, std::ios::binary);
+    if (!ifs.is_open()) {
+        if (std::filesystem::exists(stateFilePath))
+            throw std::runtime_error("execution state file exists but cannot be opened");
+        return;
+    }
 
     orders.clear();
-
+    bool sawMeta = false;
     std::string line;
-    while (std::getline(ifs, line)) {
-        if (line.rfind("META,", 0) == 0) {
-            std::stringstream ss(line);
-            std::string tag, sid, sqty, sprice;
-            std::getline(ss, tag, ',');
-            std::getline(ss, sid, ',');
-            std::getline(ss, sqty, ',');
-            std::getline(ss, sprice, ',');
-            nextOrderId = std::stoll(sid);
-            netPositionQty = std::stod(sqty);
-            avgEntryPriceOpen = std::stod(sprice);
-            continue;
+    long long maxOrderId = 0;
+    try {
+        while (std::getline(ifs, line)) {
+            if (line.empty()) throw std::runtime_error("empty execution journal record");
+            const auto fields = splitCsv(line);
+            if (fields[0] == "META") {
+                if (sawMeta || fields.size() != 4)
+                    throw std::runtime_error("duplicate or malformed execution META record");
+                nextOrderId = parseInteger(fields[1]);
+                netPositionQty = parseNumber(fields[2]);
+                avgEntryPriceOpen = parseNumber(fields[3]);
+                if (nextOrderId < 1 || avgEntryPriceOpen < 0.0 ||
+                    (std::abs(netPositionQty) < 1e-12 && avgEntryPriceOpen != 0.0) ||
+                    (std::abs(netPositionQty) >= 1e-12 && avgEntryPriceOpen <= 0.0))
+                    throw std::runtime_error("execution META violates position invariants");
+                sawMeta = true;
+            } else if (fields[0] == "ORDER") {
+                if (!sawMeta || fields.size() != 9)
+                    throw std::runtime_error("malformed execution ORDER record");
+                OrderRecord rec;
+                rec.orderId = parseInteger(fields[1]);
+                rec.symbol = fields[2];
+                rec.side = fields[3];
+                rec.originalQty = parseNumber(fields[4]);
+                rec.filledQty = parseNumber(fields[5]);
+                rec.avgFillPrice = parseNumber(fields[6]);
+                rec.status = statusFromString(fields[7]);
+                rec.createdAt = fields[8];
+                if (rec.orderId <= 0 || rec.symbol.empty() ||
+                    (rec.side != "BUY" && rec.side != "SELL") ||
+                    rec.originalQty <= 0.0 || rec.filledQty < 0.0 ||
+                    rec.filledQty >= rec.originalQty || rec.avgFillPrice < 0.0 ||
+                    (rec.filledQty > 0.0 && rec.avgFillPrice <= 0.0) ||
+                    (rec.status != OrderStatus::NEW && rec.status != OrderStatus::PARTIALLY_FILLED) ||
+                    rec.createdAt.empty() || orders.find(rec.orderId) != orders.end())
+                    throw std::runtime_error("execution ORDER violates journal invariants");
+                maxOrderId = std::max(maxOrderId, rec.orderId);
+                orders.emplace(rec.orderId, rec);
+            } else {
+                throw std::runtime_error("unknown execution journal record");
+            }
         }
-        if (line.rfind("ORDER,", 0) == 0) {
-            std::stringstream ss(line);
-            std::string tag;
-            OrderRecord rec;
-            std::string status;
-            std::getline(ss, tag, ',');
-            std::string id;
-            std::getline(ss, id, ',');
-            std::getline(ss, rec.symbol, ',');
-            std::getline(ss, rec.side, ',');
-            std::string oq, fq, ap;
-            std::getline(ss, oq, ',');
-            std::getline(ss, fq, ',');
-            std::getline(ss, ap, ',');
-            std::getline(ss, status, ',');
-            std::getline(ss, rec.createdAt, ',');
-
-            rec.orderId = std::stoll(id);
-            rec.originalQty = std::stod(oq);
-            rec.filledQty = std::stod(fq);
-            rec.avgFillPrice = std::stod(ap);
-            rec.status = statusFromString(status);
-            orders[rec.orderId] = rec;
-        }
+        if (!ifs.eof() && ifs.fail())
+            throw std::runtime_error("execution journal read failed");
+        if (!sawMeta || nextOrderId <= maxOrderId)
+            throw std::runtime_error("execution journal is incomplete or order sequence regressed");
+    } catch (const std::exception& error) {
+        orders.clear();
+        throw std::runtime_error(std::string("invalid execution state journal: ") + error.what());
     }
 }
 
 void Execution::saveState() const {
-    const std::filesystem::path p(stateFilePath);
-    if (!p.parent_path().empty()) {
-        std::filesystem::create_directories(p.parent_path());
+    const std::filesystem::path target(stateFilePath);
+    if (!target.parent_path().empty())
+        std::filesystem::create_directories(target.parent_path());
+
+    const std::filesystem::path temp = target.string() + ".tmp";
+    {
+        std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+        if (!out.is_open())
+            throw std::runtime_error("cannot open temporary execution journal");
+        out << std::setprecision(17);
+        out << "META," << nextOrderId << "," << netPositionQty << "," << avgEntryPriceOpen << "\n";
+        for (const auto& kv : orders) {
+            const auto& o = kv.second;
+            out << "ORDER,"
+                << o.orderId << ","
+                << o.symbol << ","
+                << o.side << ","
+                << o.originalQty << ","
+                << o.filledQty << ","
+                << o.avgFillPrice << ","
+                << statusToString(o.status) << ","
+                << o.createdAt << "\n";
+        }
+        out.flush();
+        if (!out.good())
+            throw std::runtime_error("execution journal write/flush failed");
     }
 
-    std::ofstream ofs(stateFilePath, std::ios::trunc);
-    if (!ofs.is_open()) return;
-
-    ofs << "META," << nextOrderId << "," << netPositionQty << "," << avgEntryPriceOpen << "\n";
-    for (const auto& kv : orders) {
-        const auto& o = kv.second;
-        ofs << "ORDER,"
-            << o.orderId << ","
-            << o.symbol << ","
-            << o.side << ","
-            << o.originalQty << ","
-            << o.filledQty << ","
-            << o.avgFillPrice << ","
-            << statusToString(o.status) << ","
-            << o.createdAt << "\n";
-    }
+#ifdef _WIN32
+    if (!MoveFileExW(temp.c_str(), target.c_str(),
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        throw std::runtime_error("atomic execution journal replacement failed; win32_error=" +
+                                 std::to_string(GetLastError()));
+#else
+    std::error_code ec;
+    std::filesystem::rename(temp, target, ec);
+    if (ec)
+        throw std::runtime_error("atomic execution journal rename failed: " + ec.message());
+#endif
 }
