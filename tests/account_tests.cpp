@@ -226,7 +226,7 @@ int main() {
 
     const int shortRoundTripResult = testPaperShortOpenAndCoverRoundTrip();
     if (shortRoundTripResult != 0) {
-        std::cerr << "paper short round-trip test failed: " << shortRoundTripResult << '\\n';
+        std::cerr << "paper short round-trip test failed: " << shortRoundTripResult << '\n';
         return 60 + shortRoundTripResult;
     }
 
