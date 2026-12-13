@@ -65,7 +65,7 @@ public:
             restoredAccount.margin, restoredAccount.available, realizedPnL, unrealizedPnL, totalFees};
         for (double value : accountValues) if (!std::isfinite(value)) return false;
         if (restoredAccount.cash < 0.0 || restoredAccount.equity < 0.0 ||
-            restoredAccount.margin < 0.0 || restoredAccount.available < -1e-8 ||
+            restoredAccount.margin < 0.0 ||
             totalFees < 0.0 ||
             (!restoredPosition.symbol.empty() && restoredPosition.symbol != "BTCUSDT") ||
             !std::isfinite(restoredPosition.quantity) || !std::isfinite(restoredPosition.averagePrice) ||
