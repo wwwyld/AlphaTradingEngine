@@ -12,6 +12,7 @@
 namespace execution {
 
 struct PaperSessionConfig {
+    research::TrendPullbackBreakoutConfig strategy;
     risk::PositionSizingConfig sizing;
     PaperExecutionConfig execution;
 };
@@ -31,7 +32,7 @@ public:
     PaperTradingSession(account::AccountManager& account,
                         Execution& execution,
                         PaperSessionConfig config = {})
-        : account_(account), execution_(execution), config_(config) {}
+        : account_(account), execution_(execution), config_(config), strategy_(config.strategy) {}
 
     PaperSessionResult onMarketData(const market::KlineSeries& m15,
                                     const market::KlineSeries& h1,
