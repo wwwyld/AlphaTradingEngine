@@ -82,6 +82,12 @@ int testExecutionLedgerMismatchDetection() {
     if(!fillEvent) return 2;
     restoredLedger.onFill(*fillEvent);
     if(!account::executionPositionMatchesLedger(restoredLedger,execution,"BTCUSDT")) return 3;
+
+    account::AccountManager wrongAverageLedger(100.0);
+    auto wrongAverageFill=*fillEvent;
+    wrongAverageFill.price += 25.0;
+    wrongAverageLedger.onFill(wrongAverageFill);
+    if(account::executionPositionMatchesLedger(wrongAverageLedger,execution,"BTCUSDT")) return 6;
     if(!account::executionPositionHasProtectiveStop(execution)) return 5;
 
     const std::string emptyExecutionPath="test_recovery_empty_execution.csv";
