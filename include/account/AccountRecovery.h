@@ -15,6 +15,9 @@ inline bool executionPositionMatchesLedger(const AccountManager& account,
     return std::isfinite(ledgerQty) && std::isfinite(executionQty) &&
            std::abs(ledgerQty - executionQty) <= tolerance;
 }
+inline bool executionHasNoPendingOrders(const Execution& execution) {
+    return execution.openOrders().empty();
+}
 inline bool executionPositionHasProtectiveStop(const Execution& execution,
                                                double tolerance = 1e-8) {
     const double quantity = execution.positionQty();
