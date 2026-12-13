@@ -66,7 +66,7 @@ int testCorruptStateFailsClosed() {
 
 int testEventIdentityAndBackwardCompatibility() {
     Event legacy{EventType::RISK, "BTCUSDT", "halt", 0.0, 0.0, "now"};
-    if (legacy.schemaVersion != 1 || !legacy.eventId.empty()) return 1;
+    if (legacy.schemaVersion != 2 || !legacy.eventId.empty()) return 1;
     const auto first = makeEventId();
     const auto second = makeEventId();
     return (!first.empty() && !second.empty() && first != second) ? 0 : 2;
