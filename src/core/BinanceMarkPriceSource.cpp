@@ -95,8 +95,9 @@ bool BinanceMarkPriceSource::parseResponse(const std::string& json,
     const auto markPrice = SimpleJson::extractString(json, "markPrice");
     const auto fundingRate = SimpleJson::extractString(json, "lastFundingRate");
     const auto eventTime = SimpleJson::extractInt64(json, "time");
+    const auto nextFundingTime = SimpleJson::extractInt64(json, "nextFundingTime");
 
-    if (!symbol || !markPrice || !fundingRate || !eventTime) {
+    if (!symbol || !markPrice || !fundingRate || !eventTime || !nextFundingTime) {
         error = "binance_mark_price_response_missing_required_fields";
         return false;
     }
@@ -108,7 +109,7 @@ bool BinanceMarkPriceSource::parseResponse(const std::string& json,
     double parsedPrice = 0.0;
     double parsedFunding = 0.0;
     if (!parseFiniteDouble(*markPrice, parsedPrice) || parsedPrice <= 0.0 ||
-        !parseFiniteDouble(*fundingRate, parsedFunding) || *eventTime <= 0) {
+        !parseFiniteDouble(*fundingRate, parsedFunding) || *eventTime <= 0 || *nextFundingTime <= 0) {
         error = "binance_mark_price_response_contains_invalid_values";
         return false;
     }
@@ -117,6 +118,7 @@ bool BinanceMarkPriceSource::parseResponse(const std::string& json,
     output.markPrice = parsedPrice;
     output.fundingRate = parsedFunding;
     output.timestamp = std::to_string(*eventTime / 1000);
+    output.nextFundingTimeMs = *nextFundingTime;
     error.clear();
     return true;
 }
