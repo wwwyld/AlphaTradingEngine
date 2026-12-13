@@ -148,6 +148,74 @@ int testExecutionLedgerMismatchDetection() {
     return 0;
 }
 
+int testExecutionJournalCrashWindowsFailClosed() {
+    const std::string pendingPath="test_crash_pending_execution.csv";
+    std::remove(pendingPath.c_str());
+    {
+        Execution beforeCrash(pendingPath);
+        Signal buy;
+        buy.symbol="BTCUSDT"; buy.action=SignalAction::BUY;
+        buy.qty=0.001; buy.stopPrice=66000.0;
+        const auto submitted=beforeCrash.submitOrder(buy,"1797033600","crash-before-order-event");
+        if(submitted.orderEvent.type!=EventType::ORDER) return 1;
+    }
+    {
+        Execution recovered(pendingPath);
+        if(account::executionHasNoPendingOrders(recovered)) return 2;
+    }
+    std::remove(pendingPath.c_str());
+
+    const std::string filledPath="test_crash_filled_execution.csv";
+    std::remove(filledPath.c_str());
+    {
+        Execution beforeCrash(filledPath);
+        Signal buy;
+        buy.symbol="BTCUSDT"; buy.action=SignalAction::BUY;
+        buy.qty=0.001; buy.stopPrice=66000.0;
+        const auto submitted=beforeCrash.submitOrder(buy,"1797033600","crash-before-fill-event");
+        const auto filled=beforeCrash.onFill(submitted.orderId,0.001,67000.0,"1797033601");
+        if(filled.tradeEvent.type!=EventType::TRADE) return 3;
+    }
+    {
+        Execution recovered(filledPath);
+        account::AccountManager emptyLedger(100.0);
+        if(account::executionPositionMatchesLedger(emptyLedger,recovered,"BTCUSDT")) return 4;
+        if(!account::executionPositionHasProtectiveStop(recovered)) return 5;
+    }
+    std::remove(filledPath.c_str());
+
+    const std::string journalPath="test_crash_journal_only.journal";
+    const std::string missingExecutionPath="test_crash_missing_execution.csv";
+    std::remove(journalPath.c_str());
+    std::remove(missingExecutionPath.c_str());
+    {
+        FileEventStore store(journalPath);
+        EventBus bus;
+        bus.setEventStore(&store);
+        Event trade;
+        trade.type=EventType::TRADE;
+        trade.symbol="BTCUSDT";
+        trade.action="BUY|id=77";
+        trade.price=67000.0;
+        trade.qty=0.001;
+        trade.fee=0.0268;
+        trade.timestamp="1797033601";
+        bus.publish(trade);
+    }
+    {
+        FileEventStore store(journalPath);
+        account::AccountManager replayedLedger(100.0);
+        EventBus replayBus;
+        account::AccountEventHandler replayHandler(replayBus,replayedLedger);
+        for(const auto& event:store.readAll()) replayHandler.onEvent(event);
+        Execution missingExecution(missingExecutionPath);
+        if(account::executionPositionMatchesLedger(replayedLedger,missingExecution,"BTCUSDT")) return 6;
+    }
+    std::remove(journalPath.c_str());
+    std::remove(missingExecutionPath.c_str());
+    return 0;
+}
+
 int testPaperRoundTripSoakAndJournalReplay() {
     const std::string executionPath="test_soak_execution.csv";
     const std::string journalPath="test_soak_events.journal";
@@ -221,7 +289,7 @@ int main() {
     if(const int rc=testExecutionLedgerMismatchDetection();rc!=0) {
         std::cerr<<"execution/account reconciliation test failed: "<<rc<<"\n"; return 20+rc;
     }
-    if(const int rc=testPaperRoundTripSoakAndJournalReplay();rc!=0) {
+    if(const int rc=testExecutionJournalCrashWindowsFailClosed();rc!=0) {\n        std::cerr<<"execution/event-journal crash-window test failed: "<<rc<<"\\n"; return 25+rc;\n    }\n    if(const int rc=testPaperRoundTripSoakAndJournalReplay();rc!=0) {
         std::cerr<<"paper soak/replay test failed: "<<rc<<"\n"; return 30+rc;
     }
     std::cout<<"paper soak and risk recovery tests passed\n";
