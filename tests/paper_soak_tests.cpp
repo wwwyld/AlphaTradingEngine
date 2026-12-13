@@ -212,7 +212,10 @@ int main() {
     if(const int rc=testDailyRiskStateRebuiltFromJournal();rc!=0) {
         std::cerr<<"daily risk journal rebuild test failed: "<<rc<<"\n"; return 5+rc;
     }
-    if(const int rc=testFundingCashflowsDoNotCountAsConsecutiveTradeLosses();rc!=0) {\n        std::cerr<<"funding cashflow loss-streak test failed: "<<rc<<"\\n"; return 9+rc;\n    }\n    if(const int rc=testCorruptRiskStateFailsClosed();rc!=0) {
+    if(const int rc=testFundingCashflowsDoNotCountAsConsecutiveTradeLosses();rc!=0) {
+        std::cerr<<"funding cashflow loss-streak test failed: "<<rc<<"\n"; return 9+rc;
+    }
+    if(const int rc=testCorruptRiskStateFailsClosed();rc!=0) {
         std::cerr<<"corrupt risk state test failed: "<<rc<<"\n"; return 10+rc;
     }
     if(const int rc=testExecutionLedgerMismatchDetection();rc!=0) {
