@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cmath>
 #include <iostream>
+#include <filesystem>
 #include <cstdlib>
 #include <thread>
 #include <vector>
@@ -80,9 +81,10 @@ void Engine::runPaperMarketData()
         return;
     }
 
-    // Execution state survives restarts, but the paper account ledger and protective
-    // stop state do not yet. Never resume an old position against a fresh 100 USDT ledger.
-    if (std::abs(execution.positionQty()) > 1e-12 || !execution.openOrders().empty()) {
+    // The account ledger and protective stop state are not persisted yet. Refuse
+    // to restart against an old execution journal, even if its position is currently flat.
+    if (std::filesystem::exists("runtime/paper_execution_state.csv") ||
+        std::abs(execution.positionQty()) > 1e-12 || !execution.openOrders().empty()) {
         eventBus.publish({EventType::RISK, "BTCUSDT",
                           "PAPER_START_BLOCKED|reason=existing_position_or_unresolved_order_requires_reconciliation",
                           0.0, execution.positionQty(), startupTimestamp});
@@ -132,7 +134,8 @@ void Engine::runPaperMarketData()
             eventBus.publish(trade);
         } else if (result.reason.find("rejected") != std::string::npos ||
                    result.reason.find("invalid") != std::string::npos ||
-                   result.reason.find("unprotected") != std::string::npos) {
+                   result.reason.find("unprotected") != std::string::npos ||
+                   result.reason.find("protection") != std::string::npos) {
             eventBus.publish({EventType::RISK, "BTCUSDT",
                               "PAPER_DECISION_REJECTED|" + result.reason,
                               snapshot.markPrice, 0.0, timestamp});
