@@ -7,6 +7,7 @@ public:
     FuturesAPI(std::string apiKey, std::string secretKey);
 
     std::string getServerTime() const;
+    std::string getKlinesRaw(const std::string& symbol, const std::string& interval, int limit = 500) const;
     std::string getAccountSnapshot() const;
     std::string getOrderRaw(const std::string& symbol, long long orderId) const;
     std::string placeMarketOrderRaw(const std::string& symbol, const std::string& side, double qty, const std::string& clientOrderId = "") const;
