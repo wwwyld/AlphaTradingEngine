@@ -200,6 +200,22 @@ private:
             error = "checkpoint violates PAPER account invariants";
             return false;
         }
+        if (s.lastMarkTime > 0) {
+            const double marketValue = s.positionQty * s.lastMarkPrice;
+            const double expectedEquity = s.cash + marketValue;
+            const double expectedMargin = std::abs(marketValue);
+            const double expectedUnrealized = std::abs(s.positionQty) < 1e-12
+                ? 0.0 : s.positionQty * (s.lastMarkPrice - s.averagePrice);
+            const auto mismatch = [](double actual, double expected) {
+                return std::abs(actual - expected) > 1e-8 * (1.0 + std::abs(expected));
+            };
+            if (mismatch(s.equity, expectedEquity) ||
+                mismatch(s.margin, expectedMargin) ||
+                mismatch(s.unrealizedPnL, expectedUnrealized)) {
+                error = "checkpoint account values do not reconcile to its last mark";
+                return false;
+            }
+        }
         error.clear();
         return true;
     }
