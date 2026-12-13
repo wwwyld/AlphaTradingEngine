@@ -28,7 +28,8 @@ public:
         const double cashDelta = fill.isBuy
             ? -(fill.quantity * fill.price)
             : (fill.quantity * fill.price);
-        account_.cash += cashDelta;
+        if (!std::isfinite(fill.fee) || fill.fee < 0.0) return;
+        account_.cash += cashDelta - fill.fee;
         pnlEngine_.onFill(fill, positionManager_);
         positionManager_.onFill(fill);
         markToMarket(fill.symbol, fill.price);
