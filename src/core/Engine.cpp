@@ -3,6 +3,7 @@
 #include "core/Event.h"
 #include "core/RiskConfigLoader.h"
 #include "execution/PaperTradingSession.h"
+#include "execution/PaperAccountStateStore.h"
 #include "exchange/BinanceMarketDataFeed.h"
 #include "exchange/SymbolFilters.h"
 #include "utils/SimpleJson.h"
@@ -81,12 +82,48 @@ void Engine::runPaperMarketData()
         return;
     }
 
-    // The account ledger and protective stop state are not persisted yet. Refuse
-    // to restart against an old execution journal, even if its position is currently flat.
-    if (std::filesystem::exists("runtime/paper_execution_state.csv") ||
-        std::abs(execution.positionQty()) > 1e-12 || !execution.openOrders().empty()) {
+    execution::PaperAccountStateStore stateStore("runtime/paper_account_state.csv");
+    execution::PaperAccountCheckpoint checkpoint;
+    const bool restoring = stateStore.exists();
+    std::string stateError;
+    if (restoring) {
+        if (!stateStore.load(checkpoint, stateError)) {
+            eventBus.publish({EventType::RISK, "BTCUSDT",
+                              "PAPER_START_BLOCKED|reason=checkpoint_invalid|" + stateError,
+                              0.0, 0.0, startupTimestamp});
+            return;
+        }
+        if (!execution.openOrders().empty() ||
+            std::abs(execution.positionQty() - checkpoint.positionQty) > 1e-10 ||
+            (std::abs(checkpoint.positionQty) > 1e-12 &&
+             std::abs(execution.avgEntryPrice() - checkpoint.averagePrice) > 1e-6)) {
+            eventBus.publish({EventType::RISK, "BTCUSDT",
+                              "PAPER_START_BLOCKED|reason=execution_journal_checkpoint_mismatch",
+                              0.0, execution.positionQty(), startupTimestamp});
+            return;
+        }
+
+        account::Account restoredAccount;
+        restoredAccount.cash = checkpoint.cash;
+        restoredAccount.equity = checkpoint.equity;
+        restoredAccount.margin = checkpoint.margin;
+        restoredAccount.available = checkpoint.available;
+        account::Position restoredPosition;
+        restoredPosition.symbol = checkpoint.symbol;
+        restoredPosition.quantity = checkpoint.positionQty;
+        restoredPosition.averagePrice = checkpoint.averagePrice;
+        restoredPosition.unrealizedPnL = checkpoint.unrealizedPnL;
+        if (!accountManager.restoreState(restoredAccount, restoredPosition,
+                checkpoint.realizedPnL, checkpoint.unrealizedPnL, checkpoint.totalFees)) {
+            eventBus.publish({EventType::RISK, "BTCUSDT",
+                              "PAPER_START_BLOCKED|reason=account_checkpoint_restore_rejected",
+                              0.0, checkpoint.positionQty, startupTimestamp});
+            return;
+        }
+    } else if (std::filesystem::exists("runtime/paper_execution_state.csv") ||
+               std::abs(execution.positionQty()) > 1e-12 || !execution.openOrders().empty()) {
         eventBus.publish({EventType::RISK, "BTCUSDT",
-                          "PAPER_START_BLOCKED|reason=existing_paper_journal_requires_manual_reconciliation_or_ledger_restore",
+                          "PAPER_START_BLOCKED|reason=execution_journal_without_account_checkpoint",
                           0.0, execution.positionQty(), startupTimestamp});
         return;
     }
@@ -98,6 +135,17 @@ void Engine::runPaperMarketData()
     config.sizing.minQuantity = filters.minQuantity;
 
     ::execution::PaperTradingSession session(accountManager, execution, config);
+    if (restoring) {
+        const ::execution::PaperSessionCheckpointState sessionState{
+            checkpoint.protectionActive, checkpoint.stopPrice, checkpoint.targetPrice,
+            checkpoint.lastEntrySignalTime};
+        if (!session.restoreCheckpointState(sessionState, checkpoint.positionQty)) {
+            eventBus.publish({EventType::RISK, "BTCUSDT",
+                              "PAPER_START_BLOCKED|reason=protective_state_restore_rejected",
+                              0.0, checkpoint.positionQty, startupTimestamp});
+            return;
+        }
+    }
     exchange::BinanceMarketDataFeed feed(futuresApi);
     eventBus.publish({EventType::DECISION, "BTCUSDT",
                       "PAPER_PUBLIC_MARKET_DATA_STARTED|intervals=15m,1h,4h|risk=1%|max_leverage=1x",
@@ -161,6 +209,30 @@ void Engine::runPaperMarketData()
                               "|unrealized_pnl=" + std::to_string(paperPnl.unrealizedPnL) +
                               "|fees=" + std::to_string(paperPnl.totalFees),
                           snapshot.markPrice, positionQty, timestamp});
+
+        const auto sessionState = session.checkpointState();
+        const auto* savedPosition = accountManager.positions().get("BTCUSDT");
+        execution::PaperAccountCheckpoint nextCheckpoint;
+        nextCheckpoint.cash = paperAccount.cash;
+        nextCheckpoint.equity = paperAccount.equity;
+        nextCheckpoint.margin = paperAccount.margin;
+        nextCheckpoint.available = paperAccount.available;
+        nextCheckpoint.positionQty = savedPosition == nullptr ? 0.0 : savedPosition->quantity;
+        nextCheckpoint.averagePrice = savedPosition == nullptr ? 0.0 : savedPosition->averagePrice;
+        nextCheckpoint.realizedPnL = paperPnl.realizedPnL;
+        nextCheckpoint.unrealizedPnL = paperPnl.unrealizedPnL;
+        nextCheckpoint.totalFees = paperPnl.totalFees;
+        nextCheckpoint.protectionActive = sessionState.protectionActive;
+        nextCheckpoint.stopPrice = sessionState.stopPrice;
+        nextCheckpoint.targetPrice = sessionState.targetPrice;
+        nextCheckpoint.lastEntrySignalTime = sessionState.lastEntrySignalTime;
+        nextCheckpoint.lastMarkTime = snapshot.serverTimeMs;
+        if (!stateStore.save(nextCheckpoint, stateError)) {
+            eventBus.publish({EventType::RISK, "BTCUSDT",
+                              "PAPER_CHECKPOINT_FAILED|reason=" + stateError,
+                              snapshot.markPrice, nextCheckpoint.positionQty, timestamp});
+            return;
+        }
 
         std::this_thread::sleep_for(std::chrono::seconds(10));
     }
