@@ -86,7 +86,7 @@ void Engine::runPaperMarketData()
     if (std::filesystem::exists("runtime/paper_execution_state.csv") ||
         std::abs(execution.positionQty()) > 1e-12 || !execution.openOrders().empty()) {
         eventBus.publish({EventType::RISK, "BTCUSDT",
-                          "PAPER_START_BLOCKED|reason=existing_position_or_unresolved_order_requires_reconciliation",
+                          "PAPER_START_BLOCKED|reason=existing_paper_journal_requires_manual_reconciliation_or_ledger_restore",
                           0.0, execution.positionQty(), startupTimestamp});
         return;
     }
@@ -144,6 +144,20 @@ void Engine::runPaperMarketData()
                               "PAPER_NO_ACTION|" + result.reason,
                               snapshot.markPrice, 0.0, timestamp});
         }
+
+        const auto& paperAccount = accountManager.account();
+        const auto& paperPnl = accountManager.pnl();
+        const auto* paperPosition = accountManager.positions().get("BTCUSDT");
+        const double positionQty = paperPosition == nullptr ? 0.0 : paperPosition->quantity;
+        eventBus.publish({EventType::DECISION, "BTCUSDT",
+                          "PAPER_ACCOUNT|equity=" + std::to_string(paperAccount.equity) +
+                              "|cash=" + std::to_string(paperAccount.cash) +
+                              "|margin=" + std::to_string(paperAccount.margin) +
+                              "|available=" + std::to_string(paperAccount.available) +
+                              "|realized_pnl=" + std::to_string(paperPnl.realizedPnL) +
+                              "|unrealized_pnl=" + std::to_string(paperPnl.unrealizedPnL) +
+                              "|fees=" + std::to_string(paperPnl.totalFees),
+                          snapshot.markPrice, positionQty, timestamp});
 
         std::this_thread::sleep_for(std::chrono::seconds(10));
     }
