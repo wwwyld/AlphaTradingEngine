@@ -104,6 +104,8 @@ int main()
     assert(std::isfinite(sessionAccount.account().equity));
     assert(sessionAccount.account().equity > 0.0);
     assert(std::abs(sessionAccount.account().margin) < 1e-12);
+    assert(std::abs(sessionAccount.account().equity -
+        (100.0 + sessionAccount.pnl().realizedPnL - sessionAccount.pnl().totalFees)) < 1e-8);
 
     // Exercise the take-profit branch independently from the stop-loss branch.
     account::AccountManager targetAccount(100.0);
@@ -119,6 +121,8 @@ int main()
     assert(targetAccount.pnl().totalFees > targetEntry.fee);
     assert(std::isfinite(targetAccount.pnl().realizedPnL));
     assert(std::abs(targetAccount.pnl().unrealizedPnL) < 1e-12);
+    assert(std::abs(targetAccount.account().equity -
+        (100.0 + targetAccount.pnl().realizedPnL - targetAccount.pnl().totalFees)) < 1e-8);
 
     // Invalid symbol/market data must fail closed without creating an order.
     account::AccountManager invalidAccount(100.0);
