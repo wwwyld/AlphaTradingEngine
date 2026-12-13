@@ -7,6 +7,7 @@
 #include <iomanip>
 #include <sstream>
 #include <string>
+#include <utility>
 
 namespace execution {
 
@@ -54,14 +55,10 @@ public:
             out.flush();
             if (!out.good()) { error = "checkpoint write/flush failed"; return false; }
         }
+        // Never remove the previous checkpoint as a fallback: if the platform
+        // cannot atomically replace it, retain the old file and fail closed.
         std::filesystem::rename(temp, target, ec);
-        if (ec) {
-            // Windows does not replace an existing destination with rename.
-            std::filesystem::remove(target, ec);
-            ec.clear();
-            std::filesystem::rename(temp, target, ec);
-        }
-        if (ec) { error = "atomic checkpoint rename failed: " + ec.message(); return false; }
+        if (ec) { error = "atomic checkpoint rename failed; previous state retained: " + ec.message(); return false; }
         error.clear();
         return true;
     }
