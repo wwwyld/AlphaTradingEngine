@@ -27,57 +27,48 @@ int main(int argc, char** argv) {
             const auto parsed = tryParseRunMode(modeText);
             if (!parsed.has_value()) {
                 std::cerr << "invalid run mode: " << modeText
-                          << " (expected: paper|shadow|live_readonly|live_trade)
-";
+                          << " (expected: paper|shadow|live_readonly|live_trade)\n";
                 return 2;
             }
             runMode = parsed.value();
         }
     }
     if (marketSource != "csv" && marketSource != "binance-rest" && marketSource != "binance-mtf") {
-        std::cerr << "invalid market source (expected: csv|binance-rest|binance-mtf)
-"; return 2;
+        std::cerr << "invalid market source (expected: csv|binance-rest|binance-mtf)\n"; return 2;
     }
     if (marketSource == "binance-rest" && runMode != RunMode::SHADOW) {
-        std::cerr << "binance-rest is shadow-only
-";
+        std::cerr << "binance-rest is shadow-only\n";
         return 2;
     }
     if (marketSource == "binance-mtf" &&
         runMode != RunMode::SHADOW && runMode != RunMode::PAPER) {
-        std::cerr << "binance-mtf supports only paper or shadow modes; live trading is disabled
-";
+        std::cerr << "binance-mtf supports only paper or shadow modes; live trading is disabled\n";
         return 2;
     }
     if (diagnose) {
         FuturesAPI api("", "");
         const auto results = Diagnose::run(api, profile, runMode);
         for (const auto& r : results)
-            std::cout << (r.passed ? "[PASS] " : "[FAIL] ") << r.check << " - " << r.message << "
-";
+            std::cout << (r.passed ? "[PASS] " : "[FAIL] ") << r.check << " - " << r.message << "\n";
         return 0;
     }
     std::unique_ptr<IMarketDataSource> source;
     if (marketSource == "binance-rest") {
         source = std::make_unique<BinanceMarkPriceSource>("BTCUSDT");
-        std::cout << "Starting Binance BTCUSDT mark-price polling in SHADOW mode; no orders will be submitted.
-";
+        std::cout << "Starting Binance BTCUSDT mark-price polling in SHADOW mode; no orders will be submitted.\n";
     } else if (marketSource == "binance-mtf") {
         source = std::make_unique<BinanceMultiTimeframeMarketDataSource>("BTCUSDT");
         if (runMode == RunMode::PAPER)
-            std::cout << "Starting Binance BTCUSDT 15m/1h/4h feed with simulated PAPER execution only; no exchange orders will be sent.
-";
+            std::cout << "Starting Binance BTCUSDT 15m/1h/4h feed with simulated PAPER execution only; no exchange orders will be sent.\n";
         else
-            std::cout << "Starting Binance BTCUSDT 15m/1h/4h feed in SHADOW mode; no orders will be submitted.
-";
+            std::cout << "Starting Binance BTCUSDT 15m/1h/4h feed in SHADOW mode; no orders will be submitted.\n";
     }
     Engine engine(profile, runMode, std::move(source));
     Logger logger;
     engine.eventBus.subscribe([&](const Event& e) {
         logger.onEvent(e);
         std::cout << "[event] type=" << static_cast<int>(e.type) << " symbol=" << e.symbol
-                  << " action=" << e.action << " price=" << e.price << " qty=" << e.qty << "
-";
+                  << " action=" << e.action << " price=" << e.price << " qty=" << e.qty << "\n";
     });
     engine.run();
     return 0;
