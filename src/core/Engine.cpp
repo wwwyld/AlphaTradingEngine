@@ -91,13 +91,13 @@ void Engine::runPaperMarketData()
         return;
     }
 
-    execution::PaperSessionConfig config;
+    ::execution::PaperSessionConfig config;
     config.sizing.riskFraction = 0.01;
     config.sizing.maxLeverage = 1.0;
     config.sizing.quantityStep = filters.quantityStep;
     config.sizing.minQuantity = filters.minQuantity;
 
-    execution::PaperTradingSession session(accountManager, execution, config);
+    ::execution::PaperTradingSession session(accountManager, execution, config);
     exchange::BinanceMarketDataFeed feed(futuresApi);
     eventBus.publish({EventType::DECISION, "BTCUSDT",
                       "PAPER_PUBLIC_MARKET_DATA_STARTED|intervals=15m,1h,4h|risk=1%|max_leverage=1x",
