@@ -35,11 +35,11 @@ RiskConfig RiskConfigLoader::loadFromFile(const std::string& path,const RiskConf
   else if(key=="max_order_notional") cfg.maxOrderNotional=parseDouble(value,key);
   else if(key=="max_orders_per_minute") cfg.maxOrdersPerMinute=parseInt(value,key);
   else if(key=="max_consecutive_losses") cfg.maxConsecutiveLosses=parseInt(value,key);
-  else if(key=="max_daily_loss") cfg.maxDailyLoss=parseDouble(value,key);
+  else if(key=="max_daily_loss") cfg.maxDailyLoss=parseDouble(value,key);\n  else if(key=="risk_per_trade") cfg.riskPerTrade=parseDouble(value,key);\n  else if(key=="max_leverage") cfg.maxLeverage=parseDouble(value,key);
   else throw std::runtime_error("unknown_risk_config_key:"+key);
  }
  if(cfg.maxAbsPositionQty<=0 || cfg.maxOrderNotional<=0 || cfg.maxOrdersPerMinute<=0 ||
-    cfg.maxConsecutiveLosses<=0 || cfg.maxDailyLoss<=0)
+    cfg.maxConsecutiveLosses<=0 || cfg.maxDailyLoss<=0 || cfg.riskPerTrade<=0 ||\n    cfg.riskPerTrade>0.02 || cfg.maxLeverage<=0 || cfg.maxLeverage>1.0)
   throw std::runtime_error("risk_config_values_must_be_positive");
  return cfg;
 }
