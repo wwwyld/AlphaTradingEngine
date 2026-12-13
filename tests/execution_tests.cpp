@@ -20,9 +20,9 @@ int main()
         saved.protectionActive = true; saved.stopPrice = 64000.0; saved.targetPrice = 67000.0;
         saved.lastEntrySignalTime = 123456; saved.lastMarkTime = 123999; saved.lastMarkPrice = 65250.0;
         std::string error;
-        if (!store.save(saved, error)) { std::cerr << "first save: " << error << '\\n'; return 10; }
+        if (!store.save(saved, error)) { std::cerr << "first save: " << error << '\n'; return 10; }
         execution::PaperAccountCheckpoint loaded;
-        if (!store.load(loaded, error)) { std::cerr << "first load: " << error << '\\n'; return 11; }
+        if (!store.load(loaded, error)) { std::cerr << "first load: " << error << '\n'; return 11; }
         if (loaded.positionQty != saved.positionQty || loaded.stopPrice != saved.stopPrice ||
             loaded.lastEntrySignalTime != saved.lastEntrySignalTime || loaded.totalFees != saved.totalFees ||
             loaded.lastMarkPrice != saved.lastMarkPrice) {
@@ -34,8 +34,8 @@ int main()
         saved.realizedPnL = 0.5;
         saved.available = 35.0;
         saved.lastMarkTime = 124000;
-        if (!store.save(saved, error)) { std::cerr << "second save: " << error << '\\n'; return 14; }
-        if (!store.load(loaded, error)) { std::cerr << "second load: " << error << '\\n'; return 15; }
+        if (!store.save(saved, error)) { std::cerr << "second save: " << error << '\n'; return 14; }
+        if (!store.load(loaded, error)) { std::cerr << "second load: " << error << '\n'; return 15; }
         if (loaded.cash != 35.0 || loaded.lastMarkTime != 124000) {
             std::cerr << "replacement field mismatch\\n"; return 17;
         }
