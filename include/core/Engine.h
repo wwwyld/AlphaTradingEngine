@@ -23,6 +23,7 @@ public:
 
 private:
     bool runLivePreflight(const std::string& timestamp);
+    void runPaperMarketData();
     bool checkIdempotency(const std::string& clientOrderId);
     std::string profile;
     RunMode runMode;
