@@ -306,6 +306,15 @@ int testKlineParsingAndValidation() {
     if (!series.isValid() || series.candles.size() != 2) return 1;
     if (series.candles[0].openTimeMs != 1000 || series.candles[1].closeTimeMs != 2999) return 2;
     if (std::fabs(series.candles[0].volume - 12.5) > 1e-12) return 3;
+    const auto closedAt2500 = exchange::retainClosedKlines(series, 2500);
+    if (!closedAt2500.isValid() || closedAt2500.candles.size() != 1) return 6;
+    if (closedAt2500.candles.back().closeTimeMs != 1999) return 7;
+    const auto closedAt3000 = exchange::retainClosedKlines(series, 3000);
+    if (!closedAt3000.isValid() || closedAt3000.candles.size() != 2) return 8;
+    if (exchange::klineIntervalDurationMs("15m") != 900000LL ||
+        exchange::klineIntervalDurationMs("1h") != 3600000LL ||
+        exchange::klineIntervalDurationMs("4h") != 14400000LL ||
+        exchange::klineIntervalDurationMs("2h") != 0) return 9;
     const auto malformed = exchange::parseBinanceKlines("BTCUSDT", "15m", R"([[1000,"65000","64900","65100","65050","12.5",1999]])");
     if (malformed.isValid()) return 4;
     const auto unordered = exchange::parseBinanceKlines("BTCUSDT", "15m", R"([[2000,"65000","65100","64900","65050","12.5",2999],[1000,"65050","65200","65000","65150","9.0",3999]])");
