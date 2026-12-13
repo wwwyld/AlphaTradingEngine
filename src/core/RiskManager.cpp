@@ -161,6 +161,17 @@ void RiskManager::recordTradePnl(double realizedPnl) {
         halted = true;
     saveState();
 }
+void RiskManager::recordCashflowPnl(double cashflowPnl) {
+    if (!std::isfinite(cashflowPnl)) {
+        halted = true;
+        saveState();
+        return;
+    }
+    dailyPnl += cashflowPnl;
+    if (dailyPnl <= -config.maxDailyLoss) halted = true;
+    saveState();
+}
+
 void RiskManager::beginDailyReplay(std::int64_t nowEpochSec) {
     if (nowEpochSec <= 0) throw std::invalid_argument("daily_replay_requires_positive_epoch");
     currentDayKey = nowEpochSec / 86400;
