@@ -7,6 +7,7 @@
 #include "research/RiskEvaluator.h"
 #include "research/StrategyEvaluator.h"
 #include "research/TrendPullbackBreakoutStrategy.h"
+#include "research/SignalAdapter.h"
 #include "research/StrategyRegistry.h"
 #include "research/WalkForwardEngine.h"
 #include "simulation/AgentTrader.h"
@@ -68,6 +69,17 @@ int main()
     assert(signals.back().side == research::TradeSide::Long);
     assert(signals.back().stopPrice > 0.0 && signals.back().stopPrice < m15.candles.back().close);
     assert(signals.back().targetPrice > m15.candles.back().close);
+    risk::PositionSizingConfig signalSizing;
+    signalSizing.quantityStep = 0.0001;
+    signalSizing.minQuantity = 0.0001;
+    const auto managedSignal = research::makeRiskManagedSignal(
+        "BTCUSDT", signals.back(), m15.candles.back().close, 100.0, signalSizing);
+    assert(managedSignal.has_value());
+    assert(managedSignal->action == SignalAction::BUY);
+    assert(managedSignal->qty > 0.0);
+    assert(managedSignal->stopPrice == signals.back().stopPrice);
+    assert(managedSignal->targetPrice == signals.back().targetPrice);
+    assert(managedSignal->qty * managedSignal->stopPrice < 100.0);
 
     research::Experiment experiment;
     experiment.id = "exp-1";
