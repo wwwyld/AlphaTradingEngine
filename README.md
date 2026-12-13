@@ -36,7 +36,7 @@ cp config/market_data.csv.example config/market_data.csv
 - CSV columns: symbol,mark_price,funding_rate,timestamp (Unix epoch seconds).
 - Never commit API keys, secrets, or wallet material.
 
-See docs/REALTIME_MARKET_DATA.md, docs/ARCHITECTURE.md, docs/CONFIGURATION.md, docs/POST_MORTEM.md, docs/DEPLOYMENT.md,
+See docs/PAPER_EXECUTION_MODEL.md, docs/REALTIME_MARKET_DATA.md, docs/ARCHITECTURE.md, docs/CONFIGURATION.md, docs/POST_MORTEM.md, docs/DEPLOYMENT.md,
 docs/TESTING.md, SECURITY.md, CONTRIBUTING.md, and CHANGELOG.md.
 
 ## Run modes
