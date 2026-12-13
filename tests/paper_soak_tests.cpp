@@ -289,7 +289,10 @@ int main() {
     if(const int rc=testExecutionLedgerMismatchDetection();rc!=0) {
         std::cerr<<"execution/account reconciliation test failed: "<<rc<<"\n"; return 20+rc;
     }
-    if(const int rc=testExecutionJournalCrashWindowsFailClosed();rc!=0) {\n        std::cerr<<"execution/event-journal crash-window test failed: "<<rc<<"\\n"; return 25+rc;\n    }\n    if(const int rc=testPaperRoundTripSoakAndJournalReplay();rc!=0) {
+    if(const int rc=testExecutionJournalCrashWindowsFailClosed();rc!=0) {
+        std::cerr<<"execution/event-journal crash-window test failed: "<<rc<<"\n"; return 25+rc;
+    }
+    if(const int rc=testPaperRoundTripSoakAndJournalReplay();rc!=0) {
         std::cerr<<"paper soak/replay test failed: "<<rc<<"\n"; return 30+rc;
     }
     std::cout<<"paper soak and risk recovery tests passed\n";
