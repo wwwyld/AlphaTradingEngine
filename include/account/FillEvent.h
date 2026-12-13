@@ -15,6 +15,7 @@ struct FillEvent
     double price = 0.0;
     bool isBuy = true;
     std::int64_t timestamp = 0;
+    double fee = 0.0;
 };
 
 inline FillEvent toFillEvent(const ::Event& event)
@@ -23,6 +24,7 @@ inline FillEvent toFillEvent(const ::Event& event)
     fill.symbol = event.symbol;
     fill.quantity = event.qty;
     fill.price = event.price;
+    fill.fee = event.fee;
     // Execution emits actions such as "BUY|id=123"; inspect the side token,
     // not the entire decorated event string.
     fill.isBuy = event.action == "BUY" || event.action == "buy" ||
