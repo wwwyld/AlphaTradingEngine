@@ -110,4 +110,24 @@ inline market::KlineSeries parseBinanceKlines(const std::string& symbol,
     return result;
 }
 
+
+inline market::KlineSeries retainClosedKlines(const market::KlineSeries& source,
+                                               std::int64_t serverTimeMs) {
+    market::KlineSeries closed;
+    closed.symbol = source.symbol;
+    closed.interval = source.interval;
+    if (!source.isValid() || serverTimeMs <= 0) return closed;
+    for (const auto& candle : source.candles) {
+        if (candle.closeTimeMs < serverTimeMs) closed.candles.push_back(candle);
+    }
+    return closed;
+}
+
+inline std::int64_t klineIntervalDurationMs(const std::string& interval) {
+    if (interval == "15m") return 15LL * 60 * 1000;
+    if (interval == "1h") return 60LL * 60 * 1000;
+    if (interval == "4h") return 4LL * 60 * 60 * 1000;
+    return 0;
+}
+
 } // namespace exchange
