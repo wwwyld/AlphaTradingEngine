@@ -99,6 +99,56 @@ int testExecutionLedgerMismatchDetection() {
     return 0;
 }
 
+int testBothExecutionJournalCrashWindowsFailClosed() {
+    const std::string executionPath="test_crash_window_execution.csv";
+    const std::string journalPath="test_crash_window_events.journal";
+    const std::string emptyExecutionPath="test_crash_window_empty_execution.csv";
+    std::filesystem::remove(executionPath);
+    std::filesystem::remove(journalPath);
+    std::filesystem::remove(emptyExecutionPath);
+
+    Execution filledExecution(executionPath);
+    Signal buy;
+    buy.symbol="BTCUSDT";
+    buy.action=SignalAction::BUY;
+    buy.qty=0.1;
+    buy.stopPrice=90.0;
+    const auto submitted=filledExecution.submitOrder(buy,"1797033600");
+    const auto fill=filledExecution.onFill(submitted.orderId,0.1,100.0,"1797033601");
+    if(fill.tradeEvent.type!=EventType::TRADE) return 1;
+
+    // Crash window A: execution state reached disk, but the trade event did not.
+    FileEventStore emptyJournal(journalPath);
+    account::AccountManager journalOnlyLedger(100.0);
+    for(const auto& event:emptyJournal.readAll()) {
+        const auto converted=account::toFillEvent(event);
+        if(converted) journalOnlyLedger.onFill(*converted);
+    }
+    if(account::executionPositionMatchesLedger(journalOnlyLedger,filledExecution,"BTCUSDT"))
+        return 2;
+
+    // Crash window B: the trade event reached the journal, but execution state did not.
+    Event trade=fill.tradeEvent;
+    trade.eventId="crash-window-trade";
+    trade.correlationId="crash-window-correlation";
+    trade.source="paper-execution";
+    FileEventStore committedJournal(journalPath);
+    committedJournal.append(trade);
+    Execution missingExecution(emptyExecutionPath);
+    account::AccountManager eventOnlyLedger(100.0);
+    for(const auto& event:committedJournal.readAll()) {
+        const auto converted=account::toFillEvent(event);
+        if(converted) eventOnlyLedger.onFill(*converted);
+    }
+    if(account::executionPositionMatchesLedger(eventOnlyLedger,missingExecution,"BTCUSDT"))
+        return 3;
+
+    std::filesystem::remove(executionPath);
+    std::filesystem::remove(journalPath);
+    std::filesystem::remove(emptyExecutionPath);
+    return 0;
+}
+
 int testPaperRoundTripSoakAndJournalReplay() {
     const std::string executionPath="test_soak_execution.csv";
     const std::string journalPath="test_soak_events.journal";
@@ -165,6 +215,9 @@ int main() {
     }
     if(const int rc=testExecutionLedgerMismatchDetection();rc!=0) {
         std::cerr<<"execution/account reconciliation test failed: "<<rc<<"\n"; return 20+rc;
+    }
+    if(const int rc=testBothExecutionJournalCrashWindowsFailClosed();rc!=0) {
+        std::cerr<<"execution/journal crash-window recovery test failed: "<<rc<<"\\n"; return 25+rc;
     }
     if(const int rc=testPaperRoundTripSoakAndJournalReplay();rc!=0) {
         std::cerr<<"paper soak/replay test failed: "<<rc<<"\n"; return 30+rc;
