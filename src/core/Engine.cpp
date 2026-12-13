@@ -24,6 +24,7 @@ std::string marketDataPath() {
 }
 std::string executionStatePath() { return envOr("ALPHA_EXECUTION_STATE_FILE","runtime/execution_state.csv"); }
 std::string circuitBreakerStatePath() { return envOr("ALPHA_CIRCUIT_BREAKER_STATE_FILE","runtime/circuit_breaker.log"); }
+std::string riskStatePath() { return envOr("ALPHA_RISK_STATE_FILE","runtime/risk_state.dat"); }
 std::string eventStorePath() { return envOr("ALPHA_EVENT_STORE_FILE","runtime/events.journal"); }
 std::string postMortemReportPath() { return envOr("ALPHA_POST_MORTEM_REPORT_FILE","runtime/post_mortem/latest.txt"); }
 std::int64_t epochSeconds(const std::string& value) {
@@ -60,7 +61,7 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
  : profile(std::move(profile)),runMode(runMode),
    strategy(strategyImpl?std::move(strategyImpl):std::make_unique<TrendPullbackBreakoutStrategy>()),
    riskManager(riskImpl?std::move(riskImpl):std::make_unique<RiskManager>(
-       RiskConfigLoader::loadFromProfile(this->profile,RiskConfig{},configRoot()))),
+       RiskConfigLoader::loadFromProfile(this->profile,RiskConfig{},configRoot()),riskStatePath())),
    execution(executionStatePath()),
    marketDataSource(source?std::move(source):std::make_unique<CsvMarketDataSource>(marketDataPath())),
    executionGateway(gateway?std::move(gateway):std::make_unique<PaperExecutionGateway>(execution,0.0004,2.0)),
@@ -76,10 +77,8 @@ Engine::Engine(std::string profile,RunMode runMode,std::unique_ptr<IMarketDataSo
   accountEventHandler.onEvent(storedEvent);
  }
  if (latestMark > 0.0) accountManager.markToMarket("BTCUSDT", latestMark);
- const auto* restoredPosition = accountManager.positions().get("BTCUSDT");
- const double restoredQty = restoredPosition ? restoredPosition->quantity : 0.0;
- accountRecoveryConsistent = std::isfinite(restoredQty) &&
-     std::abs(restoredQty - execution.positionQty()) <= 1e-8;
+ accountRecoveryConsistent = account::executionPositionMatchesLedger(
+     accountManager, execution, "BTCUSDT", 1e-8);
 }
 void Engine::writePostMortemReport() const {
  const auto report=research::PostMortemEngine{}.analyze(eventStore.readAll());
