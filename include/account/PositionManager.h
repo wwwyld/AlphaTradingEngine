@@ -38,6 +38,13 @@ public:
         }
     }
 
+    void restore(const Position& position)
+    {
+        positions_.clear();
+        if (!position.symbol.empty() && position.quantity != 0.0)
+            positions_[position.symbol] = position;
+    }
+
     const Position* get(const std::string& symbol) const
     {
         const auto it = positions_.find(symbol);
