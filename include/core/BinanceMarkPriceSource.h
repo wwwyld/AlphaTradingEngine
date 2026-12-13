@@ -9,7 +9,7 @@ public:
     bool start() override;
     std::optional<MarketData> next() override;
     std::string lastError() const override;
-    static bool parseResponse(const std::string& json, const std::string& expectedSymbol,
+    static bool isFreshTimestamp(const std::string& timestamp, std::int64_t nowEpochSeconds,\n                                 std::int64_t maxAgeSeconds = 10);\n    static bool parseResponse(const std::string& json, const std::string& expectedSymbol,
                               MarketData& output, std::string& error);
 private:
     std::string symbol_;
