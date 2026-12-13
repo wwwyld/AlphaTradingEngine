@@ -186,6 +186,7 @@ private:
         }
         if (s.schemaVersion != 1 || s.symbol != "BTCUSDT" || s.cash < 0.0 ||
             s.equity < 0.0 || s.margin < 0.0 || s.available < -1e-8 ||
+            std::abs(s.available - (s.equity - s.margin)) > 1e-6 ||
             s.averagePrice < 0.0 || s.totalFees < 0.0 ||
             (std::abs(s.positionQty) < 1e-12 && s.protectionActive) ||
             (std::abs(s.positionQty) >= 1e-12 &&
