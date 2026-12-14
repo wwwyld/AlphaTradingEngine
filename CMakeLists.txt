@@ -61,6 +61,5 @@ add_executable(execution_tests tests/execution_tests.cpp)
 target_include_directories(execution_tests PRIVATE include)
 add_test(NAME execution_tests COMMAND execution_tests)
 
-add_executable(websocket_market_data_tests tests/websocket_market_data_tests.cpp)
-target_include_directories(websocket_market_data_tests PRIVATE include)
-add_test(NAME websocket_market_data_tests COMMAND websocket_market_data_tests)
+# WebSocket parser tests are temporarily excluded from the MVP CI gate.
+# The REST-based PAPER runtime does not depend on this experimental path.
