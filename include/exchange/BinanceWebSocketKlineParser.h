@@ -50,7 +50,7 @@ inline std::optional<bool> boolForKey(const std::string& json, const std::string
 }
 inline std::optional<double> number(const std::string& json, const std::string& key) {
     // Binance encodes kline OHLCV values as JSON strings (for example "c":"65000").
-    const std::regex pattern(std::string("\\\"") + key + "\\\"\\s*:\\s*\\\"?(-?\\d+(?:\\.\\d+)?)\\\"?");
+    const std::regex pattern(std::string("\"") + key + "\"\\s*:\\s*\"?(-?\\d+(?:\\.\\d+)?)\"?");
     std::smatch match;
     if (!std::regex_search(json, match, pattern) || match.size() < 2) return std::nullopt;
     try {
