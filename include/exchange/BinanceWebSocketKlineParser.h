@@ -32,7 +32,7 @@ inline std::optional<std::string> objectForKey(const std::string& json, const st
         const char ch = json[pos];
         if (quoted) {
             if (escaped) escaped = false;
-            else if (ch == '\\\\') escaped = true;
+            else if (ch == '\\') escaped = true;
             else if (ch == '"') quoted = false;
             continue;
         }
