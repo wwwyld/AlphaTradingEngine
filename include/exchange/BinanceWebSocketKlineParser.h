@@ -57,8 +57,10 @@ inline std::optional<long long> integer(const std::string& json, const std::stri
 } // namespace websocket_detail
 
 inline std::optional<BinanceKlineEvent> parseBinanceWebSocketKline(const std::string& payload) {
-    std::string envelope = payload;
-    if (auto data = websocket_detail::objectForKey(payload, "data")) envelope = *data;
+    // Combined-stream and single-stream payloads both contain the event fields
+    // at the top level or inside the data object. Search the original payload
+    // directly so nested-object extraction is only needed for the kline object.
+    const std::string& envelope = payload;
     const auto eventType = SimpleJson::extractString(envelope, "e");
     if (!eventType || *eventType != "kline") return std::nullopt;
     const auto kline = websocket_detail::objectForKey(envelope, "k");
