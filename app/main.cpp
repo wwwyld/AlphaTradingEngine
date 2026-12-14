@@ -29,10 +29,12 @@ int main(int argc, char** argv)
     if (diagnose) {
         FuturesAPI api("", "");
         const auto results = Diagnose::run(api, profile, runMode);
+        bool allPassed = true;
         for (const auto& r : results) {
             std::cout << (r.passed ? "[PASS] " : "[FAIL] ") << r.check << " - " << r.message << "\n";
+            allPassed = allPassed && r.passed;
         }
-        return 0;
+        return allPassed ? 0 : 1;
     }
 
     Engine engine(profile, runMode);
