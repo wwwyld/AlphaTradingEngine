@@ -43,6 +43,7 @@ add_executable(ai_foundation_tests
   tests/ai_foundation_tests.cpp
   src/organization/TaskScheduler.cpp
   src/research/TrendPullbackBreakoutStrategy.cpp
+  src/research/RangeMeanReversionStrategy.cpp
   src/core/Execution.cpp
 )
 target_include_directories(ai_foundation_tests PRIVATE include)
