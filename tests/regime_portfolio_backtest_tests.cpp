@@ -60,7 +60,8 @@ int main() {
         return 3;
     }
 
-    // When both stop and target are inside one OHLC candle, stop wins.
+    // Intrabar ambiguity is resolved conservatively: stop takes precedence.
+    // This avoids optimistic fills when OHLC data cannot reveal tick order.
     auto ambiguousBars = makeBars({
         {0, 899999, 100.0, 101.0, 99.0, 100.0, 10.0},
         {900000, 1799999, 100.0, 103.0, 98.0, 102.0, 10.0},
