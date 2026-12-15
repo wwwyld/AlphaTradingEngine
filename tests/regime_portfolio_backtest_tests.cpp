@@ -60,6 +60,16 @@ int main() {
         return 3;
     }
 
+    auto halfRiskSignals = up;
+    halfRiskSignals[0].riskMultiplier = 0.5;
+    const auto halfRisk = research::RegimePortfolioBacktest{}.run(
+        bars, regimes, halfRiskSignals, down, range, funding, config);
+    if (!halfRisk.valid || halfRisk.trades != 1 ||
+        !near(halfRisk.ledger.front().quantity, trade.quantity * 0.5, 1e-7)) {
+        std::cerr << "matrix risk multiplier must scale backtest position size\n";
+        return 9;
+    }
+
     // Intrabar ambiguity is resolved conservatively: stop takes precedence.
     // This avoids optimistic fills when OHLC data cannot reveal tick order.
     auto ambiguousBars = makeBars({
