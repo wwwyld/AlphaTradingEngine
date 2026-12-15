@@ -8,6 +8,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
+#include <map>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -37,6 +40,114 @@ class OfflineBtcusdtBacktestRunner {
     }
     static const char* sideName(TradeSide v) {
         return v == TradeSide::Long ? "long" : v == TradeSide::Short ? "short" : "flat";
+    }
+
+    struct CalendarPeriodStats {
+        std::size_t trades = 0;
+        std::size_t wins = 0;
+        double gross = 0.0;
+        double fees = 0.0;
+        double funding = 0.0;
+        double net = 0.0;
+        double winningNet = 0.0;
+        double losingNet = 0.0;
+        double startEquity = 0.0;
+        double endEquity = 0.0;
+        double peakEquity = 0.0;
+        double maxDrawdown = 0.0;
+        bool initialized = false;
+    };
+
+    static bool calendarParts(std::int64_t timestampMs, int& year, int& quarter) {
+        const std::time_t seconds = static_cast<std::time_t>(timestampMs / 1000);
+        std::tm utc{};
+#if defined(_WIN32)
+        if (gmtime_s(&utc, &seconds) != 0) return false;
+#else
+        if (gmtime_r(&seconds, &utc) == nullptr) return false;
+#endif
+        year = utc.tm_year + 1900;
+        quarter = utc.tm_mon / 3 + 1;
+        return true;
+    }
+
+    static void updatePeriod(CalendarPeriodStats& stats,
+                             const RegimeBacktestTrade& trade,
+                             double equityBefore) {
+        if (!stats.initialized) {
+            stats.initialized = true;
+            stats.startEquity = equityBefore;
+            stats.peakEquity = equityBefore;
+        }
+        ++stats.trades;
+        stats.gross += trade.grossPnl;
+        stats.fees += trade.fees;
+        stats.funding += trade.funding;
+        stats.net += trade.netPnl;
+        if (trade.netPnl > 0.0) {
+            ++stats.wins;
+            stats.winningNet += trade.netPnl;
+        } else if (trade.netPnl < 0.0) {
+            stats.losingNet += -trade.netPnl;
+        }
+        stats.endEquity = equityBefore + trade.netPnl;
+        stats.peakEquity = std::max(stats.peakEquity, stats.endEquity);
+        if (stats.peakEquity > 0.0) {
+            stats.maxDrawdown = std::max(
+                stats.maxDrawdown,
+                (stats.peakEquity - stats.endEquity) / stats.peakEquity);
+        }
+    }
+
+    static bool writeCalendarBreakdown(const std::string& file,
+                                       const RegimeBacktestResult& result,
+                                       const market::KlineSeries& bars) {
+        std::ofstream out(file);
+        if (!out) return false;
+        out << "period_type,period,trades,start_equity_usdt,end_equity_usdt,return_pct,gross_pnl_usdt,fees_usdt,funding_usdt,net_pnl_usdt,win_rate_pct,profit_factor,max_drawdown_pct\\n";
+        out << std::setprecision(12);
+        std::vector<const RegimeBacktestTrade*> ordered;
+        ordered.reserve(result.ledger.size());
+        for (const auto& trade : result.ledger) {
+            if (trade.exitBar >= bars.candles.size()) return false;
+            ordered.push_back(&trade);
+        }
+        std::sort(ordered.begin(), ordered.end(),
+                  [](const auto* lhs, const auto* rhs) {
+                      return lhs->exitBar < rhs->exitBar;
+                  });
+        std::map<int, CalendarPeriodStats> years;
+        std::map<std::string, CalendarPeriodStats> quarters;
+        double equity = result.initialEquity;
+        for (const auto* trade : ordered) {
+            int year = 0;
+            int quarter = 0;
+            if (!calendarParts(bars.candles[trade->exitBar].closeTimeMs, year, quarter))
+                return false;
+            updatePeriod(years[year], *trade, equity);
+            const std::string quarterKey = std::to_string(year) + "-Q" +
+                                            std::to_string(quarter);
+            updatePeriod(quarters[quarterKey], *trade, equity);
+            equity += trade->netPnl;
+        }
+        const auto writeRow = [&out](const char* type, const std::string& period,
+                                     const CalendarPeriodStats& stats) {
+            const double returnPct = stats.startEquity > 0.0
+                ? (stats.endEquity / stats.startEquity - 1.0) * 100.0 : 0.0;
+            const double winRatePct = stats.trades > 0
+                ? static_cast<double>(stats.wins) / stats.trades * 100.0 : 0.0;
+            const double profitFactor = stats.losingNet > 0.0
+                ? stats.winningNet / stats.losingNet
+                : (stats.winningNet > 0.0 ? std::numeric_limits<double>::infinity() : 0.0);
+            out << type << ',' << period << ',' << stats.trades << ','
+                << stats.startEquity << ',' << stats.endEquity << ','
+                << returnPct << ',' << stats.gross << ',' << stats.fees << ','
+                << stats.funding << ',' << stats.net << ',' << winRatePct << ','
+                << profitFactor << ',' << stats.maxDrawdown * 100.0 << '\\n';
+        };
+        for (const auto& item : years) writeRow("year", std::to_string(item.first), item.second);
+        for (const auto& item : quarters) writeRow("quarter", item.first, item.second);
+        return static_cast<bool>(out);
     }
     static bool writeLedger(const std::string& file, const char* group,
                             const RegimeBacktestResult& result, const market::KlineSeries& bars) {
@@ -560,6 +671,12 @@ public:
             !writeLedger((std::filesystem::path("reports") / "group15_greed_filter_slippage_only_1p5_trades.csv").string(), "greed_filter_slippage_only_1p5", greedSlippageOnly15.portfolio, m15)) {
             std::cerr << "[FAIL] unable to write trade ledgers\n";
             return 14;
+        }
+        if (!writeCalendarBreakdown(
+                (std::filesystem::path("reports") / "group11_calendar_breakdown.csv").string(),
+                greedDowntrendPullback.portfolio, m15)) {
+            std::cerr << "[FAIL] unable to write Group-11 calendar breakdown\\n";
+            return 15;
         }
         std::cout << "trade_ledger_group1_rows: " << baseline.portfolio.ledger.size() << "\n"
                   << "trade_ledger_group2_rows: " << matrixOnly.portfolio.ledger.size() << "\n"
