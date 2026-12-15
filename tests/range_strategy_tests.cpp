@@ -47,7 +47,7 @@ int main() {
     config.rsiPeriod = 5;
     config.atrPeriod = 5;
     config.stopLookback = 2;
-    config.longRsiMax = 75.0;
+    config.longRsiMax = 49.9;
     config.shortRsiMin = 50.1;
     config.minimumRewardRisk = 0.01;
     const research::RangeMeanReversionStrategy strategy(config);
