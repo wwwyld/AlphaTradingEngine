@@ -172,7 +172,7 @@ int testMultidimensionalDecisionMatrix() {
     fear.valid = true; fear.band = market::SentimentBand::ExtremeFear;
     fear.riskMultiplier = 0.65;
     const auto fearInDowntrend = matrix.evaluate(
-        market::Regime::Downtrend, matrixFeatures(0.004, 0.60, 0.002), fear);
+        market::Regime::Downtrend, matrixFeatures(0.004, 0.40, 0.002), fear);
     if (!fearInDowntrend.allowEntry ||
         fearInDowntrend.regime != market::Regime::Downtrend ||
         std::abs(fearInDowntrend.riskMultiplier - 0.5525) > 1e-9) return 5;
