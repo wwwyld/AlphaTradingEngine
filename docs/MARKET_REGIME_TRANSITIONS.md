@@ -106,3 +106,12 @@ The offline runner's sentiment CSV reader validates the exact schema and normali
 Each offline trade-ledger row now carries the decision context from the signal candle that caused the next-open entry: classifier EMA values and long-EMA slope, ADX proxy, normalized ATR, path efficiency and structure direction; sentiment score/availability/band; matrix enablement, trend-strength and volatility bands, selected matrix setup and reason; plus the original stop, target and realized entry-to-stop reward/risk. These are signal-time values, not values recalculated at the eventual fill or exit. The entry still executes at the following candle open, and the initial RR is recomputed against that actual slipped fill. Missing sentiment remains explicitly unavailable rather than being represented as a real neutral observation.
 
 Use these fields to isolate whether losses came from regime classification, matrix selection, strategy trigger quality, or stop/target geometry. They do not by themselves prove that a setup is profitable; evaluate each subgroup on chronological OOS data after checking sample size and execution costs.
+
+
+### Strategy-native entry diagnostics
+
+The trade ledger also records the values computed by the selected strategy on the signal candle. Trend entries include the 15m pullback EMA and ATR, 1h/4h fast and slow EMA pairs, prior breakout high/low, recent swing high/low, pullback detection, breakout confirmation/distance, and stop/target distance in ATR units. Range entries include RSI, Bollinger lower/middle/upper bands, prior bands used for the re-entry test, re-entry flag, swing boundaries, and stop/target distance in ATR units. The signal close is recorded separately from the actual next-open fill.
+
+The ledger includes the sentiment observation timestamp as well as availability. A displayed fallback score of 50 with `sentiment_available=0` means unavailable, not neutral. Strategy-specific fields that do not apply to a trade are zero/false and must be interpreted together with the `setup` column.
+
+Regression tests assert that trend and range signals populate their strategy-native diagnostics. These are descriptive audit fields; they do not change entry, exit, sizing, or matrix rules.
