@@ -134,6 +134,30 @@ int main() {
         }
     }
 
+    // A daily sentiment observation timestamped after the replay horizon
+    // must not affect any earlier 15m decision or portfolio result.
+    auto futureSentimentConfig = config;
+    futureSentimentConfig.sentimentSeries.push_back(
+        market::MarketSentiment{0.0, m15.candles.back().closeTimeMs + 86400000LL, true});
+    const auto futureSentiment = research::RegimeStrategyBacktest{}.run(
+        m15, h1, h4, {}, futureSentimentConfig);
+    if (!futureSentiment.valid ||
+        std::abs(futureSentiment.portfolio.finalEquity - result.portfolio.finalEquity) > 1e-9) {
+        std::cerr << "future sentiment observation leaked into historical replay\\n";
+        return 12;
+    }
+    auto unorderedSentimentConfig = config;
+    unorderedSentimentConfig.sentimentSeries = {
+        market::MarketSentiment{50.0, 2000, true},
+        market::MarketSentiment{50.0, 1000, true}};
+    const auto unorderedSentiment = research::RegimeStrategyBacktest{}.run(
+        m15, h1, h4, {}, unorderedSentimentConfig);
+    if (unorderedSentiment.valid ||
+        unorderedSentiment.error != "sentiment_series_timestamps_not_strictly_increasing") {
+        std::cerr << "unordered sentiment timestamps must be rejected\\n";
+        return 13;
+    }
+
     auto mismatched = h1;
     mismatched.symbol = "ETHUSDT";
     const auto rejected = research::RegimeStrategyBacktest{}.run(
