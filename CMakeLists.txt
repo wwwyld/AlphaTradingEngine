@@ -83,3 +83,9 @@ add_executable(strategy_handoff_integration_tests
 )
 target_include_directories(strategy_handoff_integration_tests PRIVATE include)
 add_test(NAME strategy_handoff_integration_tests COMMAND strategy_handoff_integration_tests)
+
+add_executable(regime_portfolio_backtest_tests
+  tests/regime_portfolio_backtest_tests.cpp
+)
+target_include_directories(regime_portfolio_backtest_tests PRIVATE include)
+add_test(NAME regime_portfolio_backtest_tests COMMAND regime_portfolio_backtest_tests)
