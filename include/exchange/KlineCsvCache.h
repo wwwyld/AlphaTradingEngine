@@ -78,7 +78,12 @@ public:
             return false;
         }
         std::string line;
-        if (!std::getline(input, line) || line != "ALPHA_KLINES_V1") {
+        if (!std::getline(input, line)) {
+            setError(error, "unsupported_cache_format");
+            return false;
+        }
+        stripCarriageReturn(line);
+        if (line != "ALPHA_KLINES_V1") {
             setError(error, "unsupported_cache_format");
             return false;
         }
@@ -86,6 +91,7 @@ public:
             setError(error, "missing_cache_metadata");
             return false;
         }
+        stripCarriageReturn(line);
         const auto comma = line.find(',');
         if (comma == std::string::npos || comma == 0 || comma + 1 >= line.size() ||
             line.find(',', comma + 1) != std::string::npos) {
@@ -97,6 +103,7 @@ public:
         parsed.symbol = line.substr(0, comma);
         parsed.interval = line.substr(comma + 1);
         while (std::getline(input, line)) {
+            stripCarriageReturn(line);
             if (line.empty()) continue;
             market::Candle candle;
             std::size_t begin = 0;
@@ -137,6 +144,11 @@ public:
     }
 
 private:
+    // Python's csv.writer emits CRLF by default. std::getline removes only LF,
+    // so normalize the remaining CR before parsing the final numeric field.
+    static void stripCarriageReturn(std::string& value) {
+        if (!value.empty() && value.back() == '\\r') value.pop_back();
+    }
     static void setError(std::string* error, const char* value) {
         if (error) *error = value;
     }
