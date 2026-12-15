@@ -5,7 +5,12 @@
 #include <iostream>
 
 namespace {
-market::RegimeFeatures matrixFeatures(double atr, double efficiency, double slope) {\n    market::RegimeFeatures f;\n    f.valid = true; f.atrPercent = atr; f.rangeEfficiency = efficiency;\n    f.emaLongSlope = slope; f.emaFast = 101.0; f.emaSlow = 100.0;\n    return f;\n}\nmarket::RegimeScores scores(market::Regime regime, double confidence) {
+market::RegimeFeatures matrixFeatures(double atr, double efficiency, double slope) {
+    market::RegimeFeatures f;
+    f.valid = true; f.atrPercent = atr; f.rangeEfficiency = efficiency;
+    f.emaLongSlope = slope; f.emaFast = 101.0; f.emaSlow = 100.0;
+    return f;
+}\nmarket::RegimeScores scores(market::Regime regime, double confidence) {
     market::RegimeScores s;
     for (std::size_t i = 0; i < market::kKnownRegimes.size(); ++i)
         if (market::kKnownRegimes[i] == regime) s.values[i] = confidence;
