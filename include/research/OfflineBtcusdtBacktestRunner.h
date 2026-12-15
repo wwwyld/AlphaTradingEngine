@@ -187,7 +187,7 @@ class OfflineBtcusdtBacktestRunner {
                                             const market::KlineSeries& bars) {
         std::ofstream out(file);
         if (!out) return false;
-        out << "group,fold,test_start_ms,test_end_ms,entry_time_ms,exit_time_ms,setup,regime,side,quantity,gross_pnl,fees,funding,net_pnl,exit_reason,sentiment_score,sentiment_available,sentiment_band,trend_strength,volatility_band,selected_candidate\\n";
+        out << "group,fold,test_start_ms,test_end_ms,entry_time_ms,exit_time_ms,setup,regime,side,quantity,gross_pnl,fees,funding,net_pnl,exit_reason,sentiment_score,sentiment_available,sentiment_band,trend_strength,volatility_band,selected_candidate\n";
         out << std::setprecision(12);
         for (std::size_t f = 0; f < result.ledger.size(); ++f) {
             const auto& fold = result.ledger[f];
@@ -210,7 +210,7 @@ class OfflineBtcusdtBacktestRunner {
                     << trade.decision.sentimentBand << ','
                     << trade.decision.trendStrength << ','
                     << trade.decision.volatilityBand << ','
-                    << fold.selectedCandidate << '\\n';
+                    << fold.selectedCandidate << '\n';
             }
         }
         return static_cast<bool>(out);
