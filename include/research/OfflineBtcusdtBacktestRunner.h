@@ -272,7 +272,7 @@ public:
 
         // Isolated research ablation: keep the full matrix and sentiment,
         // but suppress only Downtrend breakout continuation entries.
-        auto noDowntrendBreakoutConfig = matrixSentimentConfig;
+        auto noDowntrendBreakoutConfig = confirmedPullbackConfig;
         noDowntrendBreakoutConfig.disableDowntrendBreakout = true;
         const auto noDowntrendBreakout = RegimeStrategyBacktest{}.run(
             m15, h1, h4, funding, noDowntrendBreakoutConfig);
