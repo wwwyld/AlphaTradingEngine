@@ -168,43 +168,63 @@ public:
             return 4;
         }
 
-        RegimeStrategyBacktestConfig matrixConfig;
-        matrixConfig.useDecisionMatrix = true;
-        matrixConfig.sentimentSeries = sentimentSeries;
-        const auto result = RegimeStrategyBacktest{}.run(m15, h1, h4, funding, matrixConfig);
-        if (!result.valid) {
-            std::cerr << "[FAIL] matrix backtest rejected data: " << result.error << "\n";
-            return 7;
-        }
+        // Three controlled groups use identical candles, funding, costs and portfolio constraints.
         RegimeStrategyBacktestConfig baselineConfig;
         baselineConfig.useDecisionMatrix = false;
-        baselineConfig.sentimentSeries = sentimentSeries;
         const auto baseline = RegimeStrategyBacktest{}.run(m15, h1, h4, funding, baselineConfig);
         if (!baseline.valid) {
-            std::cerr << "[FAIL] matrix-disabled baseline rejected data: " << baseline.error << "\n";
+            std::cerr << "[FAIL] baseline backtest rejected data: " << baseline.error << "\\n";
             return 9;
         }
-        const auto& s = result.portfolio;
-        const auto& b = baseline.portfolio;
-        RegimeWalkForwardConfig walkConfig;
-        walkConfig.base.sentimentSeries = sentimentSeries;
-        const auto walkForward = RegimeWalkForwardBacktest{}.run(
-            m15, h1, h4, funding, walkConfig);
-        if (!walkForward.valid) {
-            std::cerr << "[FAIL] matrix walk-forward OOS failed: "
-                      << walkForward.error << "\n";
-            return 8;
+
+        RegimeStrategyBacktestConfig matrixOnlyConfig;
+        matrixOnlyConfig.useDecisionMatrix = true;
+        const auto matrixOnly = RegimeStrategyBacktest{}.run(m15, h1, h4, funding, matrixOnlyConfig);
+        if (!matrixOnly.valid) {
+            std::cerr << "[FAIL] matrix-only backtest rejected data: " << matrixOnly.error << "\\n";
+            return 7;
         }
+
+        RegimeStrategyBacktestConfig matrixSentimentConfig;
+        matrixSentimentConfig.useDecisionMatrix = true;
+        matrixSentimentConfig.sentimentSeries = sentimentSeries;
+        const auto matrixSentiment = RegimeStrategyBacktest{}.run(m15, h1, h4, funding, matrixSentimentConfig);
+        if (!matrixSentiment.valid) {
+            std::cerr << "[FAIL] matrix+sentiment backtest rejected data: " << matrixSentiment.error << "\\n";
+            return 12;
+        }
+
         RegimeWalkForwardConfig baselineWalkConfig;
         baselineWalkConfig.base.useDecisionMatrix = false;
-        baselineWalkConfig.base.sentimentSeries = sentimentSeries;
         const auto baselineWalkForward = RegimeWalkForwardBacktest{}.run(
             m15, h1, h4, funding, baselineWalkConfig);
         if (!baselineWalkForward.valid) {
-            std::cerr << "[FAIL] baseline walk-forward OOS failed: "
-                      << baselineWalkForward.error << "\n";
+            std::cerr << "[FAIL] baseline walk-forward OOS failed: " << baselineWalkForward.error << "\\n";
             return 10;
         }
+
+        RegimeWalkForwardConfig matrixOnlyWalkConfig;
+        matrixOnlyWalkConfig.base.useDecisionMatrix = true;
+        const auto matrixOnlyWalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, matrixOnlyWalkConfig);
+        if (!matrixOnlyWalkForward.valid) {
+            std::cerr << "[FAIL] matrix-only walk-forward OOS failed: " << matrixOnlyWalkForward.error << "\\n";
+            return 8;
+        }
+
+        RegimeWalkForwardConfig matrixSentimentWalkConfig;
+        matrixSentimentWalkConfig.base.useDecisionMatrix = true;
+        matrixSentimentWalkConfig.base.sentimentSeries = sentimentSeries;
+        const auto matrixSentimentWalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, matrixSentimentWalkConfig);
+        if (!matrixSentimentWalkForward.valid) {
+            std::cerr << "[FAIL] matrix+sentiment walk-forward OOS failed: " << matrixSentimentWalkForward.error << "\\n";
+            return 13;
+        }
+
+        const auto& b0 = baseline.portfolio;
+        const auto& m0 = matrixOnly.portfolio;
+        const auto& ms0 = matrixSentiment.portfolio;
         std::cout << "=== BTCUSDT OFFLINE PAPER BACKTEST ===\n"
                   << "data_source: repository_local_archives\n"
                   << "start_time_ms: " << startMs << "\n"
@@ -221,39 +241,48 @@ public:
                   << "downtrend_bars: " << result.downtrendBars << "\n"
                   << "range_bars: " << result.rangeBars << "\n"
                   << "unknown_bars: " << result.unknownBars << "\n"
-                  << "comparison: same classifier, regimes, data, costs and portfolio constraints\n"
-                  << "baseline_matrix_disabled_final_equity_usdt: " << b.finalEquity << "\n"
-                  << "baseline_matrix_disabled_net_return_pct: " << b.totalReturn * 100.0 << "\n"
-                  << "baseline_matrix_disabled_max_drawdown_pct: " << b.maxDrawdown * 100.0 << "\n"
-                  << "baseline_matrix_disabled_trades: " << b.trades << "\n"
-                  << "baseline_matrix_disabled_win_rate_pct: " << b.winRate * 100.0 << "\n"
-                  << "baseline_matrix_disabled_fees_usdt: " << b.totalFees << "\n"
-                  << "baseline_matrix_disabled_funding_usdt: " << b.totalFunding << "\n"
-                  << "initial_equity_usdt: " << s.initialEquity << "\n"
-                  << "final_equity_usdt: " << s.finalEquity << "\n"
-                  << "net_return_pct: " << s.totalReturn * 100.0 << "\n"
-                  << "max_drawdown_pct: " << s.maxDrawdown * 100.0 << "\n"
-                  << "trades: " << s.trades << "\n"
-                  << "win_rate_pct: " << s.winRate * 100.0 << "\n"
-                  << "gross_pnl_usdt: " << s.grossPnl << "\n"
-                  << "fees_usdt: " << s.totalFees << "\n"
-                  << "funding_usdt: " << s.totalFunding << "\\n"
-                  << "wfo_folds: " << walkForward.folds << "\\n"
-                  << "wfo_final_equity_usdt: " << walkForward.finalEquity << "\\n"
-                  << "wfo_net_return_pct: " << walkForward.totalReturn * 100.0 << "\\n"
-                  << "wfo_max_fold_drawdown_pct: " << walkForward.maxFoldDrawdown * 100.0 << "\\n"
-                  << "wfo_trades: " << walkForward.trades << "\\n"
-                  << "wfo_win_rate_pct: " << walkForward.winRate * 100.0 << "\\n"
-                  << "wfo_fees_usdt: " << walkForward.fees << "\\n"
-                  << "wfo_funding_usdt: " << walkForward.funding << "\\n"
-                  << "wfo_window: 6 months train / 1 month test, rolling OOS\n"
-                  << "baseline_wfo_folds: " << baselineWalkForward.folds << "\n"
-                  << "baseline_wfo_final_equity_usdt: " << baselineWalkForward.finalEquity << "\n"
-                  << "baseline_wfo_net_return_pct: " << baselineWalkForward.totalReturn * 100.0 << "\n"
-                  << "baseline_wfo_max_fold_drawdown_pct: " << baselineWalkForward.maxFoldDrawdown * 100.0 << "\n"
-                  << "baseline_wfo_trades: " << baselineWalkForward.trades << "\n"
-                  << "baseline_wfo_fees_usdt: " << baselineWalkForward.fees << "\n"
-                  << "baseline_wfo_funding_usdt: " << baselineWalkForward.funding << "\n";
+                  << "comparison: three controlled groups; identical market data, costs and risk limits\\n"
+                  << "group1_baseline_no_matrix_no_sentiment_final_equity_usdt: " << b0.finalEquity << "\\n"
+                  << "group1_baseline_no_matrix_no_sentiment_net_return_pct: " << b0.totalReturn * 100.0 << "\\n"
+                  << "group1_baseline_no_matrix_no_sentiment_max_drawdown_pct: " << b0.maxDrawdown * 100.0 << "\\n"
+                  << "group1_baseline_no_matrix_no_sentiment_trades: " << b0.trades << "\\n"
+                  << "group1_baseline_no_matrix_no_sentiment_win_rate_pct: " << b0.winRate * 100.0 << "\\n"
+                  << "group1_baseline_no_matrix_no_sentiment_fees_usdt: " << b0.totalFees << "\\n"
+                  << "group1_baseline_no_matrix_no_sentiment_funding_usdt: " << b0.totalFunding << "\\n"
+                  << "group2_matrix_only_final_equity_usdt: " << m0.finalEquity << "\\n"
+                  << "group2_matrix_only_net_return_pct: " << m0.totalReturn * 100.0 << "\\n"
+                  << "group2_matrix_only_max_drawdown_pct: " << m0.maxDrawdown * 100.0 << "\\n"
+                  << "group2_matrix_only_trades: " << m0.trades << "\\n"
+                  << "group2_matrix_only_win_rate_pct: " << m0.winRate * 100.0 << "\\n"
+                  << "group2_matrix_only_fees_usdt: " << m0.totalFees << "\\n"
+                  << "group2_matrix_only_funding_usdt: " << m0.totalFunding << "\\n"
+                  << "group3_matrix_plus_sentiment_final_equity_usdt: " << ms0.finalEquity << "\\n"
+                  << "group3_matrix_plus_sentiment_net_return_pct: " << ms0.totalReturn * 100.0 << "\\n"
+                  << "group3_matrix_plus_sentiment_max_drawdown_pct: " << ms0.maxDrawdown * 100.0 << "\\n"
+                  << "group3_matrix_plus_sentiment_trades: " << ms0.trades << "\\n"
+                  << "group3_matrix_plus_sentiment_win_rate_pct: " << ms0.winRate * 100.0 << "\\n"
+                  << "group3_matrix_plus_sentiment_fees_usdt: " << ms0.totalFees << "\\n"
+                  << "group3_matrix_plus_sentiment_funding_usdt: " << ms0.totalFunding << "\\n"
+                  << "wfo_folds: " << matrixSentimentWalkForward.folds << "\\n"
+                  << "group1_wfo_final_equity_usdt: " << baselineWalkForward.finalEquity << "\\n"
+                  << "group1_wfo_net_return_pct: " << baselineWalkForward.totalReturn * 100.0 << "\\n"
+                  << "group1_wfo_max_fold_drawdown_pct: " << baselineWalkForward.maxFoldDrawdown * 100.0 << "\\n"
+                  << "group1_wfo_trades: " << baselineWalkForward.trades << "\\n"
+                  << "group1_wfo_fees_usdt: " << baselineWalkForward.fees << "\\n"
+                  << "group1_wfo_funding_usdt: " << baselineWalkForward.funding << "\\n"
+                  << "group2_wfo_final_equity_usdt: " << matrixOnlyWalkForward.finalEquity << "\\n"
+                  << "group2_wfo_net_return_pct: " << matrixOnlyWalkForward.totalReturn * 100.0 << "\\n"
+                  << "group2_wfo_max_fold_drawdown_pct: " << matrixOnlyWalkForward.maxFoldDrawdown * 100.0 << "\\n"
+                  << "group2_wfo_trades: " << matrixOnlyWalkForward.trades << "\\n"
+                  << "group2_wfo_fees_usdt: " << matrixOnlyWalkForward.fees << "\\n"
+                  << "group2_wfo_funding_usdt: " << matrixOnlyWalkForward.funding << "\\n"
+                  << "group3_wfo_final_equity_usdt: " << matrixSentimentWalkForward.finalEquity << "\\n"
+                  << "group3_wfo_net_return_pct: " << matrixSentimentWalkForward.totalReturn * 100.0 << "\\n"
+                  << "group3_wfo_max_fold_drawdown_pct: " << matrixSentimentWalkForward.maxFoldDrawdown * 100.0 << "\\n"
+                  << "group3_wfo_trades: " << matrixSentimentWalkForward.trades << "\\n"
+                  << "group3_wfo_fees_usdt: " << matrixSentimentWalkForward.fees << "\\n"
+                  << "group3_wfo_funding_usdt: " << matrixSentimentWalkForward.funding << "\\n"
+                  << "wfo_window: 6 months train / 1 month test, rolling OOS\\n";
         return 0;
     }
 };
