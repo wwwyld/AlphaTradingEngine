@@ -17,7 +17,7 @@ BTCUSDT only. C++17. PAPER only. The first production-shaped regime model uses t
 The classifier uses EMA alignment and slope, price path efficiency / structure, and ATR-normalized movement. The first implementation is deterministic and interpretable. Its scores are research heuristics, not calibrated probabilities or validated thresholds. ADX/Bollinger features and walk-forward calibration remain follow-up work.
 
 ## Sentiment
-A separate 0-100 fear/greed input is modeled independently from price regime. Bands: 0-20 extreme fear, 20-40 fear, 40-60 neutral, 60-80 greed, 80-100 extreme greed. Extreme bands reduce the strategy risk multiplier; sentiment never reverses direction or creates an entry. Missing, future-dated or stale sentiment is unavailable and blocks new entries in the router until the caller supplies a fresh observation. A production adapter for the selected Binance sentiment source is not yet wired; no source is fabricated.
+A separate 0-100 fear/greed input is modeled independently from price regime. Bands: 0-20 extreme fear, 20-40 fear, 40-60 neutral, 60-80 greed, 80-100 extreme greed. Extreme bands reduce the suggested strategy risk multiplier; the caller must apply this multiplier to position sizing. Sentiment never reverses direction or creates an entry. Missing, future-dated or stale sentiment is unavailable; the router falls back to neutral risk scaling rather than fabricating a value. A fresh sentiment observation is required before sentiment-based risk reduction can be applied. A production adapter for the selected Binance sentiment source is not yet wired; no source is fabricated.
 
 ## State confirmation and handoff
 - Two consecutive closed 1h candles confirm a regime transition by default.
