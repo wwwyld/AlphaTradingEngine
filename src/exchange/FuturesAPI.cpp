@@ -60,7 +60,7 @@ std::string FuturesAPI::getFundingRateHistoryRaw(const std::string& symbol,
 std::vector<FundingRateEvent> FuturesAPI::parseFundingRateHistory(
     const std::string& raw, const std::string& expectedSymbol) {
     std::vector<FundingRateEvent> events;
-    if (raw.empty() || expectedSymbol.empty() || raw.find("\\\"error\\\"") != std::string::npos) return events;
+    if (raw.empty() || expectedSymbol.empty() || raw.find("\"error\"") != std::string::npos) return events;
     const std::regex objectPattern(R"(\\{[^{}]*\\})");
     const auto parseNumeric = [](const std::string& object, const std::string& key) -> std::optional<double> {
         if (const auto text = SimpleJson::extractString(object, key)) {
