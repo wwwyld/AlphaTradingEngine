@@ -358,6 +358,33 @@ int testNetRiskRewardIncludesTradingCosts() {
 }
 
 
+int testAccountManagerFundingSettlement() {
+    account::AccountManager manager(10000.0);
+    const auto first = manager.settleFunding(0.01, 50000.0, 0.0001, 1710000000000LL);
+    if (!first.applied || !closeTo(first.cashDelta, -0.05) ||
+        !closeTo(manager.account().cash, 9999.95) ||
+        !closeTo(manager.totalFundingCashImpact(), -0.05) ||
+        manager.lastProcessedFundingTimeMs() != 1710000000000LL) return 1;
+    const auto duplicate = manager.settleFunding(0.01, 50000.0, 0.0001, 1710000000000LL);
+    if (duplicate.applied || !closeTo(manager.account().cash, 9999.95)) return 2;
+    const auto stale = manager.settleFunding(0.01, 50000.0, 0.0001, 1709999999999LL);
+    if (stale.applied) return 3;
+
+    account::Account restoredAccount = manager.account();
+    account::Position flatPosition;
+    account::AccountManager restored(1.0);
+    if (!restored.restoreState(restoredAccount, flatPosition, 0.0, 0.0, 0.0,
+                               manager.totalFundingCashImpact(), manager.lastProcessedFundingTimeMs())) return 4;
+    if (restored.settleFunding(0.01, 50000.0, 0.0001, 1710000000000LL).applied) return 5;
+    if (!closeTo(restored.account().cash, 9999.95)) return 6;
+
+    account::AccountManager shortManager(10000.0);
+    const auto shortFunding = shortManager.settleFunding(-0.01, 50000.0, 0.0001, 1710000000000LL);
+    if (!shortFunding.applied || !closeTo(shortFunding.cashDelta, 0.05) ||
+        !closeTo(shortManager.account().cash, 10000.05)) return 7;
+    return 0;
+}
+
 int testFundingCashBooking() {
     account::AccountManager manager(10000.0);
     if (!manager.applyFundingCashDelta(-5.0)) return 1;
