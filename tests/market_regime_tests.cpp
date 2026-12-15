@@ -78,6 +78,20 @@ int testHandoffAndRiskHalt() {
         p.activeStrategy != market::StrategyId::None || p.canOpenNewPosition) return 6;
     return 0;
 }
+int testRouterAutomaticallyRequestsHandoff() {
+    market::AdaptiveStrategyRouter router;
+    router.updateRegime(scores(market::Regime::Uptrend, 0.85), 1000);
+    auto changed = router.updateRegime(scores(market::Regime::Uptrend, 0.86), 2000);
+    if (!changed.changed ||
+        router.handoff().pendingStrategy() != market::StrategyId::TrendLong) return 1;
+    market::MarketSentiment neutral{50.0, 2000, true};
+    market::HandoffContext context;
+    context.openOrdersReconciled = true;
+    auto decision = router.evaluate(neutral, 2000, context);
+    if (!decision.newEntriesAllowed || decision.strategy != market::StrategyId::TrendLong ||
+        decision.transitionPending) return 2;
+    return 0;
+}
 int testSentimentFreshnessAndBands() {
     market::MarketSentiment s{15.0, 1000, true};
     auto a = market::assessSentiment(s, 2000);
@@ -95,7 +109,7 @@ int main() {
     if (int r = testThreeRegimeClassifier()) { std::cerr << "classifier " << r << "\n"; return 10+r; }
     if (int r = testStateMachineTransitions()) { std::cerr << "state machine " << r << "\n"; return 20+r; }
     if (int r = testHandoffAndRiskHalt()) { std::cerr << "handoff " << r << "\n"; return 30+r; }
-    if (int r = testSentimentFreshnessAndBands()) { std::cerr << "sentiment " << r << "\n"; return 40+r; }
+    if (int r = testRouterAutomaticallyRequestsHandoff()) { std::cerr << "router " << r << "\\n"; return 35+r; }\n    if (int r = testSentimentFreshnessAndBands()) { std::cerr << "sentiment " << r << "\n"; return 40+r; }
     std::cout << "three-regime adaptive routing tests passed\n";
     return 0;
 }
