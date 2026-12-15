@@ -118,7 +118,7 @@ public:
             return rangeSignals[index];
         };
 
-        auto closePosition = [&](std::size_t barIndex, double rawExit, bool stopExit) {
+        auto closePosition = [&](std::size_t barIndex, double rawExit, bool stopExit, bool countBarrier = true) {
             const auto& bar = bars.candles[barIndex];
             const double exit = rawExit * (position.side == TradeSide::Long ? 1.0 - slip : 1.0 + slip);
             const double exitFee = position.qty * exit * config.takerFeeRate;
@@ -126,7 +126,7 @@ public:
                 ? exit - position.entry : position.entry - exit);
             const double fees = position.entryFee + exitFee;
             const double net = gross - fees + position.funding;
-            equity += gross - exitFee + position.funding;
+            equity += gross - exitFee; // Funding cash was booked when its event was processed.
             RegimeBacktestTrade trade;
             trade.regime = position.regime;
             trade.side = position.side;
@@ -144,7 +144,7 @@ public:
             out.totalFees += fees;
             out.totalFunding += position.funding;
             if (net > 0.0) ++out.wins;
-            if (stopExit) ++out.stopExits; else ++out.targetExits;
+            if (countBarrier) { if (stopExit) ++out.stopExits; else ++out.targetExits; }
             position = Position{};
             peak = std::max(peak, equity);
             if (peak > 0.0) out.maxDrawdown = std::max(out.maxDrawdown, (peak - equity) / peak);
@@ -174,6 +174,12 @@ public:
             }
 
             if (position.open) {
+                const double unrealized = position.qty * (position.side == TradeSide::Long
+                    ? bar.close - position.entry : position.entry - bar.close);
+                const double markedEquity = equity + unrealized;
+                peak = std::max(peak, markedEquity);
+                if (peak > 0.0) out.maxDrawdown = std::max(out.maxDrawdown,
+                    (peak - markedEquity) / peak);
                 bool stopHit = false, targetHit = false;
                 double exitRaw = 0.0;
                 if (position.side == TradeSide::Long) {
@@ -231,7 +237,7 @@ public:
         }
 
         // Liquidate an open position at the final close, including adverse slippage.
-        if (position.open) closePosition(n - 1, bars.candles.back().close, false);
+        if (position.open) closePosition(n - 1, bars.candles.back().close, false, false);
         out.finalEquity = equity;
         out.totalReturn = equity / config.initialEquity - 1.0;
         out.trades = out.ledger.size();
