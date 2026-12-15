@@ -55,14 +55,22 @@ public:
             return out;
         }
 
-        TrendPullbackBreakoutStrategy trend(config.trend);
+        auto pullbackConfig = config.trend;
+        pullbackConfig.entryMode = TrendEntryMode::PullbackOnly;
+        auto breakoutConfig = config.trend;
+        breakoutConfig.entryMode = TrendEntryMode::BreakoutOnly;
+        TrendPullbackBreakoutStrategy pullbackTrend(pullbackConfig);
+        TrendPullbackBreakoutStrategy breakoutTrend(breakoutConfig);
         RangeMeanReversionStrategy range(config.range);
-        auto trendSignals = trend.generate(m15, h1, h4);
+        auto pullbackSignals = pullbackTrend.generate(m15, h1, h4);
+        auto breakoutSignals = breakoutTrend.generate(m15, h1, h4);
+        std::vector<BacktestSignal> trendSignals(m15.candles.size());
         auto rangeSignals = range.generate(m15, h1, h4);
         if (config.tradeStartTimeMs > 0) {
             for (std::size_t i = 0; i < m15.candles.size(); ++i) {
                 if (m15.candles[i].closeTimeMs < config.tradeStartTimeMs) {
-                    trendSignals[i] = BacktestSignal{};
+                    pullbackSignals[i] = BacktestSignal{};
+                    breakoutSignals[i] = BacktestSignal{};
                     rangeSignals[i] = BacktestSignal{};
                 }
             }
@@ -107,9 +115,14 @@ public:
             } else if (regimes[i] == market::Regime::Uptrend ||
                        regimes[i] == market::Regime::Downtrend) {
                 if (matrixDecision.allowEntry &&
-                    matrixDecision.setup == market::MatrixSetup::TrendContinuation)
+                    matrixDecision.setup == market::MatrixSetup::TrendPullback) {
+                    trendSignals[i] = pullbackSignals[i];
                     trendSignals[i].riskMultiplier = matrixDecision.riskMultiplier;
-                else trendSignals[i] = BacktestSignal{};
+                } else if (matrixDecision.allowEntry &&
+                           matrixDecision.setup == market::MatrixSetup::TrendBreakout) {
+                    trendSignals[i] = breakoutSignals[i];
+                    trendSignals[i].riskMultiplier = matrixDecision.riskMultiplier;
+                } else trendSignals[i] = BacktestSignal{};
                 rangeSignals[i] = BacktestSignal{};
             } else {
                 trendSignals[i] = BacktestSignal{};
