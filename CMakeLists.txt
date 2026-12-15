@@ -68,3 +68,10 @@ add_test(NAME execution_tests COMMAND execution_tests)
 add_executable(market_regime_tests tests/market_regime_tests.cpp)
 target_include_directories(market_regime_tests PRIVATE include)
 add_test(NAME market_regime_tests COMMAND market_regime_tests)
+
+add_executable(range_strategy_tests
+  tests/range_strategy_tests.cpp
+  src/research/RangeMeanReversionStrategy.cpp
+)
+target_include_directories(range_strategy_tests PRIVATE include)
+add_test(NAME range_strategy_tests COMMAND range_strategy_tests)
