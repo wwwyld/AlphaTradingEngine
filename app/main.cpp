@@ -5,9 +5,11 @@
 #include "exchange/KlineCsvCache.h"
 #include "research/RegimeStrategyBacktest.h"
 #include "utils/Logger.h"
+#include "utils/SimpleJson.h"
 
 #include <algorithm>
 #include <cstdint>
+#include <climits>
 #include <filesystem>
 #include <iostream>
 #include <string>
