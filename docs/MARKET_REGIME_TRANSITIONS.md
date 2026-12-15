@@ -196,3 +196,14 @@ This is the first positive result in both full-history and rolling OOS tests, bu
 ## Execution-cost sensitivity for group 7
 
 Because group 7's gross-to-net conversion is dominated by fees and slippage, the runner now applies two isolated cost stresses to the exact group-7 routing/signal configuration: 1.5x taker fees and slippage, and 2.0x taker fees and slippage. Historical funding events and funding rates remain unchanged. Each stress is reported for full history and the same 30-fold rolling OOS procedure. These are robustness checks, not parameter optimization.
+
+
+### Cost-stress result: group 7 fails robustness
+
+The cost-stress workflow passed, with unchanged signals and trade count for the full-history replays (302 trades in each case). Taker fee and slippage assumptions were scaled together; historical funding remained unchanged.
+
+- Base costs: full-history +3.95856%; 30-fold OOS +1.53151%.
+- 1.5x fees and slippage: full-history -9.25855%; OOS -7.24631%.
+- 2.0x fees and slippage: full-history -19.6351%; OOS -12.7996%.
+
+The edge disappears under a 50% increase in modeled execution costs. This is a decisive robustness failure: group 7 is not ready for PAPER, even though its base-cost full-history and OOS returns are slightly positive. The next work should improve gross signal quality and net expectancy, not simply tune the cost assumptions. No parameter optimization or promotion is justified from these runs.
