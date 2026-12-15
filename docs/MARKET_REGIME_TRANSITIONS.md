@@ -283,3 +283,18 @@ Calendar CSV formatting was corrected and revalidated against the offline artifa
 ## Rolling OOS fold diagnostics
 
 The offline runner now exports separate Group-7 and Group-11 walk-forward fold ledgers. Each row includes the frozen selected candidate, training return/drawdown, test-window dates, starting/ending equity, OOS return/drawdown, trade count, fees and funding. This allows checking whether aggregate OOS profits are broad-based or concentrated in a small number of monthly test windows. [run-matrix-backtest]
+
+
+### Calendar and OOS concentration findings (Group 11 vs Group 7)
+
+The corrected calendar CSV was parsed and checked: 17 rows, covering four calendar-year rows and thirteen quarter rows. The year-level compounded returns for Group 11 were -1.73% in the partial 2023 sample (3 trades), +4.57% in 2024, +1.58% in 2025, and +10.35% in 2026 through the last recorded exit on 2026-11-30. The 2026 result is therefore not a complete calendar year. Quarterly PF ranged from 0.39 (2025 Q3) to 2.34 (2026 Q4); 7 of 13 quarters were profitable.
+
+The 30 monthly OOS folds show a more important concentration risk:
+
+- Group 7: 14 positive / 16 negative folds; median fold return -0.223%; compounded OOS +1.5315%.
+- Group 11: 17 positive / 13 negative folds; median fold return +0.362%; compounded OOS +15.1593%.
+- Group 11 improved 16 folds, worsened 10, and was unchanged in 4 versus Group 7.
+- Group 11's three strongest folds were 2025-02-23 to 2025-03-24 (+507 USDT), 2025-10-21 to 2025-11-19 (+433 USDT), and 2026-10-16 to 2026-11-14 (+710 USDT). Together they contributed about 1,651 USDT, more than the full OOS net gain of about 1,516 USDT; the other 27 folds combined were approximately -135 USDT.
+- The worst Group-11 folds were 2026-02-18 to 2026-03-19 (-641 USDT), 2025-09-21 to 2025-10-20 (-461 USDT), and 2026-09-16 to 2026-10-15 (-346 USDT).
+
+Group 11 is a clear improvement over Group 7 in this walk-forward sample, but its OOS aggregate is dominated by three unusually strong monthly windows. This is not yet evidence of a consistently profitable strategy across regimes. Keep research-only; do not promote to PAPER.
