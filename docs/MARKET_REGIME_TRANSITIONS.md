@@ -298,3 +298,6 @@ The 30 monthly OOS folds show a more important concentration risk:
 - The worst Group-11 folds were 2026-02-18 to 2026-03-19 (-641 USDT), 2025-09-21 to 2025-10-20 (-461 USDT), and 2026-09-16 to 2026-10-15 (-346 USDT).
 
 Group 11 is a clear improvement over Group 7 in this walk-forward sample, but its OOS aggregate is dominated by three unusually strong monthly windows. This is not yet evidence of a consistently profitable strategy across regimes. Keep research-only; do not promote to PAPER.
+
+
+The fold-level OOS report now also retains the underlying trade-level ledger for Group 7 and Group 11, including fold number, trade timestamps, setup, side, sentiment, regime-strength bands and all realized PnL/cost components. This is needed to attribute unusually profitable or loss-making OOS windows to actual trades rather than relying only on fold aggregates. [run-matrix-backtest]
