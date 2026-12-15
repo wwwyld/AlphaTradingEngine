@@ -81,6 +81,7 @@ public:
         auto breakoutSignals = breakoutTrend.generate(m15, h1, h4);
         auto baselineSignals = baselineTrend.generate(m15, h1, h4);
         std::vector<BacktestSignal> trendSignals(m15.candles.size());
+        std::vector<BacktestSetup> setups(m15.candles.size(), BacktestSetup::Unknown);
         auto rangeSignals = range.generate(m15, h1, h4);
         if (config.tradeStartTimeMs > 0) {
             for (std::size_t i = 0; i < m15.candles.size(); ++i) {
@@ -137,10 +138,12 @@ public:
                 if (regimes[i] == market::Regime::Uptrend ||
                     regimes[i] == market::Regime::Downtrend) {
                     trendSignals[i] = baselineSignals[i];
+                    if (trendSignals[i].valid) setups[i] = BacktestSetup::TrendCombined;
                     trendSignals[i].riskMultiplier = 1.0;
                     rangeSignals[i] = BacktestSignal{};
                 } else if (regimes[i] == market::Regime::Range) {
                     rangeSignals[i].riskMultiplier = 1.0;
+                    if (rangeSignals[i].valid) setups[i] = BacktestSetup::RangeMeanReversion;
                     trendSignals[i] = BacktestSignal{};
                 } else {
                     trendSignals[i] = BacktestSignal{};
@@ -148,8 +151,10 @@ public:
                 }
             } else if (regimes[i] == market::Regime::Range) {
                 if (matrixDecision.allowEntry &&
-                    matrixDecision.setup == market::MatrixSetup::RangeMeanReversion)
+                    matrixDecision.setup == market::MatrixSetup::RangeMeanReversion) {
                     rangeSignals[i].riskMultiplier = matrixDecision.riskMultiplier;
+                    if (rangeSignals[i].valid) setups[i] = BacktestSetup::RangeMeanReversion;
+                }
                 else rangeSignals[i] = BacktestSignal{};
                 trendSignals[i] = BacktestSignal{};
             } else if (regimes[i] == market::Regime::Uptrend ||
@@ -157,10 +162,12 @@ public:
                 if (matrixDecision.allowEntry &&
                     matrixDecision.setup == market::MatrixSetup::TrendPullback) {
                     trendSignals[i] = pullbackSignals[i];
+                    if (trendSignals[i].valid) setups[i] = BacktestSetup::TrendPullback;
                     trendSignals[i].riskMultiplier = matrixDecision.riskMultiplier;
                 } else if (matrixDecision.allowEntry &&
                            matrixDecision.setup == market::MatrixSetup::TrendBreakout) {
                     trendSignals[i] = breakoutSignals[i];
+                    if (trendSignals[i].valid) setups[i] = BacktestSetup::TrendBreakout;
                     trendSignals[i].riskMultiplier = matrixDecision.riskMultiplier;
                 } else trendSignals[i] = BacktestSignal{};
                 rangeSignals[i] = BacktestSignal{};
@@ -178,7 +185,7 @@ public:
 
         out.portfolio = RegimePortfolioBacktest{}.run(
             m15, regimes, trendSignals, trendSignals, rangeSignals,
-            fundingEvents, config.portfolio);
+            fundingEvents, config.portfolio, setups);
         if (!out.portfolio.valid) {
             out.error = "portfolio_backtest_rejected_input_or_result";
             return out;

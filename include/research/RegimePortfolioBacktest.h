@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <string>
 #include <vector>
 
 namespace research {
@@ -27,8 +28,12 @@ struct RegimeBacktestConfig {
     double slippageBps = 2.0;
 };
 
+enum class BacktestSetup { Unknown, TrendCombined, TrendPullback, TrendBreakout, RangeMeanReversion };
+
 struct RegimeBacktestTrade {
     market::Regime regime = market::Regime::Unknown;
+    BacktestSetup setup = BacktestSetup::Unknown;
+    std::string exitReason;
     TradeSide side = TradeSide::Flat;
     std::size_t entryBar = 0;
     std::size_t exitBar = 0;
@@ -68,13 +73,14 @@ public:
         const std::vector<BacktestSignal>& downtrendSignals,
         const std::vector<BacktestSignal>& rangeSignals,
         const std::vector<FundingEvent>& fundingEvents,
-        RegimeBacktestConfig config = {}) const {
+        RegimeBacktestConfig config = {},
+        const std::vector<BacktestSetup>& setups = {}) const {
         RegimeBacktestResult out;
         out.initialEquity = config.initialEquity;
         out.finalEquity = config.initialEquity;
         const std::size_t n = bars.candles.size();
         if (!bars.isValid() || bars.interval != "15m" || n < 2 ||
-            regimes.size() != n || uptrendSignals.size() != n ||
+            regimes.size() != n || (!setups.empty() && setups.size() != n) || uptrendSignals.size() != n ||
             downtrendSignals.size() != n || rangeSignals.size() != n ||
             !std::isfinite(config.initialEquity) || config.initialEquity <= 0.0 ||
             !std::isfinite(config.riskFraction) || config.riskFraction <= 0.0 ||
@@ -104,6 +110,7 @@ public:
             double target = 0.0;
             double entryFee = 0.0;
             double funding = 0.0;
+            BacktestSetup setup = BacktestSetup::Unknown;
         } position;
 
         const double slip = config.slippageBps / 10000.0;
@@ -118,7 +125,7 @@ public:
             return rangeSignals[index];
         };
 
-        auto closePosition = [&](std::size_t barIndex, double rawExit, bool stopExit, bool countBarrier = true) {
+        auto closePosition = [&](std::size_t barIndex, double rawExit, const char* exitReason, bool stopExit, bool countBarrier = true) {
             const auto& bar = bars.candles[barIndex];
             const double exit = rawExit * (position.side == TradeSide::Long ? 1.0 - slip : 1.0 + slip);
             const double exitFee = position.qty * exit * config.takerFeeRate;
@@ -129,6 +136,8 @@ public:
             equity += gross - exitFee; // Funding cash was booked when its event was processed.
             RegimeBacktestTrade trade;
             trade.regime = position.regime;
+            trade.setup = position.setup;
+            trade.exitReason = exitReason;
             trade.side = position.side;
             trade.entryBar = position.entryBar;
             trade.exitBar = barIndex;
@@ -183,7 +192,7 @@ public:
             if (position.open && i > 0 &&
                 (regimes[i - 1] == market::Regime::Unknown ||
                  regimes[i - 1] != position.regime)) {
-                closePosition(i, bar.open, false, false);
+                closePosition(i, bar.open, "regime_transition", false, false);
             }
 
             if (position.open) {
@@ -209,7 +218,7 @@ public:
                 // If both barriers are touched in one candle, assume the stop
                 // executes first: conservative OHLC-only ambiguity handling.
                 if (stopHit || targetHit) {
-                    closePosition(i, exitRaw, stopHit);
+                    closePosition(i, exitRaw, stopHit ? "stop_loss" : "take_profit", stopHit);
                     continue;
                 }
                 // An event inside this candle is charged only if OHLC confirms
@@ -254,6 +263,7 @@ public:
             position.open = true;
             position.side = signal.side;
             position.regime = regime;
+            position.setup = setups.empty() ? (regime == market::Regime::Range ? BacktestSetup::RangeMeanReversion : BacktestSetup::TrendCombined) : setups[i];
             position.entryBar = i + 1;
             position.entryTimeMs = next.openTimeMs;
             position.qty = qty;
@@ -265,7 +275,7 @@ public:
         }
 
         // Liquidate an open position at the final close, including adverse slippage.
-        if (position.open) closePosition(n - 1, bars.candles.back().close, false, false);
+        if (position.open) closePosition(n - 1, bars.candles.back().close, "backtest_end", false, false);
         out.finalEquity = equity;
         out.totalReturn = equity / config.initialEquity - 1.0;
         out.trades = out.ledger.size();

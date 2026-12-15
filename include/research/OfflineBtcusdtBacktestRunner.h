@@ -11,12 +11,51 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iomanip>
 #include <string>
 #include <vector>
 
 namespace research {
 
 class OfflineBtcusdtBacktestRunner {
+    static const char* setupName(BacktestSetup v) {
+        switch (v) {
+        case BacktestSetup::TrendCombined: return "trend_combined";
+        case BacktestSetup::TrendPullback: return "trend_pullback";
+        case BacktestSetup::TrendBreakout: return "trend_breakout";
+        case BacktestSetup::RangeMeanReversion: return "range_mean_reversion";
+        default: return "unknown";
+        }
+    }
+    static const char* regimeName(market::Regime v) {
+        switch (v) {
+        case market::Regime::Uptrend: return "uptrend";
+        case market::Regime::Downtrend: return "downtrend";
+        case market::Regime::Range: return "range";
+        default: return "unknown";
+        }
+    }
+    static const char* sideName(TradeSide v) {
+        return v == TradeSide::Long ? "long" : v == TradeSide::Short ? "short" : "flat";
+    }
+    static bool writeLedger(const std::string& file, const char* group,
+                            const RegimeBacktestResult& result, const market::KlineSeries& bars) {
+        std::ofstream out(file);
+        if (!out) return false;
+        out << "group,trade_id,entry_time_ms,exit_time_ms,entry_bar,exit_bar,setup,regime,side,quantity,entry_price,exit_price,gross_pnl,fees,funding,net_pnl,exit_reason,holding_bars\\n";
+        out << std::setprecision(12);
+        for (std::size_t i = 0; i < result.ledger.size(); ++i) {
+            const auto& t = result.ledger[i];
+            if (t.entryBar >= bars.candles.size() || t.exitBar >= bars.candles.size()) return false;
+            out << group << ',' << i + 1 << ',' << bars.candles[t.entryBar].openTimeMs << ','
+                << bars.candles[t.exitBar].closeTimeMs << ',' << t.entryBar << ',' << t.exitBar << ','
+                << setupName(t.setup) << ',' << regimeName(t.regime) << ',' << sideName(t.side) << ','
+                << t.quantity << ',' << t.entryPrice << ',' << t.exitPrice << ',' << t.grossPnl << ','
+                << t.fees << ',' << t.funding << ',' << t.netPnl << ',' << t.exitReason << ','
+                << (t.exitBar - t.entryBar + 1) << '\\n';
+        }
+        return out.good();
+    }
 public:
     static int run(std::int64_t startMs, std::int64_t requestedEndMs,
                    const std::string& directory) {
@@ -222,6 +261,15 @@ public:
             return 13;
         }
 
+        if (!writeLedger(path("group1_baseline_trades.csv"), "baseline", baseline.portfolio, m15) ||
+            !writeLedger(path("group2_matrix_only_trades.csv"), "matrix_only", matrixOnly.portfolio, m15) ||
+            !writeLedger(path("group3_matrix_sentiment_trades.csv"), "matrix_sentiment", matrixSentiment.portfolio, m15)) {
+            std::cerr << "[FAIL] unable to write trade ledgers\\n";
+            return 14;
+        }
+        std::cout << "trade_ledger_group1_rows: " << baseline.portfolio.ledger.size() << "\\n"
+                  << "trade_ledger_group2_rows: " << matrixOnly.portfolio.ledger.size() << "\\n"
+                  << "trade_ledger_group3_rows: " << matrixSentiment.portfolio.ledger.size() << "\\n";
         const auto& b0 = baseline.portfolio;
         const auto& m0 = matrixOnly.portfolio;
         const auto& ms0 = matrixSentiment.portfolio;
