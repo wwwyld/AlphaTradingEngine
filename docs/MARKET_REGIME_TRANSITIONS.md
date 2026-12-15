@@ -318,3 +318,19 @@ The Group-11 greed filter changes the portfolio path: compared with Group 7, 31 
 
 
 The 209 Group-11 OOS trades have 77 winners and 132 losers (36.84% win rate), PF 1.16, gross PnL about 2,862.73 USDT, fees 1,414.19 USDT and funding +67.39 USDT. The five largest winning trades contribute about 1,110.28 USDT (73.2% of net OOS PnL); the ten largest winning trades contribute about 2,147.82 USDT (141.7% of net OOS PnL). Excluding those ten winners, the other 199 trades net approximately -631.90 USDT. This reinforces the concentration concern: the current positive OOS result depends heavily on a small number of large winners.
+
+
+## OOS trade lifecycle review: winners versus stop-outs
+
+A follow-up review of the 209 Group-11 walk-forward OOS trades compares realized winners and losers by holding time, exit reason, fees, sentiment and trend-strength band. This is an attribution exercise only; none of these descriptive splits is adopted as a new entry or exit rule.
+
+- 77 winners / 132 losers; win rate 36.84%, average winning net PnL +140.52 USDT, average losing net PnL -70.49 USDT, realized payoff ratio about 1.99:1.
+- Winners have a median holding time of 16.75 hours; losers 5.50 hours. The ten largest winners all exited at take-profit and had a median holding time of 18.63 hours. The ten largest losses all exited at stop-loss and had a median holding time of 4.63 hours.
+- Across all OOS trades, 119 stop-loss exits lost 8,998.92 USDT net; 69 take-profit exits gained 10,523.08 USDT net; regime-transition exits (13) contributed -17.78 USDT; backtest-end exits (8) contributed +9.54 USDT.
+- Fees total 1,414.19 USDT against 2,862.73 USDT gross net-positive portfolio contribution before costs; funding contributes +67.39 USDT. The edge therefore remains materially exposed to execution costs.
+- The largest winners are not confined to one calendar quarter: the top ten are spread across 2024 Q3/Q4, 2025 Q1, 2026 Q1/Q2/Q4. However, fold-level concentration remains severe as documented above.
+- In the 188 OOS trades that could be matched by entry timestamp to the full-history expanded signal ledger, median initial reward/risk was similar for winners and losers (about 2.44 versus 2.43). The initial stop/target ratio alone therefore does not explain which trades win. The 21 unmatched trades are retained in the OOS aggregate but excluded from this signal-feature comparison.
+
+Trend-strength and sentiment bands do not provide a clean one-dimensional discriminator in this OOS sample. Stop-outs occur across moderate and strong trend labels; fear and neutral trades include both wins and losses. Do not add a trend-strength or sentiment threshold based on these splits.
+
+The next diagnostic gap is intratrade path data: the current OOS ledger records entry/exit and signal-time context, but not maximum adverse excursion (MAE), maximum favorable excursion (MFE), or the sequence of regime/signal changes while each position is open. Without those fields, it is not possible to distinguish a poor entry from a stop that is too tight, or to verify whether a profitable trade temporarily endured comparable adverse movement. Add MAE/MFE and in-position regime snapshots to the research ledger before testing stop-management changes. Group 11 remains research-only and is not approved for PAPER.
