@@ -1,4 +1,5 @@
 #include "market/AdaptiveStrategyRouter.h"
+#include "core/PositionSizer.h"
 #include "market/RegimeClassifier.h"
 #include <cmath>
 #include <iostream>
@@ -115,6 +116,21 @@ int testExtremeFearDoesNotCreateCountertrendLong() {
     if (router.handoff().pendingStrategy() != market::StrategyId::TrendLong) return 5;
     return 0;
 }
+int testSentimentRiskMultiplierChangesPositionRisk() {
+    risk::PositionSizingConfig base;
+    base.quantityStep = 0.001;
+    base.minQuantity = 0.001;
+    const auto normal = risk::calculatePositionSize(10000.0, 50000.0, 49000.0, true, base);
+    base.riskMultiplier = 0.65;
+    const auto reduced = risk::calculatePositionSize(10000.0, 50000.0, 49000.0, true, base);
+    if (!normal.approved || !reduced.approved) return 1;
+    if (std::abs(normal.riskBudget - 100.0) > 1e-9 ||
+        std::abs(reduced.riskBudget - 65.0) > 1e-9) return 2;
+    if (!(reduced.quantity < normal.quantity)) return 3;
+    base.riskMultiplier = 1.01;
+    if (risk::calculatePositionSize(10000.0, 50000.0, 49000.0, true, base).approved) return 4;
+    return 0;
+}
 int testSentimentFreshnessAndBands() {
     market::MarketSentiment s{15.0, 1000, true};
     auto a = market::assessSentiment(s, 2000);
@@ -134,6 +150,7 @@ int main() {
     if (int r = testHandoffAndRiskHalt()) { std::cerr << "handoff " << r << "\n"; return 30+r; }
     if (int r = testRouterAutomaticallyRequestsHandoff()) { std::cerr << "router " << r << "\n"; return 35+r; }
     if (int r = testExtremeFearDoesNotCreateCountertrendLong()) { std::cerr << "extreme fear " << r << "\n"; return 38+r; }
+    if (int r = testSentimentRiskMultiplierChangesPositionRisk()) { std::cerr << "sentiment sizing " << r << "\\n"; return 39+r; }
     if (int r = testSentimentFreshnessAndBands()) { std::cerr << "sentiment " << r << "\n"; return 40+r; }
     std::cout << "three-regime adaptive routing tests passed\n";
     return 0;
