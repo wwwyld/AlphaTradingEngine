@@ -1,0 +1,25 @@
+{
+  "source": "Binance Public Data Archive USD-M Futures",
+  "symbol": "BTCUSDT",
+  "source_interval": "1m",
+  "row_count_1m": 1598400,
+  "first_open_time_ms": 1701388800000,
+  "last_open_time_ms": 1797292740000,
+  "first_open_time_utc": "2023-12-01T00:00:00+00:00",
+  "last_open_time_utc": "2026-12-14T23:59:00+00:00",
+  "continuity": "strict 60000ms between every source candle",
+  "derived_files": {
+    "15m": {
+      "path": "data/historical/binance_um/BTCUSDT/BTCUSDT_15m.csv",
+      "bytes": 7307714
+    },
+    "1h": {
+      "path": "data/historical/binance_um/BTCUSDT/BTCUSDT_1h.csv",
+      "bytes": 1840346
+    },
+    "4h": {
+      "path": "data/historical/binance_um/BTCUSDT/BTCUSDT_4h.csv",
+      "bytes": 465028
+    }
+  }
+}
