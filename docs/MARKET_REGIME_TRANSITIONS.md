@@ -93,3 +93,5 @@ The output timestamp is the UTC day close. Consumers must make the value availab
 
 
 The matrix validation workflow now regenerates `daily_sentiment_factors.csv` from the repository's raw 1m archives and normalized funding events immediately before replay. This avoids relying on a manually maintained or stale factor file. The workflow must complete successfully before any sentiment-inclusive A/B result is accepted.
+
+The factor preparation excludes trailing UTC days newer than the latest archived funding observation (the current partial month). Missing funding on any earlier day is still a hard failure; no factor values are imputed.
