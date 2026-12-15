@@ -189,7 +189,10 @@ public:
             fold.testFunding = p.totalFunding;
             fold.testLedger = p.ledger;
             fold.testRegimes = tested.regimes;
-            fold.testTransitionEvents = tested.transitionEvents;
+            for (const auto& event : tested.transitionEvents) {
+                if (event.closeTimeMs >= testStartTime)
+                    fold.testTransitionEvents.push_back(event);
+            }
             out.ledger.push_back(fold);
 
             equity = p.finalEquity;
