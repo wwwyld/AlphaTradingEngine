@@ -84,6 +84,25 @@ public:
         return true;
     }
 
+    bool applyFundingCashDelta(double cashDelta)
+    {
+        if (!std::isfinite(cashDelta)) return false;
+        const double nextCash = account_.cash + cashDelta;
+        const double nextEquity = account_.equity + cashDelta;
+        const double nextAvailable = account_.available + cashDelta;
+        const double nextFundingImpact = totalFundingCashImpact_ + cashDelta;
+        if (!std::isfinite(nextCash) || !std::isfinite(nextEquity) ||
+            !std::isfinite(nextAvailable) || !std::isfinite(nextFundingImpact) ||
+            nextCash < 0.0 || nextEquity < 0.0 || nextAvailable < 0.0) return false;
+        account_.cash = nextCash;
+        account_.equity = nextEquity;
+        account_.available = nextAvailable;
+        totalFundingCashImpact_ = nextFundingImpact;
+        return true;
+    }
+
+    double totalFundingCashImpact() const { return totalFundingCashImpact_; }
+
     const Account& account() const { return account_; }
     const PositionManager& positions() const { return positionManager_; }
     const PnLEngine& pnl() const { return pnlEngine_; }
