@@ -147,7 +147,7 @@ private:
     // Python's csv.writer emits CRLF by default. std::getline removes only LF,
     // so normalize the remaining CR before parsing the final numeric field.
     static void stripCarriageReturn(std::string& value) {
-        if (!value.empty() && value.back() == '\\r') value.pop_back();
+        if (!value.empty() && value.back() == '\r') value.pop_back();
     }
     static void setError(std::string* error, const char* value) {
         if (error) *error = value;
