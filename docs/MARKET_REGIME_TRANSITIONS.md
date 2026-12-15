@@ -253,3 +253,20 @@ The full-history calendar-year ledger is uneven: Group 11 net PnL was approximat
 ## Group-14 / Group-15 cost decomposition
 
 To identify which execution assumption dominates Group 11's cost sensitivity, the offline runner adds two isolated 1.5x tests: Group 14 increases taker fees only; Group 15 increases slippage only. All signal rules, risk limits, market data and historical funding are held constant. Both full-history and 30-fold rolling OOS metrics are reported. These tests are diagnostic only and do not change the candidate strategy.
+
+
+### Group-14 / Group-15 result: fees dominate slippage sensitivity
+
+The cost-decomposition workflow passed C++ CI and offline full-history / 30-fold OOS validation. Both tests retain the exact Group-11 trade count (277 full-history; 209 OOS).
+
+| Scenario | Full-history net return | 30-fold OOS net return |
+|---|---:|---:|
+| Group 11 base costs | +15.1922% | +15.1593% |
+| 1.5x taker fees only (Group 14) | +4.7931% | +7.55483% |
+| 1.5x slippage only (Group 15) | +10.8635% | +12.0130% |
+| 1.5x fees and slippage (Group 12) | +1.07831% | +4.77152% |
+| 2.0x fees and slippage (Group 13) | -9.97146% | -7.68098% |
+
+Fees are the larger modeled sensitivity. Group 11's base full-history gross PnL is about 3,277 USDT, with about 1,800 USDT fees; fees consume roughly 55% of gross PnL. Even so, Group 14 remains positive under a 1.5x fee-only stress. The combined 1.5x stress leaves only a narrow full-history margin, and 2x combined costs turn both full-history and OOS negative.
+
+Decision: Group 11 is the strongest research candidate so far, but not PAPER-ready. Before any promotion, verify the actual account fee tier and maker/taker execution mix, test realistic order-fill assumptions, and extend independent time/regime validation. Do not reduce modeled fees merely to preserve profitability.
