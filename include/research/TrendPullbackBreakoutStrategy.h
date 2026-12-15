@@ -13,7 +13,7 @@ struct TrendPullbackBreakoutConfig {
     std::size_t pullbackLookback = 8;
     std::size_t breakoutLookback = 20;
     double atrStopMultiplier = 1.5;
-    double rewardRisk = 2.0;
+    double rewardRisk = 2.5;
     double minAtrPercent = 0.001;
 };
 
