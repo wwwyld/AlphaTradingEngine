@@ -37,8 +37,13 @@ for p,r in rows(FUND+"/*.zip"):
     if lag is None or lag<0 or lag>MAX_LAG:
         day=(ts//86_400_000)*86_400_000
         missing.add(day)
+dates=[]
 for day in sorted(missing):
     import datetime
-    print(datetime.datetime.fromtimestamp(day/1000,datetime.timezone.utc).strftime("%Y-%m-%d"))
+    dates.append(datetime.datetime.fromtimestamp(day/1000,datetime.timezone.utc).strftime("%Y-%m-%d"))
+with open("/tmp/mark-gap-dates.txt","w") as f:
+    f.write("\\n".join(dates) + ("\\n" if dates else ""))
+for date in dates:
+    print(date)
 print(f"funding_events_checked={checked}")
 print(f"days_needing_daily_mark_archive={len(missing)}")
