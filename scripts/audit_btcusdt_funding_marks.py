@@ -42,7 +42,7 @@ for day in sorted(missing):
     import datetime
     dates.append(datetime.datetime.fromtimestamp(day/1000,datetime.timezone.utc).strftime("%Y-%m-%d"))
 with open("/tmp/mark-gap-dates.txt","w") as f:
-    f.write("\\n".join(dates) + ("\\n" if dates else ""))
+    f.write("\n".join(dates) + ("\n" if dates else ""))
 for date in dates:
     print(date)
 print(f"funding_events_checked={checked}")
