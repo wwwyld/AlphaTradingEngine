@@ -22,10 +22,10 @@ namespace execution {
 struct PaperAccountCheckpoint {
     int schemaVersion = 2;
     std::string symbol = "BTCUSDT";
-    double cash = 100.0;
-    double equity = 100.0;
+    double cash = 10000.0;
+    double equity = 10000.0;
     double margin = 0.0;
-    double available = 100.0;
+    double available = 10000.0;
     double positionQty = 0.0;
     double averagePrice = 0.0;
     double realizedPnL = 0.0;
