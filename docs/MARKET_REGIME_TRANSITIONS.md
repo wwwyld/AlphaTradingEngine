@@ -207,3 +207,8 @@ The cost-stress workflow passed, with unchanged signals and trade count for the 
 - 2.0x fees and slippage: full-history -19.6351%; OOS -12.7996%.
 
 The edge disappears under a 50% increase in modeled execution costs. This is a decisive robustness failure: group 7 is not ready for PAPER, even though its base-cost full-history and OOS returns are slightly positive. The next work should improve gross signal quality and net expectancy, not simply tune the cost assumptions. No parameter optimization or promotion is justified from these runs.
+
+
+## Group-10 hypothesis: unavailable sentiment during Downtrend pullbacks
+
+The group-7 ledger's Downtrend pullback branch contains 27 trades with unavailable sentiment and net PnL approximately -975 USDT. This is a disproportionate loss cluster, but the sample is small and may be regime/time-clustered. Group 10 therefore tests one conservative gate only: require a valid, signal-time sentiment observation before opening a Downtrend pullback. It starts from group 7; every other strategy gate, signal, cost and risk setting remains unchanged. The same full-history and 30-fold OOS procedures are applied. This does not reinterpret unavailable sentiment as a bearish or bullish value.
