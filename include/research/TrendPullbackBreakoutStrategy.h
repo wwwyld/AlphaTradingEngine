@@ -5,6 +5,7 @@
 #include <vector>
 
 namespace research {
+enum class TrendEntryMode { Combined, PullbackOnly, BreakoutOnly };
 struct TrendPullbackBreakoutConfig {
     std::size_t trendFastEma = 20;
     std::size_t trendSlowEma = 50;
@@ -15,6 +16,7 @@ struct TrendPullbackBreakoutConfig {
     double atrStopMultiplier = 1.5;
     double rewardRisk = 2.5;
     double minAtrPercent = 0.001;
+    TrendEntryMode entryMode = TrendEntryMode::Combined;
 };
 
 class TrendPullbackBreakoutStrategy {
