@@ -275,3 +275,6 @@ Decision: Group 11 is the strongest research candidate so far, but not PAPER-rea
 ## Calendar stability reporting
 
 The offline runner now exports `reports/group11_calendar_breakdown.csv`. It reports both calendar-year and calendar-quarter slices for Group 11, including trade count, start/end equity, compounded period return, gross PnL, fees, funding, net PnL, win rate, profit factor and within-period drawdown. Trades are assigned by UTC exit timestamp and processed in exit-bar order; period returns use the actual sequential equity path rather than dividing net PnL by the original account balance. This is descriptive validation, not a strategy optimization.
+
+
+Calendar CSV formatting was corrected and revalidated against the offline artifact. [run-matrix-backtest]
