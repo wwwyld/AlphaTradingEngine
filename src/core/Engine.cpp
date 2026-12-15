@@ -184,7 +184,7 @@ void Engine::runPaperMarketData()
         const std::int64_t start = std::max<std::int64_t>(
             accountManager.lastProcessedFundingTimeMs() + 1, lastCheckpointMarkTimeMs - lookbackMs);
         const auto rawHistory = futuresApi.getFundingRateHistoryRaw("BTCUSDT", start, lastCheckpointMarkTimeMs, 1000);
-        const auto first = rawHistory.find_first_not_of(" \\r\\n\\t");
+        const auto first = rawHistory.find_first_not_of(" \r\n\t");
         if (rawHistory.empty() || first == std::string::npos || rawHistory[first] != '[') {
             eventBus.publish({EventType::RISK, "BTCUSDT",
                               "PAPER_START_BLOCKED|reason=funding_history_gap_check_failed",
@@ -228,7 +228,7 @@ void Engine::runPaperMarketData()
                : std::max<std::int64_t>(1, snapshot.serverTimeMs - 7LL * 24 * 60 * 60 * 1000));
         const auto fundingHistoryRaw = futuresApi.getFundingRateHistoryRaw(
             "BTCUSDT", fundingStartTime, snapshot.serverTimeMs, 1000);
-        const auto fundingFirst = fundingHistoryRaw.find_first_not_of(" \\r\\n\\t");
+        const auto fundingFirst = fundingHistoryRaw.find_first_not_of(" \r\n\t");
         if (fundingHistoryRaw.empty() || fundingFirst == std::string::npos ||
             fundingHistoryRaw[fundingFirst] != '[') {
             eventBus.publish({EventType::RISK, "BTCUSDT",
