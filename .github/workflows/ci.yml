@@ -44,7 +44,7 @@ jobs:
             "https://fapi1.binance.com/fapi/v1/time" \
             "https://fapi2.binance.com/fapi/v1/time" \
             "https://fapi3.binance.com/fapi/v1/time"; do
-            echo "===== $endpoint ====="
+            echo "===== Binance endpoint probe: $endpoint ====="
             curl --silent --show-error --location --max-time 12 \
               --output /tmp/binance-response.json \
               --write-out "http_status=%{http_code} remote_ip=%{remote_ip} time_total=%{time_total}\\n" \
