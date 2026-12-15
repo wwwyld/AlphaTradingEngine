@@ -4,6 +4,7 @@
 #include "account/FundingRate.h"
 #include "research/NetRiskReward.h"
 #include "execution/PaperBroker.h"
+#include "execution/PaperAccountStateStore.h"
 #include "execution/PaperTradingSession.h"
 #include "core/PositionSizer.h"
 
