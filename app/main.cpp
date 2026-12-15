@@ -4,6 +4,7 @@
 #include "exchange/HistoricalKlineDownloader.h"
 #include "exchange/KlineCsvCache.h"
 #include "research/RegimeStrategyBacktest.h"
+#include "research/OfflineBtcusdtBacktestRunner.h"
 #include "utils/Logger.h"
 #include "utils/SimpleJson.h"
 
@@ -188,7 +189,7 @@ int runHistoricalBacktest(std::int64_t startTimeMs, std::int64_t requestedEndTim
 int main(int argc, char** argv)
 {
     std::string profile = "default";
-    std::string cacheDirectory = "data/cache";
+    std::string cacheDirectory = "data/historical/binance_um/BTCUSDT";
     RunMode runMode = RunMode::PAPER;
     bool diagnose = false;
     bool historicalBacktest = false;
@@ -237,7 +238,7 @@ int main(int argc, char** argv)
                       << "[--end-ms=UNIX_MS] [--cache-dir=PATH]\n";
             return 2;
         }
-        return runHistoricalBacktest(startTimeMs, endTimeMs, cacheDirectory);
+        return research::OfflineBtcusdtBacktestRunner::run(startTimeMs, endTimeMs, cacheDirectory);
     }
 
     if (diagnose) {
