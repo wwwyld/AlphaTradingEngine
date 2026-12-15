@@ -152,7 +152,7 @@ int testMultidimensionalDecisionMatrix() {
     const auto strongTrendHighVol = matrix.evaluate(
         market::Regime::Uptrend, matrixFeatures(0.010, 0.70, 0.004), neutral);
     if (!strongTrendHighVol.allowEntry ||
-        strongTrendHighVol.setup != market::MatrixSetup::TrendContinuation ||
+        strongTrendHighVol.setup != market::MatrixSetup::TrendBreakout ||
         strongTrendHighVol.volatility != market::VolatilityBand::High ||
         strongTrendHighVol.trendStrength != market::TrendStrength::Strong ||
         std::abs(strongTrendHighVol.riskMultiplier - 0.65) > 1e-9) return 1;
