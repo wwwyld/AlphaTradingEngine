@@ -1,0 +1,46 @@
+name: BTCUSDT decision-matrix offline validation
+
+on:
+  push:
+    branches: [feat/market-regime-transition-v1]
+
+permissions:
+  contents: read
+
+jobs:
+  matrix-offline-backtest:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[run-matrix-backtest]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev
+
+      - name: Build C++ engine
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+
+      - name: Run offline matrix backtest and walk-forward OOS
+        run: |
+          set -euo pipefail
+          START_MS=$(python3 -c 'import json; print(json.load(open("data/historical/binance_um/BTCUSDT/derived-manifest.json"))["first_open_time_ms"])')
+          mkdir -p reports
+          ./build/binance_trader --backtest-btcusdt --start-ms="$START_MS" \
+            --cache-dir=data/historical/binance_um/BTCUSDT 2>&1 | tee reports/btcusdt-matrix-offline-backtest.txt
+
+      - name: Upload matrix backtest report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: btcusdt-decision-matrix-offline-report
+          path: reports/btcusdt-matrix-offline-backtest.txt
+          if-no-files-found: warn
+          retention-days: 30
