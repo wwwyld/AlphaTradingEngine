@@ -5,6 +5,7 @@ on:
     branches: [feat/market-regime-transition-v1]
     paths:
       - scripts/prepare_btcusdt_funding.py
+      - scripts/prepare_btcusdt_sentiment_factors.py
       - scripts/repair_btcusdt_mark_gaps.py
       - include/exchange/KlineCsvCache.h
       - tests/kline_csv_cache_tests.cpp
@@ -202,6 +203,7 @@ jobs:
           set -euo pipefail
           python3 scripts/repair_btcusdt_mark_gaps.py
           python3 scripts/prepare_btcusdt_funding.py
+          python3 scripts/prepare_btcusdt_sentiment_factors.py
 
       - name: Commit verified data into repository
         run: |
