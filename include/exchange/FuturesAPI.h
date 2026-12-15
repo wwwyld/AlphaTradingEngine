@@ -18,6 +18,10 @@ public:
 
     std::string getServerTime() const;
     std::string getKlinesRaw(const std::string& symbol, const std::string& interval, int limit = 500) const;
+    // Inclusive open-time range query for deterministic historical pagination.
+    std::string getKlinesRangeRaw(const std::string& symbol, const std::string& interval,
+                                  std::int64_t startTimeMs, std::int64_t endTimeMs,
+                                  int limit = 1500) const;
     std::string getExchangeInfoRaw() const;
     std::string getMarkPriceRaw(const std::string& symbol) const;
     // Historical, settled funding events; never use a predicted/current rate as a settlement.
