@@ -168,3 +168,14 @@ The corrected group-5 ledger contains 262 Uptrend / TrendPullback / Long trades 
 Within Uptrend pullbacks, 172 stop-loss exits lost 11,310.8 USDT, while 71 take-profit exits made 9,038.4 USDT; 19 regime-transition exits lost 226.6 USDT. Trend-strength buckets were weak 23 trades / +605.92 USDT, moderate 162 / -2,246.97, strong 77 / -857.91. These subgroup results are descriptive and need OOS validation; do not tune a strength threshold from these full-history splits.
 
 Group 6 is added as a single-factor research ablation from group 5: suppress only Uptrend pullback entries, leaving Downtrend pullbacks, Uptrend breakouts, Range entries, matrix, sentiment, costs and risk unchanged. The implementation is research-only and is evaluated on the same full-history and 30-fold walk-forward process. No strategy promotion is implied.
+
+
+### Group-6 result: suppress Uptrend pullback
+
+Group 6 was run from group 5 with only Uptrend pullback entries disabled. Both C++ CI and the offline backtest / 30-fold walk-forward workflow passed.
+
+- Full history: final equity 8,934.08 USDT, net return -10.6592%, max drawdown 22.9998%, 392 trades, fees 2,692.57 USDT, funding +39.10 USDT.
+- 30-fold rolling OOS: final equity 9,149.50 USDT, net return -8.5050%, max fold drawdown 5.98186%, 311 trades, fees 2,280.40 USDT, funding +73.54 USDT.
+- Versus group 5, full-history return improves by 20.33 percentage points and OOS return by 9.21 points; maximum fold drawdown improves from 9.8869% to 5.98186%.
+
+The group-6 ledger still loses 1,065.92 USDT. The remaining largest loss is Range mean reversion: 90 trades, -1,453.49 USDT; Uptrend breakout is close to flat (64 trades, -67.13 USDT); Downtrend pullback is positive (238 trades, +454.69 USDT). This motivates group 7, a one-factor test that suppresses only Range mean-reversion entries from group 6. Group 6 is the current best benchmark, but remains unprofitable and is not approved for PAPER promotion.
