@@ -230,3 +230,6 @@ The large full-history improvement is therefore not validated out of sample. The
 A group-10 ledger audit isolated 211 Downtrend / TrendPullback / Short trades with valid sentiment observations. The 29 trades in the Greed band produced -1,515.33 USDT net; the single ExtremeGreed trade lost 23.78 USDT. Fear and Neutral bands were profitable in aggregate. These are exploratory descriptive splits, not proof of a predictive relationship.
 
 Group 11 starts from group 7 and changes one condition only: suppress Downtrend pullback entries when the current, valid sentiment band is Greed or ExtremeGreed (sentiment score >= 60). Unavailable sentiment is not reclassified; the group-7 behavior for unavailable observations is unchanged. All other routing, position sizing, execution costs, funding, and risk settings remain unchanged. Evaluate on full history and the same 30-fold rolling OOS process.
+
+
+Group 12/13 validation command is intentionally tied to the offline historical runner and will execute from repository-local archives; it does not download data during the test.
