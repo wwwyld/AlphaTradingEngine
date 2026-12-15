@@ -167,4 +167,4 @@ The corrected group-5 ledger contains 262 Uptrend / TrendPullback / Long trades 
 
 Within Uptrend pullbacks, 172 stop-loss exits lost 11,310.8 USDT, while 71 take-profit exits made 9,038.4 USDT; 19 regime-transition exits lost 226.6 USDT. Trend-strength buckets were weak 23 trades / +605.92 USDT, moderate 162 / -2,246.97, strong 77 / -857.91. These subgroup results are descriptive and need OOS validation; do not tune a strength threshold from these full-history splits.
 
-Group 6 is added as a single-factor research ablation from group 5: suppress only Uptrend pullback entries, leaving Downtrend pullbacks, Uptrend breakouts, Range entries, matrix, sentiment, costs and risk unchanged. It will be evaluated on the same full-history and 30-fold walk-forward process. No strategy promotion is implied.
+Group 6 is added as a single-factor research ablation from group 5: suppress only Uptrend pullback entries, leaving Downtrend pullbacks, Uptrend breakouts, Range entries, matrix, sentiment, costs and risk unchanged. The implementation is research-only and is evaluated on the same full-history and 30-fold walk-forward process. No strategy promotion is implied.
