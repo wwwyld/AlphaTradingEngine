@@ -70,6 +70,11 @@ int testHandoffAndRiskHalt() {
     p = h.evaluate(c);
     if (p.status != market::HandoffStatus::Activated ||
         p.activeStrategy != market::StrategyId::TrendShort) return 5;
+    h.request(market::Regime::Unknown);
+    c.existingPositionProtected = true; c.openOrdersReconciled = true; c.positionFlat = true;
+    p = h.evaluate(c);
+    if (p.status != market::HandoffStatus::Activated ||
+        p.activeStrategy != market::StrategyId::None || p.canOpenNewPosition) return 6;
     return 0;
 }
 int testSentimentFreshnessAndBands() {
