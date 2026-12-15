@@ -88,8 +88,9 @@ for i, day in enumerate(days):
     ret90 = closes[i] / closes[i-90] - 1.0
     high30 = max(daily[days[j]][1] for j in range(i-29, i+1))
     drawdown30 = max(0.0, 1.0 - closes[i] / high30)
-    negative = [returns[j] for j in range(i-29, i+1) if returns[j] is not None and returns[j] < 0]
-    downside_vol = math.sqrt(sum(x*x for x in negative) / len(negative)) if negative else 0.0
+    # Downside deviation: RMS of negative daily returns, with non-down days as zero.
+    downside_vol = math.sqrt(sum(min(0.0, returns[j] or 0.0) ** 2
+                                 for j in range(i-29, i+1)) / 30.0)
     taker_ratio = current[5] / current[4] if current[4] > 0 else 0.5
     rates = funding_by_day.get(day, [])
     if not rates:
