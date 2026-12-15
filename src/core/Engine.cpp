@@ -249,6 +249,7 @@ void Engine::runPaperMarketData()
         const auto sessionState = session.checkpointState();
         const auto* savedPosition = accountManager.positions().get("BTCUSDT");
         ::execution::PaperAccountCheckpoint nextCheckpoint;
+        nextCheckpoint.initialEquity = checkpoint.initialEquity;
         nextCheckpoint.cash = paperAccount.cash;
         nextCheckpoint.equity = paperAccount.equity;
         nextCheckpoint.margin = paperAccount.margin;
