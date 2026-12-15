@@ -89,3 +89,11 @@ add_executable(regime_portfolio_backtest_tests
 )
 target_include_directories(regime_portfolio_backtest_tests PRIVATE include)
 add_test(NAME regime_portfolio_backtest_tests COMMAND regime_portfolio_backtest_tests)
+
+add_executable(regime_strategy_backtest_tests
+  tests/regime_strategy_backtest_tests.cpp
+  src/research/TrendPullbackBreakoutStrategy.cpp
+  src/research/RangeMeanReversionStrategy.cpp
+)
+target_include_directories(regime_strategy_backtest_tests PRIVATE include)
+add_test(NAME regime_strategy_backtest_tests COMMAND regime_strategy_backtest_tests)
