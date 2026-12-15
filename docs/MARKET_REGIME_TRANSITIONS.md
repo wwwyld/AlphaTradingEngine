@@ -334,3 +334,10 @@ A follow-up review of the 209 Group-11 walk-forward OOS trades compares realized
 Trend-strength and sentiment bands do not provide a clean one-dimensional discriminator in this OOS sample. Stop-outs occur across moderate and strong trend labels; fear and neutral trades include both wins and losses. Do not add a trend-strength or sentiment threshold based on these splits.
 
 The next diagnostic gap is intratrade path data: the current OOS ledger records entry/exit and signal-time context, but not maximum adverse excursion (MAE), maximum favorable excursion (MFE), or the sequence of regime/signal changes while each position is open. Without those fields, it is not possible to distinguish a poor entry from a stop that is too tight, or to verify whether a profitable trade temporarily endured comparable adverse movement. Add MAE/MFE and in-position regime snapshots to the research ledger before testing stop-management changes. Group 11 remains research-only and is not approved for PAPER.
+
+
+### OOS excursion and regime-path audit fields
+
+The walk-forward trade ledger is extended with MAE/MFE price excursions and initial-risk-normalized MAE-R/MFE-R, plus the sequence of confirmed regime labels observed while a trade remains open. MAE/MFE are calculated from 15m OHLC ranges between entry and exit. Because OHLC does not reveal intrabar event order, stop-loss and take-profit exit-candle excursions are explicitly flagged as ambiguous; regime-transition exits exclude the exit candle because the position closes at its open. The exit candle's close-derived regime label is also excluded from the in-position regime path to avoid lookahead.
+
+This is diagnostic instrumentation only. It does not alter entries, exits, sizing, fills or risk limits. The expanded ledger must pass C++ CI and the full repository-local offline / 30-fold walk-forward workflow before the new fields are used for strategy conclusions. [run-matrix-backtest]
