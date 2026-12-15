@@ -80,8 +80,7 @@ int main() {
 
     exchange::HistoricalKlineDownloader gap([](
         const std::string&, const std::string&, std::int64_t, std::int64_t, int) {
-        return std::string("[[0,\\"50000\\",\\"50010\\",\\"49990\\",\\"50001\\",\\"1\\",899999],"
-                            "[1800000,\\"50002\\",\\"50012\\",\\"49992\\",\\"50003\\",\\"1\\",2699999]]");
+        return std::string(R"json([[0,"50000","50010","49990","50001","1",899999],[1800000,"50002","50012","49992","50003","1",2699999]])json");
     });
     const auto gapResult = gap.downloadClosed("BTCUSDT", "15m", 0, 5 * kStep, 2, 10);
     if (gapResult.valid || gapResult.error != "historical_kline_gap_within_page") {
