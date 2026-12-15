@@ -64,11 +64,15 @@ int runHistoricalBacktest(std::int64_t startTimeMs, std::int64_t requestedEndTim
         result.series.interval = interval;
         market::KlineSeries cached;
         const auto path = cachePath(interval);
+        const std::int64_t duration = exchange::klineIntervalDurationMs(interval);
+        const std::int64_t expectedLastOpen = duration > 0 && cutoff >= duration
+            ? ((cutoff - duration) / duration) * duration : -1;
         if (std::filesystem::exists(path) &&
             exchange::KlineCsvCache::load(path, cached) &&
             cached.symbol == "BTCUSDT" && cached.interval == interval &&
-            !cached.candles.empty() &&
+            !cached.candles.empty() && expectedLastOpen >= 0 &&
             cached.candles.front().openTimeMs >= startTimeMs &&
+            cached.candles.back().openTimeMs == expectedLastOpen &&
             cached.candles.back().closeTimeMs < cutoff) {
             result.valid = true;
             result.series = std::move(cached);
