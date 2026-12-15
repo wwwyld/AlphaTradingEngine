@@ -51,6 +51,20 @@ int main() {
         std::cerr << "trend pullback signal audit fields failed\n";
         return 1;
     }
+    auto breakoutM15 = m15;
+    auto& last = breakoutM15.candles.back();
+    last.close += 1.0;
+    last.high += 1.0;
+    research::TrendPullbackBreakoutConfig confirmedConfig = config;
+    confirmedConfig.entryMode = research::TrendEntryMode::Combined;
+    const auto confirmedSignals = research::TrendPullbackBreakoutStrategy(confirmedConfig)
+        .generate(breakoutM15, h1, h4);
+    if (confirmedSignals.empty() || !confirmedSignals.back().valid ||
+        !confirmedSignals.back().pullbackDetected ||
+        !confirmedSignals.back().breakoutConfirmed) {
+        std::cerr << "combined pullback and breakout confirmation failed\n";
+        return 2;
+    }
     std::cout << "trend strategy audit tests passed\n";
     return 0;
 }
