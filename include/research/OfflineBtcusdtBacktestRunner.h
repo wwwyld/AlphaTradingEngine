@@ -1,0 +1,474 @@
+#pragma once
+
+#include "exchange/KlineCsvCache.h"
+#include "market/SentimentIndex.h"
+#include "research/RegimeStrategyBacktest.h"
+#include "research/RegimeWalkForwardBacktest.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iomanip>
+#include <string>
+#include <vector>
+
+namespace research {
+
+class OfflineBtcusdtBacktestRunner {
+    static const char* setupName(BacktestSetup v) {
+        switch (v) {
+        case BacktestSetup::TrendCombined: return "trend_combined";
+        case BacktestSetup::TrendPullback: return "trend_pullback";
+        case BacktestSetup::TrendBreakout: return "trend_breakout";
+        case BacktestSetup::RangeMeanReversion: return "range_mean_reversion";
+        default: return "unknown";
+        }
+    }
+    static const char* regimeName(market::Regime v) {
+        switch (v) {
+        case market::Regime::Uptrend: return "uptrend";
+        case market::Regime::Downtrend: return "downtrend";
+        case market::Regime::Range: return "range";
+        default: return "unknown";
+        }
+    }
+    static const char* sideName(TradeSide v) {
+        return v == TradeSide::Long ? "long" : v == TradeSide::Short ? "short" : "flat";
+    }
+    static bool writeLedger(const std::string& file, const char* group,
+                            const RegimeBacktestResult& result, const market::KlineSeries& bars) {
+        std::ofstream out(file);
+        if (!out) return false;
+        out << "group,trade_id,entry_time_ms,exit_time_ms,entry_bar,exit_bar,setup,regime,side,quantity,risk_multiplier,entry_price,exit_price,gross_pnl,fees,funding,net_pnl,exit_reason,holding_bars,decision_available,matrix_enabled,ema_fast,ema_slow,ema_long,ema_long_slope,adx_proxy,atr_percent,range_efficiency,structure_direction,sentiment_score,sentiment_available,trend_strength,volatility_band,sentiment_band,matrix_setup,matrix_reason,initial_stop_price,initial_target_price,initial_reward_risk,sentiment_observed_at_ms,strategy_signal_close,strategy_atr,trend_ema,h1_fast_ema,h1_slow_ema,h4_fast_ema,h4_slow_ema,prior_high,prior_low,swing_low,swing_high,breakout_distance_atr,rsi,bb_lower,bb_middle,bb_upper,previous_lower_band,previous_upper_band,stop_distance_atr,target_distance_atr,pullback_detected,breakout_confirmed,band_reentry\n";
+        out << std::setprecision(12);
+        for (std::size_t i = 0; i < result.ledger.size(); ++i) {
+            const auto& t = result.ledger[i];
+            if (t.entryBar >= bars.candles.size() || t.exitBar >= bars.candles.size()) return false;
+            out << group << ',' << i + 1 << ',' << bars.candles[t.entryBar].openTimeMs << ','
+                << bars.candles[t.exitBar].closeTimeMs << ',' << t.entryBar << ',' << t.exitBar << ','
+                << setupName(t.setup) << ',' << regimeName(t.regime) << ',' << sideName(t.side) << ','
+                << t.quantity << ',' << t.riskMultiplier << ',' << t.entryPrice << ',' << t.exitPrice << ',' << t.grossPnl << ','
+                << t.fees << ',' << t.funding << ',' << t.netPnl << ',' << t.exitReason << ','
+                << (t.exitBar - t.entryBar + 1) << ','
+                << (t.decision.available ? 1 : 0) << ','
+                << (t.decision.matrixEnabled ? 1 : 0) << ','
+                << t.decision.emaFast << ',' << t.decision.emaSlow << ','
+                << t.decision.emaLong << ',' << t.decision.emaLongSlope << ','
+                << t.decision.adxProxy << ',' << t.decision.atrPercent << ','
+                << t.decision.rangeEfficiency << ',' << t.decision.structureDirection << ','
+                << t.decision.sentimentScore << ',' << (t.decision.sentimentAvailable ? 1 : 0) << ','
+                << t.decision.trendStrength << ',' << t.decision.volatilityBand << ','
+                << t.decision.sentimentBand << ',' << t.decision.matrixSetup << ','
+                << t.decision.matrixReason << ',' << t.decision.initialStopPrice << ','
+                << t.decision.initialTargetPrice << ',' << t.decision.initialRewardRisk << ','
+                << t.decision.sentimentObservedAtMs << ','
+                << t.decision.strategySignalClose << ',' << t.decision.strategyAtr << ','
+                << t.decision.trendEma << ',' << t.decision.h1FastEma << ','
+                << t.decision.h1SlowEma << ',' << t.decision.h4FastEma << ','
+                << t.decision.h4SlowEma << ',' << t.decision.priorHigh << ','
+                << t.decision.priorLow << ',' << t.decision.swingLow << ','
+                << t.decision.swingHigh << ',' << t.decision.breakoutDistanceAtr << ','
+                << t.decision.rsi << ',' << t.decision.bbLower << ','
+                << t.decision.bbMiddle << ',' << t.decision.bbUpper << ','
+                << t.decision.previousLowerBand << ',' << t.decision.previousUpperBand << ','
+                << t.decision.stopDistanceAtr << ',' << t.decision.targetDistanceAtr << ','
+                << (t.decision.pullbackDetected ? 1 : 0) << ','
+                << (t.decision.breakoutConfirmed ? 1 : 0) << ','
+                << (t.decision.bandReentry ? 1 : 0) << '\n';
+        }
+        return out.good();
+    }
+public:
+    static int run(std::int64_t startMs, std::int64_t requestedEndMs,
+                   const std::string& directory) {
+        const auto path = [&](const char* name) {
+            return (std::filesystem::path(directory) / name).string();
+        };
+        market::KlineSeries m15, h1, h4;
+        std::string error;
+        if (!exchange::KlineCsvCache::load(path("BTCUSDT_15m.csv"), m15, &error) ||
+            !exchange::KlineCsvCache::load(path("BTCUSDT_1h.csv"), h1, &error) ||
+            !exchange::KlineCsvCache::load(path("BTCUSDT_4h.csv"), h4, &error)) {
+            std::cerr << "[FAIL] local kline cache: " << error << "\n";
+            return 3;
+        }
+        if (m15.symbol != "BTCUSDT" || h1.symbol != "BTCUSDT" ||
+            h4.symbol != "BTCUSDT") {
+            std::cerr << "[FAIL] local cache symbol mismatch\n";
+            return 3;
+        }
+
+        std::ifstream input(path("funding_events.csv"));
+        std::string line;
+        if (!input || !std::getline(input, line)) {
+            std::cerr << "[FAIL] local funding CSV missing or invalid header\n";
+            return 4;
+        }
+        // Python csv.writer uses CRLF by default; strip the CR left by getline.
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line != "timestamp_ms,mark_price_source_time_ms,mark_price_1m_open,funding_rate,mark_price_lag_ms") {
+            std::cerr << "[FAIL] local funding CSV missing or invalid header\n";
+            return 4;
+        }
+        std::vector<FundingEvent> allFunding;
+        std::int64_t maxOffsetMs = 0;
+        while (std::getline(input, line)) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line.empty()) continue;
+            std::vector<std::string> fields;
+            std::size_t begin = 0;
+            for (;;) {
+                const auto comma = line.find(',', begin);
+                fields.push_back(line.substr(begin, comma == std::string::npos ? comma : comma - begin));
+                if (comma == std::string::npos) break;
+                begin = comma + 1;
+            }
+            if (fields.size() != 5) return 4;
+            try {
+                const auto ts = std::stoll(fields[0]);
+                const auto sourceTs = std::stoll(fields[1]);
+                const auto mark = std::stod(fields[2]);
+                const auto rate = std::stod(fields[3]);
+                const auto offset = std::stoll(fields[4]);
+                if (ts <= 0 || sourceTs <= 0 || ts < sourceTs ||
+                    ts - sourceTs != offset || offset < 0 || offset > 120000 ||
+                    !std::isfinite(mark) || mark <= 0 || !std::isfinite(rate)) return 4;
+                maxOffsetMs = std::max<std::int64_t>(maxOffsetMs, static_cast<std::int64_t>(offset));
+                allFunding.push_back({ts, mark, rate});
+            } catch (...) { return 4; }
+        }
+        if (allFunding.empty() || !std::is_sorted(allFunding.begin(), allFunding.end(),
+            [](const FundingEvent& a, const FundingEvent& b) {
+                return a.timestampMs < b.timestampMs;
+            })) {
+            std::cerr << "[FAIL] funding events empty or unordered\n";
+            return 4;
+        }
+
+        std::ifstream sentimentInput(path("daily_sentiment_factors.csv"));
+        if (!sentimentInput || !std::getline(sentimentInput, line)) {
+            std::cerr << "[FAIL] daily sentiment factor CSV missing or invalid header\n";
+            return 11;
+        }
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line != "observed_at_ms,momentum_30d,momentum_90d,drawdown_30d,downside_vol_30d,taker_buy_ratio,funding_rate_mean,funding_events") {
+            std::cerr << "[FAIL] daily sentiment factor CSV header mismatch\n";
+            return 11;
+        }
+        std::vector<market::SentimentFactors> sentimentFactors;
+        while (std::getline(sentimentInput, line)) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (line.empty()) continue;
+            std::vector<std::string> fields;
+            std::size_t begin = 0;
+            for (;;) {
+                const auto comma = line.find(',', begin);
+                fields.push_back(line.substr(begin, comma == std::string::npos ? comma : comma - begin));
+                if (comma == std::string::npos) break;
+                begin = comma + 1;
+            }
+            if (fields.size() != 8) return 11;
+            try {
+                market::SentimentFactors factor;
+                factor.observedAtMs = std::stoll(fields[0]);
+                factor.momentum30d = std::stod(fields[1]);
+                factor.momentum90d = std::stod(fields[2]);
+                factor.drawdown30d = std::stod(fields[3]);
+                factor.downsideVol30d = std::stod(fields[4]);
+                factor.takerBuyRatio = std::stod(fields[5]);
+                factor.fundingRate = std::stod(fields[6]);
+                const auto eventCount = std::stoll(fields[7]);
+                if (factor.observedAtMs <= 0 || eventCount <= 0 ||
+                    !std::isfinite(factor.momentum30d) ||
+                    !std::isfinite(factor.momentum90d) ||
+                    !std::isfinite(factor.drawdown30d) ||
+                    !std::isfinite(factor.downsideVol30d) ||
+                    !std::isfinite(factor.takerBuyRatio) ||
+                    !std::isfinite(factor.fundingRate) ||
+                    (!sentimentFactors.empty() &&
+                     factor.observedAtMs <= sentimentFactors.back().observedAtMs)) return 11;
+                sentimentFactors.push_back(factor);
+            } catch (...) { return 11; }
+        }
+        market::SentimentIndex sentimentIndex;
+        std::vector<market::MarketSentiment> sentimentSeries;
+        for (std::size_t i = 0; i < sentimentFactors.size(); ++i) {
+            const auto value = sentimentIndex.calculate(sentimentFactors, i);
+            if (value.available) sentimentSeries.push_back(value);
+        }
+        if (sentimentSeries.empty()) {
+            std::cerr << "[FAIL] insufficient valid historical sentiment observations\n";
+            return 11;
+        }
+
+        const auto dataEnd = std::min(m15.candles.back().closeTimeMs,
+                                      allFunding.back().timestampMs);
+        const auto cutoff = requestedEndMs > 0 ? std::min(dataEnd, requestedEndMs) : dataEnd;
+        if (cutoff <= startMs) {
+            std::cerr << "[FAIL] requested range outside local data coverage\n";
+            return 2;
+        }
+        const auto trim = [&](market::KlineSeries& series) {
+            series.candles.erase(std::remove_if(series.candles.begin(), series.candles.end(),
+                [&](const market::Candle& candle) {
+                    return candle.closeTimeMs < startMs || candle.closeTimeMs > cutoff;
+                }), series.candles.end());
+        };
+        trim(m15); trim(h1); trim(h4);
+        if (m15.candles.size() < 2 || h1.candles.size() < 216 ||
+            h4.candles.size() < 216) {
+            std::cerr << "[FAIL] insufficient local bars or indicator warm-up\n";
+            return 5;
+        }
+        std::vector<FundingEvent> funding;
+        for (const auto& event : allFunding)
+            if (event.timestampMs >= startMs && event.timestampMs <= cutoff)
+                funding.push_back(event);
+        if (funding.empty()) {
+            std::cerr << "[FAIL] no local funding events in requested range\n";
+            return 4;
+        }
+
+        // Three controlled groups use identical candles, funding, costs and portfolio constraints.
+        RegimeStrategyBacktestConfig baselineConfig;
+        baselineConfig.useDecisionMatrix = false;
+        const auto baseline = RegimeStrategyBacktest{}.run(m15, h1, h4, funding, baselineConfig);
+        if (!baseline.valid) {
+            std::cerr << "[FAIL] baseline backtest rejected data: " << baseline.error << "\n";
+            return 9;
+        }
+
+        RegimeStrategyBacktestConfig matrixOnlyConfig;
+        matrixOnlyConfig.useDecisionMatrix = true;
+        const auto matrixOnly = RegimeStrategyBacktest{}.run(m15, h1, h4, funding, matrixOnlyConfig);
+        if (!matrixOnly.valid) {
+            std::cerr << "[FAIL] matrix-only backtest rejected data: " << matrixOnly.error << "\n";
+            return 7;
+        }
+
+        RegimeStrategyBacktestConfig matrixSentimentConfig;
+        matrixSentimentConfig.useDecisionMatrix = true;
+        matrixSentimentConfig.sentimentSeries = sentimentSeries;
+        const auto matrixSentiment = RegimeStrategyBacktest{}.run(m15, h1, h4, funding, matrixSentimentConfig);
+        if (!matrixSentiment.valid) {
+            std::cerr << "[FAIL] matrix+sentiment backtest rejected data: " << matrixSentiment.error << "\n";
+            return 12;
+        }
+
+        // Isolated research ablation: same matrix, sentiment, costs and risk;
+        // only pullback entries additionally require a close beyond prior range.
+        auto confirmedPullbackConfig = matrixSentimentConfig;
+        confirmedPullbackConfig.requireBreakoutConfirmationForPullback = true;
+        const auto confirmedPullback = RegimeStrategyBacktest{}.run(
+            m15, h1, h4, funding, confirmedPullbackConfig);
+        if (!confirmedPullback.valid) {
+            std::cerr << "[FAIL] confirmed-pullback ablation rejected data: "
+                      << confirmedPullback.error << "\n";
+            return 15;
+        }
+
+        // Isolated research ablation: keep the full matrix and sentiment,
+        // but suppress only Downtrend breakout continuation entries.
+        auto noDowntrendBreakoutConfig = confirmedPullbackConfig;
+        noDowntrendBreakoutConfig.disableDowntrendBreakout = true;
+        const auto noDowntrendBreakout = RegimeStrategyBacktest{}.run(
+            m15, h1, h4, funding, noDowntrendBreakoutConfig);
+        if (!noDowntrendBreakout.valid) {
+            std::cerr << "[FAIL] downtrend-breakout ablation rejected data: "
+                      << noDowntrendBreakout.error << "\n";
+            return 17;
+        }
+
+        // Isolated research ablation from group 5: additionally suppress
+        // Uptrend pullback continuation entries, leaving every other route intact.
+        auto noUptrendPullbackConfig = noDowntrendBreakoutConfig;
+        noUptrendPullbackConfig.disableUptrendPullback = true;
+        const auto noUptrendPullback = RegimeStrategyBacktest{}.run(
+            m15, h1, h4, funding, noUptrendPullbackConfig);
+        if (!noUptrendPullback.valid) {
+            std::cerr << "[FAIL] uptrend-pullback ablation rejected data: "
+                      << noUptrendPullback.error << "\n";
+            return 19;
+        }
+
+        RegimeWalkForwardConfig baselineWalkConfig;
+        baselineWalkConfig.base.useDecisionMatrix = false;
+        const auto baselineWalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, baselineWalkConfig);
+        if (!baselineWalkForward.valid) {
+            std::cerr << "[FAIL] baseline walk-forward OOS failed: " << baselineWalkForward.error << "\n";
+            return 10;
+        }
+
+        RegimeWalkForwardConfig matrixOnlyWalkConfig;
+        matrixOnlyWalkConfig.base.useDecisionMatrix = true;
+        const auto matrixOnlyWalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, matrixOnlyWalkConfig);
+        if (!matrixOnlyWalkForward.valid) {
+            std::cerr << "[FAIL] matrix-only walk-forward OOS failed: " << matrixOnlyWalkForward.error << "\n";
+            return 8;
+        }
+
+        RegimeWalkForwardConfig matrixSentimentWalkConfig;
+        matrixSentimentWalkConfig.base.useDecisionMatrix = true;
+        matrixSentimentWalkConfig.base.sentimentSeries = sentimentSeries;
+        const auto matrixSentimentWalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, matrixSentimentWalkConfig);
+        if (!matrixSentimentWalkForward.valid) {
+            std::cerr << "[FAIL] matrix+sentiment walk-forward OOS failed: " << matrixSentimentWalkForward.error << "\n";
+            return 13;
+        }
+
+        RegimeWalkForwardConfig confirmedPullbackWalkConfig;
+        confirmedPullbackWalkConfig.base = confirmedPullbackConfig;
+        const auto confirmedPullbackWalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, confirmedPullbackWalkConfig);
+        if (!confirmedPullbackWalkForward.valid) {
+            std::cerr << "[FAIL] confirmed-pullback walk-forward OOS failed: "
+                      << confirmedPullbackWalkForward.error << "\n";
+            return 16;
+        }
+
+        RegimeWalkForwardConfig noDowntrendBreakoutWalkConfig;
+        noDowntrendBreakoutWalkConfig.base = noDowntrendBreakoutConfig;
+        const auto noDowntrendBreakoutWalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, noDowntrendBreakoutWalkConfig);
+        if (!noDowntrendBreakoutWalkForward.valid) {
+            std::cerr << "[FAIL] downtrend-breakout walk-forward OOS failed: "
+                      << noDowntrendBreakoutWalkForward.error << "\n";
+            return 18;
+        }
+
+        RegimeWalkForwardConfig noUptrendPullbackWalkConfig;
+        noUptrendPullbackWalkConfig.base = noUptrendPullbackConfig;
+        const auto noUptrendPullbackWalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, noUptrendPullbackWalkConfig);
+        if (!noUptrendPullbackWalkForward.valid) {
+            std::cerr << "[FAIL] uptrend-pullback walk-forward OOS failed: "
+                      << noUptrendPullbackWalkForward.error << "\n";
+            return 20;
+        }
+
+        if (!writeLedger((std::filesystem::path("reports") / "group1_baseline_trades.csv").string(), "baseline", baseline.portfolio, m15) ||
+            !writeLedger((std::filesystem::path("reports") / "group2_matrix_only_trades.csv").string(), "matrix_only", matrixOnly.portfolio, m15) ||
+            !writeLedger((std::filesystem::path("reports") / "group3_matrix_sentiment_trades.csv").string(), "matrix_sentiment", matrixSentiment.portfolio, m15) ||
+            !writeLedger((std::filesystem::path("reports") / "group4_confirmed_pullback_trades.csv").string(), "confirmed_pullback", confirmedPullback.portfolio, m15) ||
+            !writeLedger((std::filesystem::path("reports") / "group5_no_downtrend_breakout_trades.csv").string(), "no_downtrend_breakout", noDowntrendBreakout.portfolio, m15) ||
+            !writeLedger((std::filesystem::path("reports") / "group6_no_uptrend_pullback_trades.csv").string(), "no_uptrend_pullback", noUptrendPullback.portfolio, m15)) {
+            std::cerr << "[FAIL] unable to write trade ledgers\n";
+            return 14;
+        }
+        std::cout << "trade_ledger_group1_rows: " << baseline.portfolio.ledger.size() << "\n"
+                  << "trade_ledger_group2_rows: " << matrixOnly.portfolio.ledger.size() << "\n"
+                  << "trade_ledger_group3_rows: " << matrixSentiment.portfolio.ledger.size() << "\n"
+                  << "trade_ledger_group4_rows: " << confirmedPullback.portfolio.ledger.size() << "\n";
+        std::cout << "trade_ledger_group5_rows: " << noDowntrendBreakout.portfolio.ledger.size() << "\n";
+        const auto& b0 = baseline.portfolio;
+        const auto& m0 = matrixOnly.portfolio;
+        const auto& ms0 = matrixSentiment.portfolio;
+        const auto& cp0 = confirmedPullback.portfolio;
+        std::cout << "=== BTCUSDT OFFLINE PAPER BACKTEST ===\n"
+                  << "data_source: repository_local_archives\n"
+                  << "start_time_ms: " << startMs << "\n"
+                  << "cutoff_local_data_ms: " << cutoff << "\n"
+                  << "bars_15m: " << m15.candles.size() << "\n"
+                  << "bars_1h: " << h1.candles.size() << "\n"
+                  << "bars_4h: " << h4.candles.size() << "\n"
+                  << "funding_events: " << funding.size() << "\n"
+                  << "historical_sentiment_observations: " << sentimentSeries.size() << "\n"
+                  << "sentiment_method: custom BTC five-factor rolling percentile, 90d warm-up, prior-only history\n"
+                  << "mark_price_method: latest prior 1m mark-candle open proxy (max lag 120s)\n"
+                  << "max_mark_price_lag_ms: " << maxOffsetMs << "\n"
+                  << "uptrend_bars: " << matrixSentiment.uptrendBars << "\n"
+                  << "downtrend_bars: " << matrixSentiment.downtrendBars << "\n"
+                  << "range_bars: " << matrixSentiment.rangeBars << "\n"
+                  << "unknown_bars: " << matrixSentiment.unknownBars << "\n"
+                  << "comparison: three core groups plus two isolated strategy ablations; identical market data, costs and risk limits\n"
+                  << "group1_baseline_no_matrix_no_sentiment_final_equity_usdt: " << b0.finalEquity << "\n"
+                  << "group1_baseline_no_matrix_no_sentiment_net_return_pct: " << b0.totalReturn * 100.0 << "\n"
+                  << "group1_baseline_no_matrix_no_sentiment_max_drawdown_pct: " << b0.maxDrawdown * 100.0 << "\n"
+                  << "group1_baseline_no_matrix_no_sentiment_trades: " << b0.trades << "\n"
+                  << "group1_baseline_no_matrix_no_sentiment_win_rate_pct: " << b0.winRate * 100.0 << "\n"
+                  << "group1_baseline_no_matrix_no_sentiment_fees_usdt: " << b0.totalFees << "\n"
+                  << "group1_baseline_no_matrix_no_sentiment_funding_usdt: " << b0.totalFunding << "\n"
+                  << "group2_matrix_only_final_equity_usdt: " << m0.finalEquity << "\n"
+                  << "group2_matrix_only_net_return_pct: " << m0.totalReturn * 100.0 << "\n"
+                  << "group2_matrix_only_max_drawdown_pct: " << m0.maxDrawdown * 100.0 << "\n"
+                  << "group2_matrix_only_trades: " << m0.trades << "\n"
+                  << "group2_matrix_only_win_rate_pct: " << m0.winRate * 100.0 << "\n"
+                  << "group2_matrix_only_fees_usdt: " << m0.totalFees << "\n"
+                  << "group2_matrix_only_funding_usdt: " << m0.totalFunding << "\n"
+                  << "group3_matrix_plus_sentiment_final_equity_usdt: " << ms0.finalEquity << "\n"
+                  << "group3_matrix_plus_sentiment_net_return_pct: " << ms0.totalReturn * 100.0 << "\n"
+                  << "group3_matrix_plus_sentiment_max_drawdown_pct: " << ms0.maxDrawdown * 100.0 << "\n"
+                  << "group3_matrix_plus_sentiment_trades: " << ms0.trades << "\n"
+                  << "group3_matrix_plus_sentiment_win_rate_pct: " << ms0.winRate * 100.0 << "\n"
+                  << "group3_matrix_plus_sentiment_fees_usdt: " << ms0.totalFees << "\n"
+                  << "group3_matrix_plus_sentiment_funding_usdt: " << ms0.totalFunding << "\n"
+                  << "group4_confirmed_pullback_final_equity_usdt: " << cp0.finalEquity << "\n"
+                  << "group4_confirmed_pullback_net_return_pct: " << cp0.totalReturn * 100.0 << "\n"
+                  << "group4_confirmed_pullback_max_drawdown_pct: " << cp0.maxDrawdown * 100.0 << "\n"
+                  << "group4_confirmed_pullback_trades: " << cp0.trades << "\n"
+                  << "group4_confirmed_pullback_win_rate_pct: " << cp0.winRate * 100.0 << "\n"
+                  << "group4_confirmed_pullback_fees_usdt: " << cp0.totalFees << "\n"
+                  << "group4_confirmed_pullback_funding_usdt: " << cp0.totalFunding << "\n"
+                  << "group5_no_downtrend_breakout_final_equity_usdt: " << noDowntrendBreakout.portfolio.finalEquity << "\n"
+                  << "group5_no_downtrend_breakout_net_return_pct: " << noDowntrendBreakout.portfolio.totalReturn * 100.0 << "\n"
+                  << "group5_no_downtrend_breakout_max_drawdown_pct: " << noDowntrendBreakout.portfolio.maxDrawdown * 100.0 << "\n"
+                  << "group5_no_downtrend_breakout_trades: " << noDowntrendBreakout.portfolio.trades << "\n"
+                  << "group5_no_downtrend_breakout_win_rate_pct: " << noDowntrendBreakout.portfolio.winRate * 100.0 << "\n"
+                  << "group5_no_downtrend_breakout_fees_usdt: " << noDowntrendBreakout.portfolio.totalFees << "\n"
+                  << "group5_no_downtrend_breakout_funding_usdt: " << noDowntrendBreakout.portfolio.totalFunding << "\n"
+                  << "group6_no_uptrend_pullback_final_equity_usdt: " << noUptrendPullback.portfolio.finalEquity << "\n"
+                  << "group6_no_uptrend_pullback_net_return_pct: " << noUptrendPullback.portfolio.totalReturn * 100.0 << "\n"
+                  << "group6_no_uptrend_pullback_max_drawdown_pct: " << noUptrendPullback.portfolio.maxDrawdown * 100.0 << "\n"
+                  << "group6_no_uptrend_pullback_trades: " << noUptrendPullback.portfolio.trades << "\n"
+                  << "group6_no_uptrend_pullback_win_rate_pct: " << noUptrendPullback.portfolio.winRate * 100.0 << "\n"
+                  << "group6_no_uptrend_pullback_fees_usdt: " << noUptrendPullback.portfolio.totalFees << "\n"
+                  << "group6_no_uptrend_pullback_funding_usdt: " << noUptrendPullback.portfolio.totalFunding << "\n"
+                  << "wfo_folds: " << matrixSentimentWalkForward.folds << "\n"
+                  << "group1_wfo_final_equity_usdt: " << baselineWalkForward.finalEquity << "\n"
+                  << "group1_wfo_net_return_pct: " << baselineWalkForward.totalReturn * 100.0 << "\n"
+                  << "group1_wfo_max_fold_drawdown_pct: " << baselineWalkForward.maxFoldDrawdown * 100.0 << "\n"
+                  << "group1_wfo_trades: " << baselineWalkForward.trades << "\n"
+                  << "group1_wfo_fees_usdt: " << baselineWalkForward.fees << "\n"
+                  << "group1_wfo_funding_usdt: " << baselineWalkForward.funding << "\n"
+                  << "group2_wfo_final_equity_usdt: " << matrixOnlyWalkForward.finalEquity << "\n"
+                  << "group2_wfo_net_return_pct: " << matrixOnlyWalkForward.totalReturn * 100.0 << "\n"
+                  << "group2_wfo_max_fold_drawdown_pct: " << matrixOnlyWalkForward.maxFoldDrawdown * 100.0 << "\n"
+                  << "group2_wfo_trades: " << matrixOnlyWalkForward.trades << "\n"
+                  << "group2_wfo_fees_usdt: " << matrixOnlyWalkForward.fees << "\n"
+                  << "group2_wfo_funding_usdt: " << matrixOnlyWalkForward.funding << "\n"
+                  << "group3_wfo_final_equity_usdt: " << matrixSentimentWalkForward.finalEquity << "\n"
+                  << "group3_wfo_net_return_pct: " << matrixSentimentWalkForward.totalReturn * 100.0 << "\n"
+                  << "group3_wfo_max_fold_drawdown_pct: " << matrixSentimentWalkForward.maxFoldDrawdown * 100.0 << "\n"
+                  << "group3_wfo_trades: " << matrixSentimentWalkForward.trades << "\n"
+                  << "group3_wfo_fees_usdt: " << matrixSentimentWalkForward.fees << "\n"
+                  << "group3_wfo_funding_usdt: " << matrixSentimentWalkForward.funding << "\n"
+                  << "group4_wfo_final_equity_usdt: " << confirmedPullbackWalkForward.finalEquity << "\n"
+                  << "group4_wfo_net_return_pct: " << confirmedPullbackWalkForward.totalReturn * 100.0 << "\n"
+                  << "group4_wfo_max_fold_drawdown_pct: " << confirmedPullbackWalkForward.maxFoldDrawdown * 100.0 << "\n"
+                  << "group4_wfo_trades: " << confirmedPullbackWalkForward.trades << "\n"
+                  << "group4_wfo_fees_usdt: " << confirmedPullbackWalkForward.fees << "\n"
+                  << "group4_wfo_funding_usdt: " << confirmedPullbackWalkForward.funding << "\n"
+                  << "group5_wfo_final_equity_usdt: " << noDowntrendBreakoutWalkForward.finalEquity << "\n"
+                  << "group5_wfo_net_return_pct: " << noDowntrendBreakoutWalkForward.totalReturn * 100.0 << "\n"
+                  << "group5_wfo_max_fold_drawdown_pct: " << noDowntrendBreakoutWalkForward.maxFoldDrawdown * 100.0 << "\n"
+                  << "group5_wfo_trades: " << noDowntrendBreakoutWalkForward.trades << "\n"
+                  << "group5_wfo_fees_usdt: " << noDowntrendBreakoutWalkForward.fees << "\n"
+                  << "group5_wfo_funding_usdt: " << noDowntrendBreakoutWalkForward.funding << "\n"
+                  << "group6_wfo_final_equity_usdt: " << noUptrendPullbackWalkForward.finalEquity << "\n"
+                  << "group6_wfo_net_return_pct: " << noUptrendPullbackWalkForward.totalReturn * 100.0 << "\n"
+                  << "group6_wfo_max_fold_drawdown_pct: " << noUptrendPullbackWalkForward.maxFoldDrawdown * 100.0 << "\n"
+                  << "group6_wfo_trades: " << noUptrendPullbackWalkForward.trades << "\n"
+                  << "group6_wfo_fees_usdt: " << noUptrendPullbackWalkForward.fees << "\n"
+                  << "group6_wfo_funding_usdt: " << noUptrendPullbackWalkForward.funding << "\n"
+                  << "wfo_window: 6 months train / 1 month test, rolling OOS\n";
+        return 0;
+    }
+};
+
+} // namespace research
