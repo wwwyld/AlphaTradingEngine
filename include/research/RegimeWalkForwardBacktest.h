@@ -25,6 +25,8 @@ struct RegimeWalkForwardFold {
     std::size_t selectedCandidate = 0;
     double trainReturn = 0.0;
     double trainMaxDrawdown = 0.0;
+    double testStartEquity = 0.0;
+    double testEndEquity = 0.0;
     double testReturn = 0.0;
     double testMaxDrawdown = 0.0;
     std::size_t testTrades = 0;
@@ -175,6 +177,8 @@ public:
             fold.selectedCandidate = selected;
             fold.trainReturn = bestReturn;
             fold.trainMaxDrawdown = bestDrawdown;
+            fold.testStartEquity = equity;
+            fold.testEndEquity = p.finalEquity;
             fold.testReturn = p.totalReturn;
             fold.testMaxDrawdown = p.maxDrawdown;
             fold.testTrades = p.trades;
