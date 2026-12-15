@@ -37,7 +37,7 @@ Engine::Engine(std::string profile, RunMode runMode)
                  ReplayGuard("runtime/replay_guard.log"),
                  [this](const std::string& key) { return futuresApi.keepAliveListenKey(key); },
                  [this]() { return futuresApi.startUserDataStream(); }),
-      accountManager(100.0),
+      accountManager(10000.0),
       accountEventHandler(eventBus, accountManager) {}
 
 bool Engine::checkIdempotency(const std::string& clientOrderId) {
@@ -140,6 +140,7 @@ void Engine::runPaperMarketData()
     ::execution::PaperSessionConfig config;
     config.sizing.riskFraction = 0.01;
     config.sizing.maxLeverage = 1.0;
+    config.strategy.rewardRisk = 2.5;
     config.sizing.quantityStep = filters.quantityStep;
     config.sizing.minQuantity = filters.minQuantity;
 
@@ -169,7 +170,7 @@ void Engine::runPaperMarketData()
 
     exchange::BinanceMarketDataFeed feed(futuresApi);
     eventBus.publish({EventType::DECISION, "BTCUSDT",
-                      "PAPER_PUBLIC_MARKET_DATA_STARTED|intervals=15m,1h,4h|risk=1%|max_leverage=1x",
+                      "PAPER_PUBLIC_MARKET_DATA_STARTED|intervals=15m,1h,4h|equity=10000USDT|risk=1%|rr=2.5|max_leverage=1x",
                       0.0, 0.0, startupTimestamp});
 
     paperStopRequested = 0;
