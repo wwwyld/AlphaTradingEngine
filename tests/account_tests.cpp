@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <limits>
 
 namespace {
 
@@ -356,6 +357,23 @@ int testNetRiskRewardIncludesTradingCosts() {
     return 0;
 }
 
+
+int testFundingCashBooking() {
+    account::AccountManager manager(10000.0);
+    if (!manager.applyFundingCashDelta(-5.0)) return 1;
+    if (!closeTo(manager.account().cash, 9995.0) ||
+        !closeTo(manager.account().equity, 9995.0) ||
+        !closeTo(manager.account().available, 9995.0) ||
+        !closeTo(manager.totalFundingCashImpact(), -5.0)) return 2;
+    if (!manager.applyFundingCashDelta(2.0)) return 3;
+    if (!closeTo(manager.account().cash, 9997.0) ||
+        !closeTo(manager.totalFundingCashImpact(), -3.0)) return 4;
+    if (manager.applyFundingCashDelta(-20000.0)) return 5;
+    if (!closeTo(manager.account().cash, 9997.0)) return 6;
+    if (manager.applyFundingCashDelta(std::numeric_limits<double>::quiet_NaN())) return 7;
+    return 0;
+}
+
 }
 
 int main() {
@@ -410,6 +428,12 @@ int main() {
     if (sessionRestoreResult != 0) {
         std::cerr << "paper session restore test failed: " << sessionRestoreResult << '\n';
         return 90 + sessionRestoreResult;
+    }
+
+    const int fundingCashResult = testFundingCashBooking();
+    if (fundingCashResult != 0) {
+        std::cerr << "funding cash booking test failed: " << fundingCashResult << '\\n';
+        return 120 + fundingCashResult;
     }
 
     const int netRrResult = testNetRiskRewardIncludesTradingCosts();
