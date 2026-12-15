@@ -1,5 +1,6 @@
 #include "research/RangeMeanReversionStrategy.h"
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <vector>
@@ -71,12 +72,16 @@ int main() {
 
     auto invalid = h1;
     invalid.symbol = "ETHUSDT";
-    if (!strategy.generate(makeRangeSeries(true), invalid, h4).empty()) return 3;
+    const auto invalidContextSignals = strategy.generate(makeRangeSeries(true), invalid, h4);
+    if (std::any_of(invalidContextSignals.begin(), invalidContextSignals.end(),
+                    [](const auto& signal) { return signal.valid; })) return 3;
 
     research::RangeMeanReversionConfig invalidConfig = config;
     invalidConfig.bandPeriod = 1;
-    if (!research::RangeMeanReversionStrategy(invalidConfig)
-             .generate(makeRangeSeries(true), h1, h4).empty()) return 4;
+    const auto invalidConfigSignals = research::RangeMeanReversionStrategy(invalidConfig)
+        .generate(makeRangeSeries(true), h1, h4);
+    if (std::any_of(invalidConfigSignals.begin(), invalidConfigSignals.end(),
+                    [](const auto& signal) { return signal.valid; })) return 4;
 
     std::cout << "range strategy tests passed\n";
     return 0;
