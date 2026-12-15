@@ -179,3 +179,15 @@ Group 6 was run from group 5 with only Uptrend pullback entries disabled. Both C
 - Versus group 5, full-history return improves by 20.33 percentage points and OOS return by 9.21 points; maximum fold drawdown improves from 9.8869% to 5.98186%.
 
 The group-6 ledger still loses 1,065.92 USDT. The remaining largest loss is Range mean reversion: 90 trades, -1,453.49 USDT; Uptrend breakout is close to flat (64 trades, -67.13 USDT); Downtrend pullback is positive (238 trades, +454.69 USDT). This motivates group 7, a one-factor test that suppresses only Range mean-reversion entries from group 6. Group 6 is the current best benchmark, but remains unprofitable and is not approved for PAPER promotion.
+
+
+### Group-7 result: suppress Range mean reversion
+
+Group 7 starts from group 6 and suppresses only Range mean-reversion entries. C++ CI and the offline backtest / 30-fold walk-forward workflow passed.
+
+- Full history: final equity 10,395.86 USDT, net return +3.95856%, max drawdown 13.2961%, 302 trades, fees 1,963.43 USDT, funding +51.65 USDT.
+- 30-fold rolling OOS: final equity 10,153.20 USDT, net return +1.53151%, max fold drawdown 5.98186%, 222 trades, fees 1,445.53 USDT, funding +78.55 USDT.
+- The group-7 ledger has 302 trades, net PnL +395.86 USDT, gross PnL +2,307.64 USDT, fees 1,963.43 USDT, funding +51.65 USDT, win rate 33.11%, and profit factor 1.03.
+- Remaining branches: Downtrend pullback 238 trades / +481.88 USDT; Uptrend breakout 64 trades / -86.02 USDT.
+
+This is the first positive result in both full-history and rolling OOS tests, but the edge is thin: net profit factor is only 1.03 and fees consume most gross PnL. It is not yet robustly validated. Keep group 7 as a research candidate only; do not promote to PAPER until cost stress, trade-order robustness, and independent validation pass.
