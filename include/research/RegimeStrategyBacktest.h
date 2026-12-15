@@ -85,6 +85,10 @@ public:
         std::vector<market::Regime> regimes(m15.candles.size(), market::Regime::Unknown);
         market::RegimeStateMachine stateMachine(config.stateMachine);
         market::RegimeClassifier classifier(config.classifier);
+        // EMA values are recursive and immutable for a fixed candle series.
+        // Build them once per timeframe and reuse during the entire replay.
+        const auto h1FeatureCache = classifier.prepare(h1);
+        const auto h4FeatureCache = classifier.prepare(h4);
         market::MarketDecisionMatrix decisionMatrix(config.decisionMatrix);
         market::RegimeFeatures latestFeatures;
 
@@ -103,8 +107,10 @@ public:
             if (closedH1 != lastUpdatedH1) {
                 // The source series were validated once at replay entry. Pass
                 // closed-candle indices directly instead of copying growing prefixes.
-                latestFeatures = classifier.extractAt(h1, closedH1);
-                const auto scores = classifier.scoreAt(h1, closedH1, h4, h4Index - 1);
+                latestFeatures = classifier.extractAt(h1, closedH1, &h1FeatureCache);
+                const auto scores = classifier.scoreAt(
+                    h1, closedH1, h4, h4Index - 1,
+                    &h1FeatureCache, &h4FeatureCache);
                 stateMachine.update(scores, h1.candles[closedH1].closeTimeMs, true);
                 lastUpdatedH1 = closedH1;
             }
