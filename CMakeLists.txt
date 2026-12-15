@@ -97,3 +97,9 @@ add_executable(regime_strategy_backtest_tests
 )
 target_include_directories(regime_strategy_backtest_tests PRIVATE include)
 add_test(NAME regime_strategy_backtest_tests COMMAND regime_strategy_backtest_tests)
+
+add_executable(historical_kline_downloader_tests
+  tests/historical_kline_downloader_tests.cpp
+)
+target_include_directories(historical_kline_downloader_tests PRIVATE include)
+add_test(NAME historical_kline_downloader_tests COMMAND historical_kline_downloader_tests)
