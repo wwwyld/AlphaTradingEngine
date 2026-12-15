@@ -187,7 +187,7 @@ class OfflineBtcusdtBacktestRunner {
         const RegimeWalkForwardResult& result) {
         std::ofstream out(file);
         if (!out) return false;
-        out << "group,fold,h1_close_time_ms,previous_regime,strongest_regime,candidate_regime,current_regime,previous_score,strongest_score,consecutive_bars,cooldown_remaining,changed,reason\\n";
+        out << "group,fold,h1_close_time_ms,previous_regime,strongest_regime,candidate_regime,current_regime,previous_score,strongest_score,consecutive_bars,cooldown_remaining,changed,reason\n";
         out << std::setprecision(12);
         for (std::size_t foldIndex = 0; foldIndex < result.ledger.size(); ++foldIndex) {
             const auto& fold = result.ledger[foldIndex];
@@ -199,7 +199,7 @@ class OfflineBtcusdtBacktestRunner {
                     << regimeName(event.current) << ','
                     << event.previousScore << ',' << event.strongestScore << ','
                     << event.consecutiveBars << ',' << event.cooldownRemaining << ','
-                    << (event.changed ? 1 : 0) << ',' << event.reason << '\\n';
+                    << (event.changed ? 1 : 0) << ',' << event.reason << '\n';
             }
         }
         return static_cast<bool>(out);
