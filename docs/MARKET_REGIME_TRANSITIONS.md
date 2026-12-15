@@ -115,3 +115,6 @@ The trade ledger also records the values computed by the selected strategy on th
 The ledger includes the sentiment observation timestamp as well as availability. A displayed fallback score of 50 with `sentiment_available=0` means unavailable, not neutral. Strategy-specific fields that do not apply to a trade are zero/false and must be interpreted together with the `setup` column.
 
 Regression tests assert that trend and range signals populate their strategy-native diagnostics. These are descriptive audit fields; they do not change entry, exit, sizing, or matrix rules.
+
+
+Audit diagnostics validation trigger: `[run-matrix-backtest]` reruns the full offline BTCUSDT three-group and walk-forward comparison with the expanded ledger schema.
