@@ -1,0 +1,152 @@
+name: Download BTCUSDT 1m historical data
+
+on:
+  push:
+    branches: [feat/market-regime-transition-v1]
+    paths:
+      - .github/workflows/download-btcusdt-history.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: btcusdt-history-{{ github.ref {"}"}}
+  cancel-in-progress: false
+
+jobs:
+  download-and-commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          lfs: false
+          fetch-depth: 0
+
+      - name: Download and verify Binance USD-M BTCUSDT 1m archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="data/historical/binance_um/BTCUSDT/1m"
+          mkdir -p "$ROOT"
+          python3 - <<'PY' > /tmp/archive-files.txt
+          from datetime import date, timedelta
+          today = date.today()
+          end = today - timedelta(days=1)
+          start = date(today.year - 3, today.month, today.day)
+          month = date(start.year, start.month, 1)
+          last_month = date(end.year, end.month, 1)
+          while month <= last_month:
+              name = f"BTCUSDT-1m-{month:%Y-%m}"
+              print(f"monthly {month:%Y-%m} {name}")
+              if month.month == 12:
+                  month = date(month.year + 1, 1, 1)
+              else:
+                  month = date(month.year, month.month + 1, 1)
+          # Daily files cover the current, not-yet-complete month.
+          day = date(end.year, end.month, 1)
+          while day <= end:
+              print(f"daily {day:%Y-%m-%d} BTCUSDT-1m-{day:%Y-%m-%d}")
+              day += timedelta(days=1)
+          print(f"# RANGE {start.isoformat()} {end.isoformat()}")
+          PY
+
+          while read -r cadence period basename; do
+            [[ "$cadence" == "#" ]] && continue
+            if [[ "$cadence" == "monthly" ]]; then
+              base="https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/1m"
+            else
+              base="https://data.binance.vision/data/futures/um/daily/klines/BTCUSDT/1m"
+            fi
+            zip="$ROOT/$basename.zip"
+            checksum="$zip.CHECKSUM"
+            echo "Downloading $basename"
+            curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 --max-time 180 "$base/$basename.zip" -o "$zip"
+            curl --fail --location --retry 5 --retry-all-errors --connect-timeout 20 --max-time 60 "$base/$basename.zip.CHECKSUM" -o "$checksum"
+            (cd "$ROOT" && sha256sum -c "$basename.zip.CHECKSUM")
+            size=$(stat -c%s "$zip")
+            if (( size > 90000000 )); then
+              echo "Refusing oversized Git blob (>90MB): $zip ($size bytes)"
+              exit 1
+            fi
+            unzip -tq "$zip"
+          done < /tmp/archive-files.txt
+
+          python3 - <<'PY'
+          import csv, glob, hashlib, json, os, zipfile
+          from datetime import datetime, timezone
+          root = "data/historical/binance_um/BTCUSDT/1m"
+          archives = sorted(glob.glob(root + "/*.zip"))
+          if not archives:
+              raise SystemExit("No archive files downloaded")
+          rows = 0
+          first = last = None
+          monthly_count = daily_count = 0
+          for archive in archives:
+              with zipfile.ZipFile(archive) as z:
+                  names = [n for n in z.namelist() if n.endswith(".csv")]
+                  if len(names) != 1:
+                      raise SystemExit(f"Expected one CSV in {archive}, got {names}")
+                  with z.open(names[0]) as f:
+                      reader = csv.reader(line.decode("utf-8") for line in f)
+                      for row in reader:
+                          if not row or row[0].lower().startswith("open time"):
+                              continue
+                          if len(row) < 12:
+                              raise SystemExit(f"Malformed kline row in {archive}: {row}")
+                          ts = int(row[0])
+                          if first is None: first = ts
+                          if last is not None and ts <= last:
+                              raise SystemExit(f"Duplicate/out-of-order timestamp at {archive}: {ts}")
+                          last = ts
+                          rows += 1
+              if "-1m-20" in archive and len(os.path.basename(archive).split("-")) == 4:
+                  monthly_count += 1
+              else:
+                  daily_count += 1
+          if rows < 1_500_000:
+              raise SystemExit(f"Insufficient rows for approximately 3 years: {rows}")
+          manifest = {
+              "source": "Binance Public Data Archive",
+              "market": "USD-M Futures",
+              "symbol": "BTCUSDT",
+              "interval": "1m",
+              "archive_format": "monthly ZIPs plus current-month daily ZIPs",
+              "row_count": rows,
+              "first_open_time_ms": first,
+              "last_open_time_ms": last,
+              "first_open_time_utc": datetime.fromtimestamp(first/1000, timezone.utc).isoformat(),
+              "last_open_time_utc": datetime.fromtimestamp(last/1000, timezone.utc).isoformat(),
+              "archive_count": len(archives),
+              "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+              "sha256": {os.path.basename(p): hashlib.sha256(open(p,"rb").read()).hexdigest() for p in archives}
+          }
+          with open(root + "/manifest.json", "w") as f:
+              json.dump(manifest, f, indent=2)
+              f.write("\\n")
+          print(json.dumps(manifest, indent=2))
+          PY
+
+      - name: Commit verified data into repository
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/historical/binance_um/BTCUSDT/1m
+          if git diff --cached --quiet; then
+            echo "No historical data changes to commit."
+          else
+            git commit -m "data: add verified three-year BTCUSDT 1m futures history"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Upload data manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: btcusdt-1m-history-manifest
+          path: data/historical/binance_um/BTCUSDT/1m/manifest.json
+          if-no-files-found: warn
+          retention-days: 30
