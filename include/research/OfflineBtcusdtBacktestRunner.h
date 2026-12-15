@@ -182,6 +182,29 @@ class OfflineBtcusdtBacktestRunner {
     }
 
 
+    static bool writeWalkForwardTransitionLedger(
+        const std::string& file, const char* group,
+        const RegimeWalkForwardResult& result) {
+        std::ofstream out(file);
+        if (!out) return false;
+        out << "group,fold,h1_close_time_ms,previous_regime,strongest_regime,candidate_regime,current_regime,previous_score,strongest_score,consecutive_bars,cooldown_remaining,changed,reason\\n";
+        out << std::setprecision(12);
+        for (std::size_t foldIndex = 0; foldIndex < result.ledger.size(); ++foldIndex) {
+            const auto& fold = result.ledger[foldIndex];
+            for (const auto& event : fold.testTransitionEvents) {
+                out << group << ',' << foldIndex + 1 << ',' << event.closeTimeMs << ','
+                    << regimeName(event.previous) << ','
+                    << regimeName(event.strongest) << ','
+                    << regimeName(event.candidate) << ','
+                    << regimeName(event.current) << ','
+                    << event.previousScore << ',' << event.strongestScore << ','
+                    << event.consecutiveBars << ',' << event.cooldownRemaining << ','
+                    << (event.changed ? 1 : 0) << ',' << event.reason << '\\n';
+            }
+        }
+        return static_cast<bool>(out);
+    }
+
     static bool writeWalkForwardTradeLedger(const std::string& file, const char* group,
                                             const RegimeWalkForwardResult& result,
                                             const market::KlineSeries& bars) {
@@ -806,6 +829,16 @@ public:
                 "group11", greedDowntrendPullbackWalkForward, m15)) {
             std::cerr << "[FAIL] unable to write walk-forward fold ledgers\\n";
             return 16;
+        }
+
+        if (!writeWalkForwardTransitionLedger(
+                (std::filesystem::path("reports") / "group7_walk_forward_transitions.csv").string(),
+                "group7", noRangeMeanReversionWalkForward) ||
+            !writeWalkForwardTransitionLedger(
+                (std::filesystem::path("reports") / "group11_walk_forward_transitions.csv").string(),
+                "group11", greedDowntrendPullbackWalkForward)) {
+            std::cerr << "[FAIL] unable to write OOS transition ledgers\\n";
+            return 18;
         }
 
         if (!writeWalkForwardTradeLedger(
