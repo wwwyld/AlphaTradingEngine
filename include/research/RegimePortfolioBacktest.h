@@ -151,18 +151,9 @@ public:
             (void)bar;
         };
 
-        for (std::size_t i = 0; i < n; ++i) {
-            const auto& bar = bars.candles[i];
-            const auto regime = regimes[i];
-            if (previousRegime != market::Regime::Unknown &&
-                regime != market::Regime::Unknown && regime != previousRegime)
-                ++out.regimeTransitions;
-            if (regime != market::Regime::Unknown) previousRegime = regime;
-
-            // Funding is applied only while the position is open and only for
-            // events at/after entry; events are processed chronologically.
+        auto settleFundingThrough = [&](std::int64_t timestampMs) {
             while (fundingIndex < fundingEvents.size() &&
-                   fundingEvents[fundingIndex].timestampMs <= bar.closeTimeMs) {
+                   fundingEvents[fundingIndex].timestampMs <= timestampMs) {
                 const auto& event = fundingEvents[fundingIndex++];
                 if (position.open && event.timestampMs >= position.entryTimeMs) {
                     const double signedQty = position.side == TradeSide::Long
@@ -172,6 +163,19 @@ public:
                     equity += payment;
                 }
             }
+        };
+
+        for (std::size_t i = 0; i < n; ++i) {
+            const auto& bar = bars.candles[i];
+            const auto regime = regimes[i];
+            if (previousRegime != market::Regime::Unknown &&
+                regime != market::Regime::Unknown && regime != previousRegime)
+                ++out.regimeTransitions;
+            if (regime != market::Regime::Unknown) previousRegime = regime;
+
+            // Events known to have occurred by the candle open are settled
+            // before checking intrabar exits.
+            settleFundingThrough(bar.openTimeMs);
 
             if (position.open) {
                 const double unrealized = position.qty * (position.side == TradeSide::Long
@@ -199,6 +203,16 @@ public:
                     closePosition(i, exitRaw, stopHit);
                     continue;
                 }
+                // An event inside this candle is charged only if OHLC confirms
+                // the position survived through the candle close. If an exit
+                // occurred intrabar, event timing versus the exit is unknowable.
+                settleFundingThrough(bar.closeTimeMs);
+                const double postFundingEquity = equity + position.qty *
+                    (position.side == TradeSide::Long ? bar.close - position.entry
+                                                      : position.entry - bar.close);
+                peak = std::max(peak, postFundingEquity);
+                if (peak > 0.0) out.maxDrawdown = std::max(out.maxDrawdown,
+                    (peak - postFundingEquity) / peak);
             }
 
             // Signals are formed on this candle close and filled no earlier
@@ -214,7 +228,12 @@ public:
             const double entry = next.open * (isLong ? 1.0 + slip : 1.0 - slip);
             if ((isLong && !(signal.stopPrice < entry && signal.targetPrice > entry)) ||
                 (!isLong && !(signal.targetPrice < entry && signal.stopPrice > entry))) continue;
-            const double riskPerUnit = std::abs(entry - signal.stopPrice);
+            const double stopFill = signal.stopPrice *
+                (isLong ? 1.0 - slip : 1.0 + slip);
+            // The risk fraction is an all-in stop-loss budget, including
+            // adverse exit slippage and both entry/exit taker fees.
+            const double riskPerUnit = std::abs(entry - stopFill) +
+                (entry + stopFill) * config.takerFeeRate;
             if (riskPerUnit <= 0.0) continue;
             const double riskBudget = equity * config.riskFraction;
             const double riskQty = riskBudget / riskPerUnit;
