@@ -84,6 +84,13 @@ add_executable(range_strategy_tests
 target_include_directories(range_strategy_tests PRIVATE include)
 add_test(NAME range_strategy_tests COMMAND range_strategy_tests)
 
+add_executable(trend_strategy_audit_tests
+  tests/trend_strategy_audit_tests.cpp
+  src/research/TrendPullbackBreakoutStrategy.cpp
+)
+target_include_directories(trend_strategy_audit_tests PRIVATE include)
+add_test(NAME trend_strategy_audit_tests COMMAND trend_strategy_audit_tests)
+
 add_executable(strategy_handoff_integration_tests
   tests/strategy_handoff_integration_tests.cpp
   src/core/Execution.cpp
