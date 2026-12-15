@@ -20,6 +20,8 @@ struct RegimeStrategyBacktestConfig {
     TrendPullbackBreakoutConfig trend;
     RangeMeanReversionConfig range;
     RegimeBacktestConfig portfolio;
+    // Signals before this timestamp are warm-up only and cannot open positions.
+    std::int64_t tradeStartTimeMs = 0;
 };
 
 struct RegimeStrategyBacktestResult {
@@ -54,8 +56,16 @@ public:
 
         TrendPullbackBreakoutStrategy trend(config.trend);
         RangeMeanReversionStrategy range(config.range);
-        const auto trendSignals = trend.generate(m15, h1, h4);
-        const auto rangeSignals = range.generate(m15, h1, h4);
+        auto trendSignals = trend.generate(m15, h1, h4);
+        auto rangeSignals = range.generate(m15, h1, h4);
+        if (config.tradeStartTimeMs > 0) {
+            for (std::size_t i = 0; i < m15.candles.size(); ++i) {
+                if (m15.candles[i].closeTimeMs < config.tradeStartTimeMs) {
+                    trendSignals[i] = BacktestSignal{};
+                    rangeSignals[i] = BacktestSignal{};
+                }
+            }
+        }
         std::vector<market::Regime> regimes(m15.candles.size(), market::Regime::Unknown);
         market::RegimeStateMachine stateMachine(config.stateMachine);
         market::RegimeClassifier classifier(config.classifier);
