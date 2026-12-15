@@ -223,3 +223,10 @@ Group 10 passed C++ CI and the offline backtest / 30-fold walk-forward workflow.
 - 30-fold rolling OOS: final equity 10,153.20 USDT, net return +1.53151%, max fold drawdown 5.98186%, 222 trades. This is identical to group 7's OOS result; the filter did not improve the rolling test result.
 
 The large full-history improvement is therefore not validated out of sample. The 27 removed unavailable-sentiment Downtrend pullback trades were a historical loss cluster, but the OOS folds show no measurable benefit. Do not treat group 10's +15.23% full-history return as evidence of a durable edge. It also has not passed cost stress; group 7's 1.5x cost stress already showed the base edge is highly cost-sensitive. Group 10 remains research-only and is not approved for PAPER.
+
+
+## Group-11 hypothesis: avoid short pullbacks during Greed sentiment
+
+A group-10 ledger audit isolated 211 Downtrend / TrendPullback / Short trades with valid sentiment observations. The 29 trades in the Greed band produced -1,515.33 USDT net; the single ExtremeGreed trade lost 23.78 USDT. Fear and Neutral bands were profitable in aggregate. These are exploratory descriptive splits, not proof of a predictive relationship.
+
+Group 11 starts from group 7 and changes one condition only: suppress Downtrend pullback entries when the current, valid sentiment band is Greed or ExtremeGreed (sentiment score >= 60). Unavailable sentiment is not reclassified; the group-7 behavior for unavailable observations is unchanged. All other routing, position sizing, execution costs, funding, and risk settings remain unchanged. Evaluate on full history and the same 30-fold rolling OOS process.
