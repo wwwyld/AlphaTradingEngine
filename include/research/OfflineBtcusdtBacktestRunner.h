@@ -258,6 +258,18 @@ public:
             return 12;
         }
 
+        // Isolated research ablation: same matrix, sentiment, costs and risk;
+        // only pullback entries additionally require a close beyond prior range.
+        auto confirmedPullbackConfig = matrixSentimentConfig;
+        confirmedPullbackConfig.requireBreakoutConfirmationForPullback = true;
+        const auto confirmedPullback = RegimeStrategyBacktest{}.run(
+            m15, h1, h4, funding, confirmedPullbackConfig);
+        if (!confirmedPullback.valid) {
+            std::cerr << "[FAIL] confirmed-pullback ablation rejected data: "
+                      << confirmedPullback.error << "\n";
+            return 15;
+        }
+
         RegimeWalkForwardConfig baselineWalkConfig;
         baselineWalkConfig.base.useDecisionMatrix = false;
         const auto baselineWalkForward = RegimeWalkForwardBacktest{}.run(
@@ -286,18 +298,31 @@ public:
             return 13;
         }
 
+        RegimeWalkForwardConfig confirmedPullbackWalkConfig;
+        confirmedPullbackWalkConfig.base = confirmedPullbackConfig;
+        const auto confirmedPullbackWalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, confirmedPullbackWalkConfig);
+        if (!confirmedPullbackWalkForward.valid) {
+            std::cerr << "[FAIL] confirmed-pullback walk-forward OOS failed: "
+                      << confirmedPullbackWalkForward.error << "\n";
+            return 16;
+        }
+
         if (!writeLedger((std::filesystem::path("reports") / "group1_baseline_trades.csv").string(), "baseline", baseline.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group2_matrix_only_trades.csv").string(), "matrix_only", matrixOnly.portfolio, m15) ||
-            !writeLedger((std::filesystem::path("reports") / "group3_matrix_sentiment_trades.csv").string(), "matrix_sentiment", matrixSentiment.portfolio, m15)) {
+            !writeLedger((std::filesystem::path("reports") / "group3_matrix_sentiment_trades.csv").string(), "matrix_sentiment", matrixSentiment.portfolio, m15) ||
+            !writeLedger((std::filesystem::path("reports") / "group4_confirmed_pullback_trades.csv").string(), "confirmed_pullback", confirmedPullback.portfolio, m15)) {
             std::cerr << "[FAIL] unable to write trade ledgers\n";
             return 14;
         }
         std::cout << "trade_ledger_group1_rows: " << baseline.portfolio.ledger.size() << "\n"
                   << "trade_ledger_group2_rows: " << matrixOnly.portfolio.ledger.size() << "\n"
-                  << "trade_ledger_group3_rows: " << matrixSentiment.portfolio.ledger.size() << "\n";
+                  << "trade_ledger_group3_rows: " << matrixSentiment.portfolio.ledger.size() << "\n"
+                  << "trade_ledger_group4_rows: " << confirmedPullback.portfolio.ledger.size() << "\n";
         const auto& b0 = baseline.portfolio;
         const auto& m0 = matrixOnly.portfolio;
         const auto& ms0 = matrixSentiment.portfolio;
+        const auto& cp0 = confirmedPullback.portfolio;
         std::cout << "=== BTCUSDT OFFLINE PAPER BACKTEST ===\n"
                   << "data_source: repository_local_archives\n"
                   << "start_time_ms: " << startMs << "\n"
@@ -314,7 +339,7 @@ public:
                   << "downtrend_bars: " << matrixSentiment.downtrendBars << "\n"
                   << "range_bars: " << matrixSentiment.rangeBars << "\n"
                   << "unknown_bars: " << matrixSentiment.unknownBars << "\n"
-                  << "comparison: three controlled groups; identical market data, costs and risk limits\n"
+                  << "comparison: three core groups plus one isolated pullback-confirmation ablation; identical market data, costs and risk limits\n"
                   << "group1_baseline_no_matrix_no_sentiment_final_equity_usdt: " << b0.finalEquity << "\n"
                   << "group1_baseline_no_matrix_no_sentiment_net_return_pct: " << b0.totalReturn * 100.0 << "\n"
                   << "group1_baseline_no_matrix_no_sentiment_max_drawdown_pct: " << b0.maxDrawdown * 100.0 << "\n"
@@ -336,6 +361,13 @@ public:
                   << "group3_matrix_plus_sentiment_win_rate_pct: " << ms0.winRate * 100.0 << "\n"
                   << "group3_matrix_plus_sentiment_fees_usdt: " << ms0.totalFees << "\n"
                   << "group3_matrix_plus_sentiment_funding_usdt: " << ms0.totalFunding << "\n"
+                  << "group4_confirmed_pullback_final_equity_usdt: " << cp0.finalEquity << "\n"
+                  << "group4_confirmed_pullback_net_return_pct: " << cp0.totalReturn * 100.0 << "\n"
+                  << "group4_confirmed_pullback_max_drawdown_pct: " << cp0.maxDrawdown * 100.0 << "\n"
+                  << "group4_confirmed_pullback_trades: " << cp0.trades << "\n"
+                  << "group4_confirmed_pullback_win_rate_pct: " << cp0.winRate * 100.0 << "\n"
+                  << "group4_confirmed_pullback_fees_usdt: " << cp0.totalFees << "\n"
+                  << "group4_confirmed_pullback_funding_usdt: " << cp0.totalFunding << "\n"
                   << "wfo_folds: " << matrixSentimentWalkForward.folds << "\n"
                   << "group1_wfo_final_equity_usdt: " << baselineWalkForward.finalEquity << "\n"
                   << "group1_wfo_net_return_pct: " << baselineWalkForward.totalReturn * 100.0 << "\n"
@@ -355,6 +387,12 @@ public:
                   << "group3_wfo_trades: " << matrixSentimentWalkForward.trades << "\n"
                   << "group3_wfo_fees_usdt: " << matrixSentimentWalkForward.fees << "\n"
                   << "group3_wfo_funding_usdt: " << matrixSentimentWalkForward.funding << "\n"
+                  << "group4_wfo_final_equity_usdt: " << confirmedPullbackWalkForward.finalEquity << "\n"
+                  << "group4_wfo_net_return_pct: " << confirmedPullbackWalkForward.totalReturn * 100.0 << "\n"
+                  << "group4_wfo_max_fold_drawdown_pct: " << confirmedPullbackWalkForward.maxFoldDrawdown * 100.0 << "\n"
+                  << "group4_wfo_trades: " << confirmedPullbackWalkForward.trades << "\n"
+                  << "group4_wfo_fees_usdt: " << confirmedPullbackWalkForward.fees << "\n"
+                  << "group4_wfo_funding_usdt: " << confirmedPullbackWalkForward.funding << "\n"
                   << "wfo_window: 6 months train / 1 month test, rolling OOS\n";
         return 0;
     }
