@@ -84,10 +84,32 @@ public:
                 out.error = "historical_kline_page_out_of_requested_range";
                 return out;
             }
-            if (!out.series.candles.empty() &&
-                firstOpen <= out.series.candles.back().openTimeMs) {
-                out.error = "historical_kline_pagination_did_not_advance";
+            if (firstOpen % duration != 0) {
+                out.error = "historical_kline_open_time_not_interval_aligned";
                 return out;
+            }
+            for (std::size_t i = 0; i < page.candles.size(); ++i) {
+                const auto& candle = page.candles[i];
+                if (candle.openTimeMs > INT64_MAX - (duration - 1) ||
+                    candle.closeTimeMs != candle.openTimeMs + duration - 1) {
+                    out.error = "historical_kline_close_time_mismatch";
+                    return out;
+                }
+                if (i > 0 && candle.openTimeMs - page.candles[i - 1].openTimeMs != duration) {
+                    out.error = "historical_kline_gap_within_page";
+                    return out;
+                }
+            }
+            if (!out.series.candles.empty()) {
+                const auto previousOpen = out.series.candles.back().openTimeMs;
+                if (firstOpen <= previousOpen) {
+                    out.error = "historical_kline_pagination_did_not_advance";
+                    return out;
+                }
+                if (firstOpen - previousOpen != duration) {
+                    out.error = "historical_kline_gap_between_pages";
+                    return out;
+                }
             }
 
             out.series.candles.insert(out.series.candles.end(),
