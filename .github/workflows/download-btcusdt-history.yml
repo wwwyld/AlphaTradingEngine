@@ -37,7 +37,11 @@ jobs:
           end = today - timedelta(days=1)
           start = date(today.year - 3, today.month, today.day)
           month = date(start.year, start.month, 1)
-          last_month = date(end.year, end.month, 1)\nif last_month.month == 1:\n    last_month = date(last_month.year - 1, 12, 1)\nelse:\n    last_month = date(last_month.year, last_month.month - 1, 1)
+          last_month = date(end.year, end.month, 1)
+          if last_month.month == 1:
+              last_month = date(last_month.year - 1, 12, 1)
+          else:
+              last_month = date(last_month.year, last_month.month - 1, 1)
           while month <= last_month:
               name = f"BTCUSDT-1m-{month:%Y-%m}"
               print(f"monthly {month:%Y-%m} {name}")
