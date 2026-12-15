@@ -191,3 +191,8 @@ Group 7 starts from group 6 and suppresses only Range mean-reversion entries. C+
 - Remaining branches: Downtrend pullback 238 trades / +481.88 USDT; Uptrend breakout 64 trades / -86.02 USDT.
 
 This is the first positive result in both full-history and rolling OOS tests, but the edge is thin: net profit factor is only 1.03 and fees consume most gross PnL. It is not yet robustly validated. Keep group 7 as a research candidate only; do not promote to PAPER until cost stress, trade-order robustness, and independent validation pass.
+
+
+## Execution-cost sensitivity for group 7
+
+Because group 7's gross-to-net conversion is dominated by fees and slippage, the runner now applies two isolated cost stresses to the exact group-7 routing/signal configuration: 1.5x taker fees and slippage, and 2.0x taker fees and slippage. Historical funding events and funding rates remain unchanged. Each stress is reported for full history and the same 30-fold rolling OOS procedure. These are robustness checks, not parameter optimization.
