@@ -113,8 +113,7 @@ public:
         rejected.fundingRate = fundingRate;
         rejected.fundingTimeMs = fundingTimeMs;
         if (!std::isfinite(signedPositionQty) || !std::isfinite(markPrice) ||
-            !std::isfinite(fundingRate) || markPrice <= 0.0 || fundingTimeMs <= 0 ||
-            std::abs(signedPositionQty) <= 1e-12) {
+            !std::isfinite(fundingRate) || markPrice <= 0.0 || fundingTimeMs <= 0) {
             rejected.reason = "invalid funding inputs or flat position";
             return rejected;
         }
