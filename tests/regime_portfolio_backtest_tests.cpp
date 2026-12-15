@@ -44,7 +44,12 @@ int main() {
         trade.entryBar != 1 || trade.exitBar != 2 ||
         !near(trade.quantity, 20.0) || trade.funding >= 0.0 ||
         trade.fees <= 0.0 || trade.netPnl <= 0.0) {
-        std::cerr << "trade ledger/cost accounting failed\n";
+        std::cerr << "trade ledger/cost accounting failed: side="
+                  << static_cast<int>(trade.side) << " regime="
+                  << static_cast<int>(trade.regime) << " entryBar=" << trade.entryBar
+                  << " exitBar=" << trade.exitBar << " qty=" << trade.quantity
+                  << " funding=" << trade.funding << " fees=" << trade.fees
+                  << " netPnl=" << trade.netPnl << "\\n";
         return 2;
     }
     if (!near(result.totalFunding, trade.funding) ||
