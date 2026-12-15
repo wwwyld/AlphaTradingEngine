@@ -76,3 +76,10 @@ add_executable(range_strategy_tests
 )
 target_include_directories(range_strategy_tests PRIVATE include)
 add_test(NAME range_strategy_tests COMMAND range_strategy_tests)
+
+add_executable(strategy_handoff_integration_tests
+  tests/strategy_handoff_integration_tests.cpp
+  src/core/Execution.cpp
+)
+target_include_directories(strategy_handoff_integration_tests PRIVATE include)
+add_test(NAME strategy_handoff_integration_tests COMMAND strategy_handoff_integration_tests)
