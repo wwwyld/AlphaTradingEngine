@@ -29,7 +29,7 @@ inline std::optional<Signal> makeRiskManagedSignal(
     signal.action = isLong ? SignalAction::BUY : SignalAction::SELL;
     signal.confidence = 1.0;
     signal.qty = sized.quantity;
-    signal.reason = "trend_pullback_breakout|risk_sized";
+    signal.reason = "regime_strategy|risk_sized";
     signal.stopPrice = candidate.stopPrice;
     signal.targetPrice = candidate.targetPrice;
     return signal;
