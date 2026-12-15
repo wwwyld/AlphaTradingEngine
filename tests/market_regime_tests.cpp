@@ -92,6 +92,29 @@ int testRouterAutomaticallyRequestsHandoff() {
         decision.transitionPending) return 2;
     return 0;
 }
+int testExtremeFearDoesNotCreateCountertrendLong() {
+    market::AdaptiveStrategyRouter router;
+    router.updateRegime(scores(market::Regime::Downtrend, 0.85), 1000);
+    auto changed = router.updateRegime(scores(market::Regime::Downtrend, 0.86), 2000);
+    if (!changed.changed || router.stateMachine().current() != market::Regime::Downtrend) return 1;
+
+    market::MarketSentiment extremeFear{15.0, 2000, true};
+    market::HandoffContext context;
+    context.openOrdersReconciled = true;
+    const auto decision = router.evaluate(extremeFear, 2000, context);
+    if (decision.regime != market::Regime::Downtrend ||
+        decision.strategy != market::StrategyId::TrendShort ||
+        decision.sentiment.riskMultiplier != 0.65) return 2;
+
+    auto firstReversalBar = router.updateRegime(scores(market::Regime::Uptrend, 0.90), 3000);
+    if (firstReversalBar.changed ||
+        router.stateMachine().current() != market::Regime::Downtrend) return 3;
+    auto confirmedReversal = router.updateRegime(scores(market::Regime::Uptrend, 0.92), 4000);
+    if (!confirmedReversal.changed ||
+        router.stateMachine().current() != market::Regime::Uptrend) return 4;
+    if (router.handoff().pendingStrategy() != market::StrategyId::TrendLong) return 5;
+    return 0;
+}
 int testSentimentFreshnessAndBands() {
     market::MarketSentiment s{15.0, 1000, true};
     auto a = market::assessSentiment(s, 2000);
@@ -110,6 +133,7 @@ int main() {
     if (int r = testStateMachineTransitions()) { std::cerr << "state machine " << r << "\n"; return 20+r; }
     if (int r = testHandoffAndRiskHalt()) { std::cerr << "handoff " << r << "\n"; return 30+r; }
     if (int r = testRouterAutomaticallyRequestsHandoff()) { std::cerr << "router " << r << "\n"; return 35+r; }
+    if (int r = testExtremeFearDoesNotCreateCountertrendLong()) { std::cerr << "extreme fear " << r << "\n"; return 38+r; }
     if (int r = testSentimentFreshnessAndBands()) { std::cerr << "sentiment " << r << "\n"; return 40+r; }
     std::cout << "three-regime adaptive routing tests passed\n";
     return 0;
