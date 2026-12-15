@@ -61,7 +61,8 @@ public:
                       double realizedPnL,
                       double unrealizedPnL,
                       double totalFees,
-                      double totalFundingCashImpact = 0.0)
+                      double totalFundingCashImpact = 0.0,
+                      std::int64_t lastProcessedFundingTimeMs = 0)
     {
         const double accountValues[] = {restoredAccount.cash, restoredAccount.equity,
             restoredAccount.margin, restoredAccount.available, realizedPnL, unrealizedPnL, totalFees, totalFundingCashImpact};
@@ -75,6 +76,7 @@ public:
             (std::abs(restoredPosition.quantity) > 1e-12 && restoredPosition.averagePrice <= 0.0))
             return false;
 
+        if (!fundingGuard_.restore(lastProcessedFundingTimeMs, totalFundingCashImpact)) return false;
         account_ = restoredAccount;
         positionManager_.restore(restoredPosition);
         pnlEngine_.realizedPnL = realizedPnL;
@@ -102,6 +104,39 @@ public:
     }
 
     double totalFundingCashImpact() const { return totalFundingCashImpact_; }
+    std::int64_t lastProcessedFundingTimeMs() const { return fundingGuard_.lastProcessedFundingTimeMs(); }
+
+    FundingSettlementResult settleFunding(double signedPositionQty, double markPrice,
+                                           double fundingRate, std::int64_t fundingTimeMs)
+    {
+        FundingSettlementResult rejected;
+        rejected.fundingRate = fundingRate;
+        rejected.fundingTimeMs = fundingTimeMs;
+        if (!std::isfinite(signedPositionQty) || !std::isfinite(markPrice) ||
+            !std::isfinite(fundingRate) || markPrice <= 0.0 || fundingTimeMs <= 0 ||
+            std::abs(signedPositionQty) <= 1e-12) {
+            rejected.reason = "invalid funding inputs or flat position";
+            return rejected;
+        }
+        const double cashDelta = -signedPositionQty * markPrice * fundingRate;
+        if (!std::isfinite(cashDelta) || !std::isfinite(account_.cash + cashDelta) ||
+            !std::isfinite(account_.equity + cashDelta) ||
+            !std::isfinite(account_.available + cashDelta) ||
+            !std::isfinite(totalFundingCashImpact_ + cashDelta) ||
+            account_.cash + cashDelta < 0.0 || account_.equity + cashDelta < 0.0 ||
+            account_.available + cashDelta < 0.0) {
+            rejected.reason = "funding cash booking would violate account balance";
+            return rejected;
+        }
+        auto result = fundingGuard_.settle(signedPositionQty, markPrice, fundingRate, fundingTimeMs);
+        if (!result.applied) return result;
+        if (!applyFundingCashDelta(result.cashDelta)) {
+            // Preflight above makes this unreachable absent concurrent mutation.
+            rejected.reason = "funding cash booking failed after settlement validation";
+            return rejected;
+        }
+        return result;
+    }
 
     const Account& account() const { return account_; }
     const PositionManager& positions() const { return positionManager_; }
@@ -112,6 +147,7 @@ private:
     PositionManager positionManager_;
     PnLEngine pnlEngine_;
     double totalFundingCashImpact_ = 0.0;
+    FundingSettlementGuard fundingGuard_;
 };
 
 }
