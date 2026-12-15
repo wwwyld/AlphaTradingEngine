@@ -37,14 +37,20 @@ public:
 
         std::ifstream input(path("funding_events.csv"));
         std::string line;
-        if (!input || !std::getline(input, line) ||
-            line != "timestamp_ms,mark_price_source_time_ms,mark_price_1m_open,funding_rate,mark_price_lag_ms") {
+        if (!input || !std::getline(input, line)) {
+            std::cerr << "[FAIL] local funding CSV missing or invalid header\n";
+            return 4;
+        }
+        // Python csv.writer uses CRLF by default; strip the CR left by getline.
+        if (!line.empty() && line.back() == '\\r') line.pop_back();
+        if (line != "timestamp_ms,mark_price_source_time_ms,mark_price_1m_open,funding_rate,mark_price_lag_ms") {
             std::cerr << "[FAIL] local funding CSV missing or invalid header\n";
             return 4;
         }
         std::vector<FundingEvent> allFunding;
         std::int64_t maxOffsetMs = 0;
         while (std::getline(input, line)) {
+            if (!line.empty() && line.back() == '\\r') line.pop_back();
             if (line.empty()) continue;
             std::vector<std::string> fields;
             std::size_t begin = 0;
