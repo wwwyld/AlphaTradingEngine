@@ -98,6 +98,14 @@ add_executable(regime_strategy_backtest_tests
 target_include_directories(regime_strategy_backtest_tests PRIVATE include)
 add_test(NAME regime_strategy_backtest_tests COMMAND regime_strategy_backtest_tests)
 
+add_executable(regime_walk_forward_tests
+  tests/regime_walk_forward_tests.cpp
+  src/research/TrendPullbackBreakoutStrategy.cpp
+  src/research/RangeMeanReversionStrategy.cpp
+)
+target_include_directories(regime_walk_forward_tests PRIVATE include)
+add_test(NAME regime_walk_forward_tests COMMAND regime_walk_forward_tests)
+
 add_executable(historical_kline_downloader_tests
   tests/historical_kline_downloader_tests.cpp
 )
