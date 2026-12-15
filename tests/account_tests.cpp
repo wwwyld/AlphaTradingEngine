@@ -318,7 +318,9 @@ int testFundingSettlementDirectionAndIdempotency() {
     if (replayAfterRestore.applied) return 8;
 
     account::FundingSettlementGuard flatGuard;
-    if (flatGuard.settle(0.0, 50000.0, 0.01, 1000).applied) return 9;
+    const auto flatEvent = flatGuard.settle(0.0, 50000.0, 0.01, 1000);
+    if (!flatEvent.applied || !closeTo(flatEvent.cashDelta, 0.0) ||
+        flatGuard.lastProcessedFundingTimeMs() != 1000) return 9;
     if (flatGuard.settle(0.01, 0.0, 0.01, 1000).applied) return 10;
     return 0;
 }
