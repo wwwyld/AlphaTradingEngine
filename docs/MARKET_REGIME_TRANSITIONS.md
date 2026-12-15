@@ -29,6 +29,26 @@ When extreme fear occurs during a Downtrend, the system remains on the short reg
 
 Missing, future-dated or stale sentiment is unavailable; the router falls back to neutral risk scaling rather than fabricating a value. A fresh sentiment observation is required before sentiment-based risk reduction can be applied. A production adapter for the selected Binance sentiment source is not yet wired; no source is fabricated.
 
+## Multidimensional strategy decision matrix
+
+The shared `MarketDecisionMatrix` is used by both PAPER routing and historical regime backtests. It evaluates four axes: confirmed regime (up/down/range), trend strength (weak/moderate/strong), ATR-percent volatility (low/normal/high), and sentiment band (five valid fear/greed bands; unavailable data uses neutral risk scaling).
+
+| Regime | Trend strength | Volatility | Selected setup | Structural risk |
+|---|---|---|---|---:|
+| Up / Down | Strong | High | Breakout continuation | 0.65x |
+| Up / Down | Strong | Low / Normal | Pullback continuation | 1.00x |
+| Up / Down | Moderate | Low / Normal | Pullback continuation | 0.85x |
+| Up / Down | Weak | Low / Normal | Pullback continuation | 0.70x |
+| Up / Down | Weak | High | No trade | 0x |
+| Range | Any | Low | Mean reversion | 0.85x |
+| Range | Any | Normal | Mean reversion | 1.00x |
+| Range | Any | High | No trade | 0x |
+| Unknown | Any | Any | No trade | 0x |
+
+Sentiment risk multiplier is then multiplied by structural risk and capped at 1.0. Sentiment is never a directional signal. A stale/missing sentiment observation uses 1.0 (neutral) rather than inventing a value. Default ATR-percent bands are low below 0.25%, normal from 0.25% to below 0.80%, and high at or above 0.80%. Trend strength uses the classifier's path-efficiency and long-EMA-slope features. These are explicit initial heuristics, not calibrated probabilities; thresholds must be assessed in walk-forward OOS before any claim of edge.
+
+The matrix selects distinct pullback-only and breakout-only trend entry modes in addition to range mean reversion. The same matrix decision also scales per-trade risk in historical portfolio simulation. No new strategy family or ML model is introduced.
+
 ## State confirmation and handoff
 - Two consecutive closed 1h candles confirm a regime transition by default.
 - Hysteresis and cooldown prevent rapid flipping.
