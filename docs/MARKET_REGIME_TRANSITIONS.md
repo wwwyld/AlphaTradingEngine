@@ -76,3 +76,8 @@ Controlled validation: the offline runner executes matrix-enabled and matrix-dis
 ## Backtest performance note
 
 The historical regime replay now passes closed higher-timeframe candle indices directly to the classifier. It no longer constructs and copies growing 1h/4h KlineSeries prefixes at every hourly update. Indexed extraction is covered by equivalence tests against copied prefixes. This removes prefix allocation/copy overhead; the EMA calculations still scan the visible history and remain a separate optimization target. No strategy, signal, risk, or execution rule is changed.
+
+
+## EMA precomputation
+
+The regime classifier can prepare fast, slow, and long EMA series plus the long-EMA slope series in one linear pass per timeframe. Historical strategy replay builds these caches once for the 1h and 4h inputs and uses indexed lookups during replay. ATR and structure features remain calculated over their bounded lookback windows at each hourly update. Cache-equivalence tests compare cached outputs against the original uncached indexed calculations. This changes computation strategy only; it does not change classifier formulas or trading rules.
