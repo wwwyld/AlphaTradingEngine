@@ -1,5 +1,6 @@
 #pragma once
 #include "core/Execution.h"
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -11,6 +12,11 @@ public:
     std::string getKlinesRaw(const std::string& symbol, const std::string& interval, int limit = 500) const;
     std::string getExchangeInfoRaw() const;
     std::string getMarkPriceRaw(const std::string& symbol) const;
+    // Historical, settled funding events; never use a predicted/current rate as a settlement.
+    std::string getFundingRateHistoryRaw(const std::string& symbol,
+                                         std::int64_t startTimeMs = 0,
+                                         std::int64_t endTimeMs = 0,
+                                         int limit = 100) const;
     static std::optional<double> parseMarkPrice(const std::string& raw);
     std::string getAccountSnapshot() const;
     std::string getOrderRaw(const std::string& symbol, long long orderId) const;
