@@ -19,6 +19,7 @@ struct RegimeStrategyBacktestConfig {
     market::RegimeClassifierConfig classifier;
     market::RegimeStateMachineConfig stateMachine;
     market::DecisionMatrixConfig decisionMatrix;
+    bool useDecisionMatrix = true;
     TrendPullbackBreakoutConfig trend;
     RangeMeanReversionConfig range;
     RegimeBacktestConfig portfolio;
@@ -62,9 +63,13 @@ public:
         breakoutConfig.entryMode = TrendEntryMode::BreakoutOnly;
         TrendPullbackBreakoutStrategy pullbackTrend(pullbackConfig);
         TrendPullbackBreakoutStrategy breakoutTrend(breakoutConfig);
+        auto baselineConfig = config.trend;
+        baselineConfig.entryMode = TrendEntryMode::Combined;
+        TrendPullbackBreakoutStrategy baselineTrend(baselineConfig);
         RangeMeanReversionStrategy range(config.range);
         auto pullbackSignals = pullbackTrend.generate(m15, h1, h4);
         auto breakoutSignals = breakoutTrend.generate(m15, h1, h4);
+        auto baselineSignals = baselineTrend.generate(m15, h1, h4);
         std::vector<BacktestSignal> trendSignals(m15.candles.size());
         auto rangeSignals = range.generate(m15, h1, h4);
         if (config.tradeStartTimeMs > 0) {
@@ -72,6 +77,7 @@ public:
                 if (m15.candles[i].closeTimeMs < config.tradeStartTimeMs) {
                     pullbackSignals[i] = BacktestSignal{};
                     breakoutSignals[i] = BacktestSignal{};
+                    baselineSignals[i] = BacktestSignal{};
                     rangeSignals[i] = BacktestSignal{};
                 }
             }
@@ -107,6 +113,20 @@ public:
             regimes[i] = stateMachine.current();
             const auto matrixDecision = decisionMatrix.evaluate(
                 regimes[i], latestFeatures, market::SentimentAssessment{});
+            if (!config.useDecisionMatrix) {
+                if (regimes[i] == market::Regime::Uptrend ||
+                    regimes[i] == market::Regime::Downtrend) {
+                    trendSignals[i] = baselineSignals[i];
+                    trendSignals[i].riskMultiplier = 1.0;
+                    rangeSignals[i] = BacktestSignal{};
+                } else if (regimes[i] == market::Regime::Range) {
+                    rangeSignals[i].riskMultiplier = 1.0;
+                    trendSignals[i] = BacktestSignal{};
+                } else {
+                    trendSignals[i] = BacktestSignal{};
+                    rangeSignals[i] = BacktestSignal{};
+                }
+            } else if (regimes[i] == market::Regime::Range) {
             if (regimes[i] == market::Regime::Range) {
                 if (matrixDecision.allowEntry &&
                     matrixDecision.setup == market::MatrixSetup::RangeMeanReversion)
