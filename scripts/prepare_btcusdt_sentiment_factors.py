@@ -50,8 +50,8 @@ for archive in sorted(glob.glob(ARCHIVES)):
                     d[5] += taker_buy_base
                     d[6] += 1
 
-if len(daily) < 121:
-    raise SystemExit(f"Insufficient daily candles: {len(daily)}")
+if len(daily) < 181:
+    raise SystemExit(f"Need at least 181 complete UTC days for 90d feature warm-up plus 90 prior percentile observations; got {len(daily)}")
 
 funding_by_day = defaultdict(list)
 if not os.path.exists(FUNDING):
