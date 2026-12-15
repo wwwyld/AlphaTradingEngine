@@ -142,7 +142,7 @@ public:
         // Keep the pre-trade loss estimate aligned with the actual PAPER fill model.
         sizing.takerFeeRate = config_.execution.takerFeeRate;
         sizing.slippageBps = config_.execution.slippageBps;
-        sizing.riskMultiplier = route.sentiment.valid ? route.sentiment.riskMultiplier : 1.0;
+        sizing.riskMultiplier = route.matrix.riskMultiplier;
         const auto signal = research::makeRiskManagedSignal(
             "BTCUSDT", candidates.back(), markPrice, account_.account().equity, sizing);
         if (!signal.has_value()) {
