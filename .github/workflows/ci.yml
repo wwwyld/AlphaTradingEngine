@@ -2,7 +2,7 @@ name: C++ CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feat/market-regime-transition-v1 ]
   pull_request:
     branches: [ main ]
 
