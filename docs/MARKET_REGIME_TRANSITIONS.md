@@ -68,3 +68,6 @@ The matrix selects distinct pullback-only and breakout-only trend entry modes in
 
 ## Validation status
 Regime routing and sentiment-adjusted risk sizing are now connected to the PAPER entry path. Range entries remain deliberately disabled pending a dedicated range signal generator. The latest commits still require a fresh CI run before this integration is considered validated. No profitability claim is made.
+
+
+Controlled validation: the offline runner executes matrix-enabled and matrix-disabled variants over identical BTCUSDT candles, funding events, regime classifier, state machine, execution costs, and portfolio constraints. The disabled baseline uses the combined trend entry mode with unscaled risk; the matrix variant selects pullback/breakout/range setups and applies structural risk multipliers. Both variants are also evaluated with the same rolling walk-forward procedure. Historical sentiment remains neutral because no timestamped sentiment archive is supplied.
