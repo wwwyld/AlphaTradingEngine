@@ -56,7 +56,14 @@ int main() {
     if (longSignals.empty() || !longSignals.back().valid ||
         longSignals.back().side != research::TradeSide::Long ||
         !(longSignals.back().stopPrice < 99.0) ||
-        !(longSignals.back().targetPrice > 99.0)) {
+        !(longSignals.back().targetPrice > 99.0) ||
+        !longSignals.back().bandReentry ||
+        !(longSignals.back().rsi <= config.longRsiMax) ||
+        !(longSignals.back().bbLower < longSignals.back().bbMiddle) ||
+        !(longSignals.back().bbMiddle < longSignals.back().bbUpper) ||
+        !(longSignals.back().strategyAtr > 0.0) ||
+        !(longSignals.back().stopDistanceAtr > 0.0) ||
+        !(longSignals.back().targetDistanceAtr > 0.0)) {
         std::cerr << "long range re-entry signal failed\n";
         return 1;
     }
@@ -65,7 +72,14 @@ int main() {
     if (shortSignals.empty() || !shortSignals.back().valid ||
         shortSignals.back().side != research::TradeSide::Short ||
         !(shortSignals.back().stopPrice > 101.0) ||
-        !(shortSignals.back().targetPrice < 101.0)) {
+        !(shortSignals.back().targetPrice < 101.0) ||
+        !shortSignals.back().bandReentry ||
+        !(shortSignals.back().rsi >= config.shortRsiMin) ||
+        !(shortSignals.back().bbLower < shortSignals.back().bbMiddle) ||
+        !(shortSignals.back().bbMiddle < shortSignals.back().bbUpper) ||
+        !(shortSignals.back().strategyAtr > 0.0) ||
+        !(shortSignals.back().stopDistanceAtr > 0.0) ||
+        !(shortSignals.back().targetDistanceAtr > 0.0)) {
         std::cerr << "short range re-entry signal failed\n";
         return 2;
     }
