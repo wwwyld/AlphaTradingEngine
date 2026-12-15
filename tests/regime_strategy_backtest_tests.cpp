@@ -42,6 +42,34 @@ int main() {
     config.stateMachine.confirmBars = 1;
     config.stateMachine.cooldownBars = 0;
 
+    // Indexed classifier access must exactly match an independently copied
+    // closed-candle prefix, while avoiding that copy in the production replay.
+    market::RegimeClassifier indexedClassifier(config.classifier);
+    for (const std::size_t h1Last : {std::size_t{5}, std::size_t{20}, h1.candles.size() - 1}) {
+        market::KlineSeries prefix1{"BTCUSDT", "1h", {}};
+        market::KlineSeries prefix4{"BTCUSDT", "4h", {}};
+        prefix1.candles.assign(h1.candles.begin(), h1.candles.begin() + h1Last + 1);
+        const std::size_t h4Last = std::min(h4.candles.size() - 1, h1Last / 4);
+        prefix4.candles.assign(h4.candles.begin(), h4.candles.begin() + h4Last + 1);
+        const auto indexedFeatures = indexedClassifier.extractAt(h1, h1Last);
+        const auto copiedFeatures = indexedClassifier.extract(prefix1);
+        if (indexedFeatures.valid != copiedFeatures.valid ||
+            std::abs(indexedFeatures.emaFast - copiedFeatures.emaFast) > 1e-12 ||
+            std::abs(indexedFeatures.emaLongSlope - copiedFeatures.emaLongSlope) > 1e-12) {
+            std::cerr << "indexed feature extraction differs from copied prefix\n";
+            return 7;
+        }
+        const auto indexedScores = indexedClassifier.scoreAt(
+            h1, h1Last, h4, h4Last);
+        const auto copiedScores = indexedClassifier.score(prefix1, prefix4);
+        for (std::size_t j = 0; j < indexedScores.values.size(); ++j) {
+            if (std::abs(indexedScores.values[j] - copiedScores.values[j]) > 1e-12) {
+                std::cerr << "indexed regime scores differ from copied prefixes\n";
+                return 8;
+            }
+        }
+    }
+
     const auto result = research::RegimeStrategyBacktest{}.run(m15, h1, h4, {}, config);
     if (!result.valid || result.regimes.size() != m15.candles.size() ||
         result.unknownBars == m15.candles.size() || !result.portfolio.valid) {
