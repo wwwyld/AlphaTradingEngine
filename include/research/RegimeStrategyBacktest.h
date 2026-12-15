@@ -25,6 +25,8 @@ struct RegimeStrategyBacktestConfig {
     RegimeBacktestConfig portfolio;
     // Signals before this timestamp are warm-up only and cannot open positions.
     std::int64_t tradeStartTimeMs = 0;
+    // Daily sentiment observations become usable only after observedAtMs.
+    std::vector<market::MarketSentiment> sentimentSeries;
 };
 
 struct RegimeStrategyBacktestResult {
@@ -55,6 +57,14 @@ public:
             m15.symbol != h1.symbol || m15.symbol != h4.symbol) {
             out.error = "invalid_or_mismatched_market_series";
             return out;
+        }
+        for (std::size_t i = 0; i < config.sentimentSeries.size(); ++i) {
+            if (config.sentimentSeries[i].observedAtMs <= 0 ||
+                (i > 0 && config.sentimentSeries[i].observedAtMs <=
+                              config.sentimentSeries[i - 1].observedAtMs)) {
+                out.error = "sentiment_series_timestamps_not_strictly_increasing";
+                return out;
+            }
         }
 
         auto pullbackConfig = config.trend;
@@ -94,6 +104,8 @@ public:
 
         std::size_t h1Index = 0;
         std::size_t h4Index = 0;
+        std::size_t sentimentIndex = 0;
+        market::MarketSentiment latestSentiment;
         std::size_t lastUpdatedH1 = static_cast<std::size_t>(-1);
         for (std::size_t i = 0; i < m15.candles.size(); ++i) {
             const auto closeTime = m15.candles[i].closeTimeMs;
@@ -115,8 +127,12 @@ public:
                 lastUpdatedH1 = closedH1;
             }
             regimes[i] = stateMachine.current();
+            while (sentimentIndex < config.sentimentSeries.size() &&
+                   config.sentimentSeries[sentimentIndex].observedAtMs <= closeTime)
+                latestSentiment = config.sentimentSeries[sentimentIndex++];
+            const auto sentimentAssessment = market::assessSentiment(latestSentiment, closeTime);
             const auto matrixDecision = decisionMatrix.evaluate(
-                regimes[i], latestFeatures, market::SentimentAssessment{});
+                regimes[i], latestFeatures, sentimentAssessment);
             if (!config.useDecisionMatrix) {
                 if (regimes[i] == market::Regime::Uptrend ||
                     regimes[i] == market::Regime::Downtrend) {
