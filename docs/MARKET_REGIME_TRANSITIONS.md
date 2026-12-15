@@ -248,3 +248,8 @@ Both Group-11 cost-stress replays and their 30-fold OOS runs passed.
 Trade counts are unchanged within each replay (277 full-history, 209 OOS), confirming the cost changes did not alter signal routing. At 1.5x costs, the strategy retains only a thin full-history margin; at 2x it loses. The improvement over Group 7 is meaningful, but cost robustness is not yet strong enough for PAPER.
 
 The full-history calendar-year ledger is uneven: Group 11 net PnL was approximately -173 USDT in 2023 (only 3 trades), +449 USDT in 2024, +162 USDT in 2025, and +1,081 USDT in 2026. A material share of profit is concentrated in 2026, so the aggregate OOS result must not be interpreted as uniform performance across market conditions. Next isolate fee-only and slippage-only sensitivity at 1.5x to identify the dominant execution-cost exposure.
+
+
+## Group-14 / Group-15 cost decomposition
+
+To identify which execution assumption dominates Group 11's cost sensitivity, the offline runner adds two isolated 1.5x tests: Group 14 increases taker fees only; Group 15 increases slippage only. All signal rules, risk limits, market data and historical funding are held constant. Both full-history and 30-fold rolling OOS metrics are reported. These tests are diagnostic only and do not change the candidate strategy.
