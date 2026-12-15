@@ -38,17 +38,22 @@ jobs:
 
       - name: Run real Binance historical backtest
         shell: bash
+        env:
+          START_MS: ${{ inputs.start_ms }}
+          END_MS: ${{ inputs.end_ms }}
         run: |
           set -euo pipefail
+          [[ "$START_MS" =~ ^[0-9]+$ ]]
+          [[ -z "$END_MS" || "$END_MS" =~ ^[0-9]+$ ]]
           mkdir -p data/cache reports
-          if [[ -n "${{ inputs.end_ms }}" ]]; then
+          if [[ -n "$END_MS" ]]; then
             ./build/binance_trader --backtest-btcusdt \
-              --start-ms="${{ inputs.start_ms }}" \
-              --end-ms="${{ inputs.end_ms }}" \
+              --start-ms="$START_MS" \
+              --end-ms="$END_MS" \
               --cache-dir=data/cache 2>&1 | tee reports/btcusdt-backtest.txt
           else
             ./build/binance_trader --backtest-btcusdt \
-              --start-ms="${{ inputs.start_ms }}" \
+              --start-ms="$START_MS" \
               --cache-dir=data/cache 2>&1 | tee reports/btcusdt-backtest.txt
           fi
 
