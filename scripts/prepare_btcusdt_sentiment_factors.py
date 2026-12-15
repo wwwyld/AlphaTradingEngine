@@ -86,8 +86,7 @@ for i, day in enumerate(days):
     taker_ratio = current[5] / current[4] if current[4] > 0 else 0.5
     rates = funding_by_day.get(day, [])
     if not rates:
-        # Missing funding is explicit and must not be silently fabricated.
-        continue
+        raise SystemExit(f"Missing funding observations for UTC day {day}; refusing to impute")
     funding_avg = sum(rates) / len(rates)
     observed_at = day + DAY_MS - 1
     rows.append([observed_at, format(ret30, ".12g"), format(ret90, ".12g"),
