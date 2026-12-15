@@ -282,6 +282,18 @@ public:
             return 17;
         }
 
+        // Isolated research ablation from group 5: additionally suppress
+        // Uptrend pullback continuation entries, leaving every other route intact.
+        auto noUptrendPullbackConfig = noDowntrendBreakoutConfig;
+        noUptrendPullbackConfig.disableUptrendPullback = true;
+        const auto noUptrendPullback = RegimeStrategyBacktest{}.run(
+            m15, h1, h4, funding, noUptrendPullbackConfig);
+        if (!noUptrendPullback.valid) {
+            std::cerr << "[FAIL] uptrend-pullback ablation rejected data: "
+                      << noUptrendPullback.error << "\n";
+            return 19;
+        }
+
         RegimeWalkForwardConfig baselineWalkConfig;
         baselineWalkConfig.base.useDecisionMatrix = false;
         const auto baselineWalkForward = RegimeWalkForwardBacktest{}.run(
@@ -330,11 +342,22 @@ public:
             return 18;
         }
 
+        RegimeWalkForwardConfig noUptrendPullbackWalkConfig;
+        noUptrendPullbackWalkConfig.base = noUptrendPullbackConfig;
+        const auto noUptrendPullbackWalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, noUptrendPullbackWalkConfig);
+        if (!noUptrendPullbackWalkForward.valid) {
+            std::cerr << "[FAIL] uptrend-pullback walk-forward OOS failed: "
+                      << noUptrendPullbackWalkForward.error << "\n";
+            return 20;
+        }
+
         if (!writeLedger((std::filesystem::path("reports") / "group1_baseline_trades.csv").string(), "baseline", baseline.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group2_matrix_only_trades.csv").string(), "matrix_only", matrixOnly.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group3_matrix_sentiment_trades.csv").string(), "matrix_sentiment", matrixSentiment.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group4_confirmed_pullback_trades.csv").string(), "confirmed_pullback", confirmedPullback.portfolio, m15) ||
-            !writeLedger((std::filesystem::path("reports") / "group5_no_downtrend_breakout_trades.csv").string(), "no_downtrend_breakout", noDowntrendBreakout.portfolio, m15)) {
+            !writeLedger((std::filesystem::path("reports") / "group5_no_downtrend_breakout_trades.csv").string(), "no_downtrend_breakout", noDowntrendBreakout.portfolio, m15) ||
+            !writeLedger((std::filesystem::path("reports") / "group6_no_uptrend_pullback_trades.csv").string(), "no_uptrend_pullback", noUptrendPullback.portfolio, m15)) {
             std::cerr << "[FAIL] unable to write trade ledgers\n";
             return 14;
         }
@@ -399,6 +422,13 @@ public:
                   << "group5_no_downtrend_breakout_win_rate_pct: " << noDowntrendBreakout.portfolio.winRate * 100.0 << "\n"
                   << "group5_no_downtrend_breakout_fees_usdt: " << noDowntrendBreakout.portfolio.totalFees << "\n"
                   << "group5_no_downtrend_breakout_funding_usdt: " << noDowntrendBreakout.portfolio.totalFunding << "\n"
+                  << "group6_no_uptrend_pullback_final_equity_usdt: " << noUptrendPullback.portfolio.finalEquity << "\n"
+                  << "group6_no_uptrend_pullback_net_return_pct: " << noUptrendPullback.portfolio.totalReturn * 100.0 << "\n"
+                  << "group6_no_uptrend_pullback_max_drawdown_pct: " << noUptrendPullback.portfolio.maxDrawdown * 100.0 << "\n"
+                  << "group6_no_uptrend_pullback_trades: " << noUptrendPullback.portfolio.trades << "\n"
+                  << "group6_no_uptrend_pullback_win_rate_pct: " << noUptrendPullback.portfolio.winRate * 100.0 << "\n"
+                  << "group6_no_uptrend_pullback_fees_usdt: " << noUptrendPullback.portfolio.totalFees << "\n"
+                  << "group6_no_uptrend_pullback_funding_usdt: " << noUptrendPullback.portfolio.totalFunding << "\n"
                   << "wfo_folds: " << matrixSentimentWalkForward.folds << "\n"
                   << "group1_wfo_final_equity_usdt: " << baselineWalkForward.finalEquity << "\n"
                   << "group1_wfo_net_return_pct: " << baselineWalkForward.totalReturn * 100.0 << "\n"
@@ -430,6 +460,12 @@ public:
                   << "group5_wfo_trades: " << noDowntrendBreakoutWalkForward.trades << "\n"
                   << "group5_wfo_fees_usdt: " << noDowntrendBreakoutWalkForward.fees << "\n"
                   << "group5_wfo_funding_usdt: " << noDowntrendBreakoutWalkForward.funding << "\n"
+                  << "group6_wfo_final_equity_usdt: " << noUptrendPullbackWalkForward.finalEquity << "\n"
+                  << "group6_wfo_net_return_pct: " << noUptrendPullbackWalkForward.totalReturn * 100.0 << "\n"
+                  << "group6_wfo_max_fold_drawdown_pct: " << noUptrendPullbackWalkForward.maxFoldDrawdown * 100.0 << "\n"
+                  << "group6_wfo_trades: " << noUptrendPullbackWalkForward.trades << "\n"
+                  << "group6_wfo_fees_usdt: " << noUptrendPullbackWalkForward.fees << "\n"
+                  << "group6_wfo_funding_usdt: " << noUptrendPullbackWalkForward.funding << "\n"
                   << "wfo_window: 6 months train / 1 month test, rolling OOS\n";
         return 0;
     }
