@@ -230,8 +230,10 @@ class OfflineBtcusdtBacktestRunner {
                 std::size_t regimeChanges = 0;
                 auto previous = fold.testRegimes[trade.entryBar];
                 regimePath = regimeName(previous);
+                const std::size_t regimePathEnd = regimeOpenExit && trade.exitBar > trade.entryBar
+                    ? trade.exitBar - 1 : trade.exitBar;
                 for (std::size_t barIndex = trade.entryBar + 1;
-                     barIndex <= trade.exitBar; ++barIndex) {
+                     barIndex <= regimePathEnd; ++barIndex) {
                     const auto current = fold.testRegimes[barIndex];
                     if (current != previous) {
                         ++regimeChanges;
