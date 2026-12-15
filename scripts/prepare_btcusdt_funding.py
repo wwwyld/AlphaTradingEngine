@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """Normalize Binance USD-M funding archives against mark-price 1m candles.
 
-Funding settlement mark is taken from the mark-price candle OPEN whose open_time
-exactly equals the funding timestamp. This is an explicit 1-minute archive proxy,
-not a claim to reproduce Binance's internal instantaneous settlement mark.
+Funding timestamps in the archive may contain a sub-second millisecond offset
+(e.g. settlement time +1ms). Match only to the containing minute's mark-price
+OPEN when the offset is <= 1000ms. This is a minute-resolution proxy, not the
+exchange's exact instantaneous settlement mark.
 """
 import csv, glob, os, zipfile
 
 ROOT = "data/historical/binance_um/BTCUSDT"
 FUND = os.path.join(ROOT, "fundingRate")
 MARK = os.path.join(ROOT, "markPriceKlines", "1m")
+MINUTE_MS = 60_000
+MAX_OFFSET_MS = 1_000
 
 def rows_from_zips(pattern):
     for path in sorted(glob.glob(pattern)):
@@ -32,6 +35,8 @@ for path, row in rows_from_zips(MARK + "/*.zip"):
     ts, op = int(row[0]), float(row[1])
     if ts in marks:
         raise SystemExit(f"Duplicate mark-price timestamp {ts}")
+    if op <= 0:
+        raise SystemExit(f"Invalid mark price at {ts}")
     marks[ts] = op
 if not marks:
     raise SystemExit("No mark-price candles found")
@@ -42,26 +47,32 @@ for path, row in rows_from_zips(FUND + "/*.zip"):
     if any(x in head for x in ("calc_time", "funding_time", "fundingtime")):
         idx_time = next(i for i,x in enumerate(head) if x in ("calc_time","funding_time","fundingtime"))
         idx_rate = next((i for i,x in enumerate(head) if x in ("last_funding_rate","funding_rate","fundingrate")), None)
-        if idx_rate is None: raise SystemExit(f"Funding rate column missing in {path}")
+        if idx_rate is None:
+            raise SystemExit(f"Funding rate column missing in {path}")
         continue
-    if len(row) < 3:
+    if len(row) <= max(idx_time, idx_rate):
         raise SystemExit(f"Malformed funding row in {path}: {row}")
     ts, rate = int(float(row[idx_time])), float(row[idx_rate])
-    if ts not in marks:
-        raise SystemExit(f"No exact 1m mark-price candle at funding timestamp {ts}")
+    source_ts = (ts // MINUTE_MS) * MINUTE_MS
+    offset = ts - source_ts
+    if offset < 0 or offset > MAX_OFFSET_MS:
+        raise SystemExit(f"Funding timestamp offset {offset}ms exceeds tolerance at {ts}")
+    if source_ts not in marks:
+        raise SystemExit(f"No containing 1m mark-price candle for funding timestamp {ts} (source {source_ts})")
     if ts in events:
         raise SystemExit(f"Duplicate funding timestamp {ts}")
-    events[ts] = (marks[ts], rate)
+    events[ts] = (source_ts, marks[source_ts], rate, offset)
 
 if not events:
     raise SystemExit("No funding events normalized")
 out = os.path.join(ROOT, "funding_events.csv")
 with open(out, "w", newline="") as f:
     w = csv.writer(f)
-    w.writerow(["timestamp_ms","mark_price_1m_open","funding_rate"])
-    for ts,(mark,rate) in sorted(events.items()):
-        w.writerow([ts, format(mark, ".15g"), format(rate, ".15g")])
+    w.writerow(["timestamp_ms","mark_price_source_time_ms","mark_price_1m_open","funding_rate","mark_time_offset_ms"])
+    for ts,(source_ts,mark,rate,offset) in sorted(events.items()):
+        w.writerow([ts, source_ts, format(mark, ".15g"), format(rate, ".15g"), offset])
 print(f"normalized_funding_events={len(events)}")
 print(f"first_timestamp_ms={min(events)}")
 print(f"last_timestamp_ms={max(events)}")
-print(f"mark_price_match=exact_timestamp_1m_open_proxy")
+print("mark_price_method=containing_minute_1m_open_proxy")
+print(f"max_mark_time_offset_ms={max(v[3] for v in events.values())}")
