@@ -109,7 +109,7 @@ int main() {
     if (int r = testThreeRegimeClassifier()) { std::cerr << "classifier " << r << "\n"; return 10+r; }
     if (int r = testStateMachineTransitions()) { std::cerr << "state machine " << r << "\n"; return 20+r; }
     if (int r = testHandoffAndRiskHalt()) { std::cerr << "handoff " << r << "\n"; return 30+r; }
-    if (int r = testRouterAutomaticallyRequestsHandoff()) { std::cerr << "router " << r << "\\n"; return 35+r; }\n    if (int r = testSentimentFreshnessAndBands()) { std::cerr << "sentiment " << r << "\n"; return 40+r; }
+    if (int r = testRouterAutomaticallyRequestsHandoff()) { std::cerr << "router " << r << "\n"; return 35+r; }\n    if (int r = testSentimentFreshnessAndBands()) { std::cerr << "sentiment " << r << "\n"; return 40+r; }
     std::cout << "three-regime adaptive routing tests passed\n";
     return 0;
 }
