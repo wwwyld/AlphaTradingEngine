@@ -328,6 +328,18 @@ public:
             return 24;
         }
 
+        // Group 10 starts from group 7 and suppresses only Downtrend pullbacks
+        // whose signal-time sentiment observation is unavailable.
+        auto sentimentAvailableDowntrendPullbackConfig = noRangeMeanReversionConfig;
+        sentimentAvailableDowntrendPullbackConfig.requireAvailableSentimentForDowntrendPullback = true;
+        const auto sentimentAvailableDowntrendPullback = RegimeStrategyBacktest{}.run(
+            m15, h1, h4, funding, sentimentAvailableDowntrendPullbackConfig);
+        if (!sentimentAvailableDowntrendPullback.valid) {
+            std::cerr << "[FAIL] sentiment-availability ablation rejected data: "
+                      << sentimentAvailableDowntrendPullback.error << "\n";
+            return 27;
+        }
+
         RegimeWalkForwardConfig baselineWalkConfig;
         baselineWalkConfig.base.useDecisionMatrix = false;
         const auto baselineWalkForward = RegimeWalkForwardBacktest{}.run(
@@ -415,6 +427,16 @@ public:
             return 26;
         }
 
+        RegimeWalkForwardConfig sentimentAvailableDowntrendPullbackWalkConfig;
+        sentimentAvailableDowntrendPullbackWalkConfig.base = sentimentAvailableDowntrendPullbackConfig;
+        const auto sentimentAvailableDowntrendPullbackWalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, sentimentAvailableDowntrendPullbackWalkConfig);
+        if (!sentimentAvailableDowntrendPullbackWalkForward.valid) {
+            std::cerr << "[FAIL] sentiment-availability walk-forward OOS failed: "
+                      << sentimentAvailableDowntrendPullbackWalkForward.error << "\n";
+            return 28;
+        }
+
         if (!writeLedger((std::filesystem::path("reports") / "group1_baseline_trades.csv").string(), "baseline", baseline.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group2_matrix_only_trades.csv").string(), "matrix_only", matrixOnly.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group3_matrix_sentiment_trades.csv").string(), "matrix_sentiment", matrixSentiment.portfolio, m15) ||
@@ -423,7 +445,8 @@ public:
             !writeLedger((std::filesystem::path("reports") / "group6_no_uptrend_pullback_trades.csv").string(), "no_uptrend_pullback", noUptrendPullback.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group7_no_range_mean_reversion_trades.csv").string(), "no_range_mean_reversion", noRangeMeanReversion.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group8_cost_stress_1p5_trades.csv").string(), "cost_stress_1p5", costStress15.portfolio, m15) ||
-            !writeLedger((std::filesystem::path("reports") / "group9_cost_stress_2x_trades.csv").string(), "cost_stress_2x", costStress2.portfolio, m15)) {
+            !writeLedger((std::filesystem::path("reports") / "group9_cost_stress_2x_trades.csv").string(), "cost_stress_2x", costStress2.portfolio, m15) ||
+            !writeLedger((std::filesystem::path("reports") / "group10_sentiment_available_downtrend_pullback_trades.csv").string(), "sentiment_available_downtrend_pullback", sentimentAvailableDowntrendPullback.portfolio, m15)) {
             std::cerr << "[FAIL] unable to write trade ledgers\n";
             return 14;
         }
@@ -516,6 +539,13 @@ public:
                   << "group9_cost_stress_2x_win_rate_pct: " << costStress2.portfolio.winRate * 100.0 << "\n"
                   << "group9_cost_stress_2x_fees_usdt: " << costStress2.portfolio.totalFees << "\n"
                   << "group9_cost_stress_2x_funding_usdt: " << costStress2.portfolio.totalFunding << "\n"
+                  << "group10_sentiment_available_downtrend_pullback_final_equity_usdt: " << sentimentAvailableDowntrendPullback.portfolio.finalEquity << "\n"
+                  << "group10_sentiment_available_downtrend_pullback_net_return_pct: " << sentimentAvailableDowntrendPullback.portfolio.totalReturn * 100.0 << "\n"
+                  << "group10_sentiment_available_downtrend_pullback_max_drawdown_pct: " << sentimentAvailableDowntrendPullback.portfolio.maxDrawdown * 100.0 << "\n"
+                  << "group10_sentiment_available_downtrend_pullback_trades: " << sentimentAvailableDowntrendPullback.portfolio.trades << "\n"
+                  << "group10_sentiment_available_downtrend_pullback_win_rate_pct: " << sentimentAvailableDowntrendPullback.portfolio.winRate * 100.0 << "\n"
+                  << "group10_sentiment_available_downtrend_pullback_fees_usdt: " << sentimentAvailableDowntrendPullback.portfolio.totalFees << "\n"
+                  << "group10_sentiment_available_downtrend_pullback_funding_usdt: " << sentimentAvailableDowntrendPullback.portfolio.totalFunding << "\n"
                   << "wfo_folds: " << matrixSentimentWalkForward.folds << "\n"
                   << "group1_wfo_final_equity_usdt: " << baselineWalkForward.finalEquity << "\n"
                   << "group1_wfo_net_return_pct: " << baselineWalkForward.totalReturn * 100.0 << "\n"
@@ -571,6 +601,12 @@ public:
                   << "group9_wfo_trades: " << costStress2WalkForward.trades << "\n"
                   << "group9_wfo_fees_usdt: " << costStress2WalkForward.fees << "\n"
                   << "group9_wfo_funding_usdt: " << costStress2WalkForward.funding << "\n"
+                  << "group10_wfo_final_equity_usdt: " << sentimentAvailableDowntrendPullbackWalkForward.finalEquity << "\n"
+                  << "group10_wfo_net_return_pct: " << sentimentAvailableDowntrendPullbackWalkForward.totalReturn * 100.0 << "\n"
+                  << "group10_wfo_max_fold_drawdown_pct: " << sentimentAvailableDowntrendPullbackWalkForward.maxFoldDrawdown * 100.0 << "\n"
+                  << "group10_wfo_trades: " << sentimentAvailableDowntrendPullbackWalkForward.trades << "\n"
+                  << "group10_wfo_fees_usdt: " << sentimentAvailableDowntrendPullbackWalkForward.fees << "\n"
+                  << "group10_wfo_funding_usdt: " << sentimentAvailableDowntrendPullbackWalkForward.funding << "\n"
                   << "wfo_window: 6 months train / 1 month test, rolling OOS\n";
         return 0;
     }
