@@ -100,11 +100,49 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
         if (bullish && longSetup) {
             const double stop = std::min(swingLow, bar.close - config_.atrStopMultiplier * m15Atr[i]);
             const double risk = bar.close - stop;
-            if (risk > 0.0) signals[i] = {TradeSide::Long, stop, bar.close + config_.rewardRisk * risk, true};
+            if (risk > 0.0) {
+                auto& signal = signals[i];
+                signal = {TradeSide::Long, stop, bar.close + config_.rewardRisk * risk, true};
+                signal.signalClose = bar.close;
+                signal.strategyAtr = m15Atr[i];
+                signal.trendEma = m15Ema[i];
+                signal.h1FastEma = h1Fast[p1];
+                signal.h1SlowEma = h1Slow[p1];
+                signal.h4FastEma = h4Fast[p4];
+                signal.h4SlowEma = h4Slow[p4];
+                signal.priorHigh = priorHigh;
+                signal.priorLow = priorLow;
+                signal.swingLow = swingLow;
+                signal.swingHigh = swingHigh;
+                signal.pullbackDetected = recentLongPullback;
+                signal.breakoutConfirmed = bar.close > priorHigh;
+                signal.breakoutDistanceAtr = (bar.close - priorHigh) / m15Atr[i];
+                signal.stopDistanceAtr = risk / m15Atr[i];
+                signal.targetDistanceAtr = (signal.targetPrice - bar.close) / m15Atr[i];
+            }
         } else if (bearish && shortSetup) {
             const double stop = std::max(swingHigh, bar.close + config_.atrStopMultiplier * m15Atr[i]);
             const double risk = stop - bar.close;
-            if (risk > 0.0) signals[i] = {TradeSide::Short, stop, bar.close - config_.rewardRisk * risk, true};
+            if (risk > 0.0) {
+                auto& signal = signals[i];
+                signal = {TradeSide::Short, stop, bar.close - config_.rewardRisk * risk, true};
+                signal.signalClose = bar.close;
+                signal.strategyAtr = m15Atr[i];
+                signal.trendEma = m15Ema[i];
+                signal.h1FastEma = h1Fast[p1];
+                signal.h1SlowEma = h1Slow[p1];
+                signal.h4FastEma = h4Fast[p4];
+                signal.h4SlowEma = h4Slow[p4];
+                signal.priorHigh = priorHigh;
+                signal.priorLow = priorLow;
+                signal.swingLow = swingLow;
+                signal.swingHigh = swingHigh;
+                signal.pullbackDetected = recentShortPullback;
+                signal.breakoutConfirmed = bar.close < priorLow;
+                signal.breakoutDistanceAtr = (priorLow - bar.close) / m15Atr[i];
+                signal.stopDistanceAtr = risk / m15Atr[i];
+                signal.targetDistanceAtr = (bar.close - signal.targetPrice) / m15Atr[i];
+            }
         }
     }
     return signals;
