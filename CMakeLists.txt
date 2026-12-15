@@ -63,3 +63,7 @@ add_test(NAME execution_tests COMMAND execution_tests)
 
 # WebSocket parser tests are temporarily excluded from the MVP CI gate.
 # The REST-based PAPER runtime does not depend on this experimental path.
+
+add_executable(market_regime_tests tests/market_regime_tests.cpp)
+target_include_directories(market_regime_tests PRIVATE include)
+add_test(NAME market_regime_tests COMMAND market_regime_tests)
