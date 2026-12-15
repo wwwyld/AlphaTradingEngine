@@ -78,6 +78,17 @@ int main() {
         return 6;
     }
 
+    exchange::HistoricalKlineDownloader gap([](
+        const std::string&, const std::string&, std::int64_t, std::int64_t, int) {
+        return std::string("[[0,\\"50000\\",\\"50010\\",\\"49990\\",\\"50001\\",\\"1\\",899999],"
+                            "[1800000,\\"50002\\",\\"50012\\",\\"49992\\",\\"50003\\",\\"1\\",2699999]]");
+    });
+    const auto gapResult = gap.downloadClosed("BTCUSDT", "15m", 0, 5 * kStep, 2, 10);
+    if (gapResult.valid || gapResult.error != "historical_kline_gap_within_page") {
+        std::cerr << "missing candle interval must be rejected\\n";
+        return 7;
+    }
+
     std::cout << "historical kline downloader tests passed\n";
     return 0;
 }
