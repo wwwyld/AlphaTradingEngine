@@ -38,7 +38,7 @@ public:
         std::ifstream input(path("funding_events.csv"));
         std::string line;
         if (!input || !std::getline(input, line) ||
-            line != "timestamp_ms,mark_price_source_time_ms,mark_price_1m_open,funding_rate,mark_time_offset_ms") {
+            line != "timestamp_ms,mark_price_source_time_ms,mark_price_1m_open,funding_rate,mark_price_lag_ms") {
             std::cerr << "[FAIL] local funding CSV missing or invalid header\n";
             return 4;
         }
@@ -62,7 +62,7 @@ public:
                 const auto rate = std::stod(fields[3]);
                 const auto offset = std::stoll(fields[4]);
                 if (ts <= 0 || sourceTs <= 0 || ts < sourceTs ||
-                    ts - sourceTs != offset || offset < 0 || offset > 1000 ||
+                    ts - sourceTs != offset || offset < 0 || offset > 120000 ||
                     !std::isfinite(mark) || mark <= 0 || !std::isfinite(rate)) return 4;
                 maxOffsetMs = std::max(maxOffsetMs, offset);
                 allFunding.push_back({ts, mark, rate});
@@ -118,8 +118,8 @@ public:
                   << "bars_1h: " << h1.candles.size() << "\n"
                   << "bars_4h: " << h4.candles.size() << "\n"
                   << "funding_events: " << funding.size() << "\n"
-                  << "mark_price_method: containing-minute 1m mark-candle open proxy\n"
-                  << "max_mark_time_offset_ms: " << maxOffsetMs << "\n"
+                  << "mark_price_method: latest prior 1m mark-candle open proxy (max lag 120s)\n"
+                  << "max_mark_price_lag_ms: " << maxOffsetMs << "\n"
                   << "uptrend_bars: " << result.uptrendBars << "\n"
                   << "downtrend_bars: " << result.downtrendBars << "\n"
                   << "range_bars: " << result.rangeBars << "\n"
