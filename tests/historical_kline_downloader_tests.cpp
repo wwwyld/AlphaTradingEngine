@@ -88,6 +88,40 @@ int main() {
         return 7;
     }
 
+    exchange::HistoricalKlineDownloader missingFirst(
+        [](const std::string&, const std::string&, std::int64_t start,
+           std::int64_t end, int limit) {
+            return pageJson(start + kStep, end, limit);
+        });
+    const auto missingFirstResult = missingFirst.downloadClosed(
+        "BTCUSDT", "15m", 0, 5 * kStep, 2, 10);
+    if (missingFirstResult.valid ||
+        missingFirstResult.error != "historical_kline_missing_first_expected_candle") {
+        std::cerr << "missing first requested candle must be rejected\n";
+        return 8;
+    }
+
+    exchange::HistoricalKlineDownloader truncatedTail(
+        [](const std::string&, const std::string&, std::int64_t start,
+           std::int64_t end, int) {
+            return pageJson(start, end, 1);
+        });
+    const auto truncatedResult = truncatedTail.downloadClosed(
+        "BTCUSDT", "15m", 0, 5 * kStep, 2, 10);
+    if (truncatedResult.valid ||
+        truncatedResult.error != "historical_kline_incomplete_requested_range") {
+        std::cerr << "truncated final response must be rejected\n";
+        return 9;
+    }
+
+    const auto unalignedStart = downloader.downloadClosed(
+        "BTCUSDT", "15m", 1, 5 * kStep, 2, 10);
+    if (!unalignedStart.valid || unalignedStart.series.candles.size() != 4 ||
+        unalignedStart.series.candles.front().openTimeMs != kStep) {
+        std::cerr << "unaligned start must begin at the first candle open after it\n";
+        return 10;
+    }
+
     std::cout << "historical kline downloader tests passed\n";
     return 0;
 }
