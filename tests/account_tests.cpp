@@ -459,19 +459,19 @@ int main() {
 
     const int fundingCashResult = testFundingCashBooking();
     if (fundingCashResult != 0) {
-        std::cerr << "funding cash booking test failed: " << fundingCashResult << '\\n';
+        std::cerr << "funding cash booking test failed: " << fundingCashResult << '\n';
         return 120 + fundingCashResult;
     }
 
     const int netRrResult = testNetRiskRewardIncludesTradingCosts();
     if (netRrResult != 0) {
-        std::cerr << "net RR cost model test failed: " << netRrResult << '\\n';
+        std::cerr << "net RR cost model test failed: " << netRrResult << '\n';
         return 110 + netRrResult;
     }
 
     const int fundingResult = testFundingSettlementDirectionAndIdempotency();
     if (fundingResult != 0) {
-        std::cerr << "funding settlement test failed: " << fundingResult << '\\n';
+        std::cerr << "funding settlement test failed: " << fundingResult << '\n';
         return 100 + fundingResult;
     }
 
