@@ -54,6 +54,7 @@ add_executable(account_tests
   src/core/EventBus.cpp
   src/core/Execution.cpp
   src/research/TrendPullbackBreakoutStrategy.cpp
+  src/research/RangeMeanReversionStrategy.cpp
 )
 target_include_directories(account_tests PRIVATE include)
 add_test(NAME account_tests COMMAND account_tests)
