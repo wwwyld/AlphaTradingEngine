@@ -3,6 +3,14 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
+
+struct FundingRateEvent {
+    std::string symbol;
+    std::int64_t fundingTimeMs = 0;
+    double fundingRate = 0.0;
+    double markPrice = 0.0;
+};
 
 class FuturesAPI {
 public:
@@ -18,6 +26,8 @@ public:
                                          std::int64_t endTimeMs = 0,
                                          int limit = 100) const;
     static std::optional<double> parseMarkPrice(const std::string& raw);
+    static std::vector<FundingRateEvent> parseFundingRateHistory(const std::string& raw,
+                                                                  const std::string& expectedSymbol);
     std::string getAccountSnapshot() const;
     std::string getOrderRaw(const std::string& symbol, long long orderId) const;
     std::string placeMarketOrderRaw(const std::string& symbol, const std::string& side, double qty, const std::string& clientOrderId = "") const;
