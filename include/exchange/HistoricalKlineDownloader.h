@@ -53,13 +53,20 @@ public:
             return out;
         }
 
-        const std::int64_t lastClosedOpenTime = serverTimeMs - duration;
-        if (startTimeMs > lastClosedOpenTime) {
+        const std::int64_t lastClosedOpenTime = ((serverTimeMs - duration) / duration) * duration;
+        const std::int64_t remainder = startTimeMs % duration;
+        if (remainder != 0 && startTimeMs > INT64_MAX - (duration - remainder)) {
+            out.error = "historical_kline_start_time_overflow";
+            return out;
+        }
+        const std::int64_t firstExpectedOpenTime = remainder == 0
+            ? startTimeMs : startTimeMs + (duration - remainder);
+        if (firstExpectedOpenTime > lastClosedOpenTime) {
             out.error = "requested_range_contains_no_closed_candles";
             return out;
         }
 
-        std::int64_t cursor = startTimeMs;
+        std::int64_t cursor = firstExpectedOpenTime;
         while (cursor <= lastClosedOpenTime && out.pagesFetched < maxPages) {
             const std::string raw = fetchPage_(symbol, interval, cursor,
                                                lastClosedOpenTime, pageLimit);
@@ -79,9 +86,11 @@ public:
 
             const auto firstOpen = page.candles.front().openTimeMs;
             const auto lastOpen = page.candles.back().openTimeMs;
-            if (firstOpen < cursor || lastOpen > lastClosedOpenTime ||
+            if (firstOpen != cursor || lastOpen > lastClosedOpenTime ||
                 lastOpen < firstOpen) {
-                out.error = "historical_kline_page_out_of_requested_range";
+                out.error = out.series.candles.empty()
+                    ? "historical_kline_missing_first_expected_candle"
+                    : "historical_kline_pagination_did_not_start_at_cursor";
                 return out;
             }
             if (firstOpen % duration != 0) {
@@ -117,6 +126,10 @@ public:
             ++out.pagesFetched;
 
             if (page.candles.size() < static_cast<std::size_t>(pageLimit)) {
+                if (lastOpen != lastClosedOpenTime) {
+                    out.error = "historical_kline_incomplete_requested_range";
+                    return out;
+                }
                 out.valid = out.series.isValid();
                 if (!out.valid) out.error = "downloaded_series_failed_validation";
                 return out;
@@ -135,6 +148,11 @@ public:
 
         if (cursor <= lastClosedOpenTime) {
             out.error = "historical_kline_max_pages_reached";
+            return out;
+        }
+        if (out.series.candles.empty() ||
+            out.series.candles.back().openTimeMs != lastClosedOpenTime) {
+            out.error = "historical_kline_incomplete_requested_range";
             return out;
         }
         out.valid = out.series.isValid();
