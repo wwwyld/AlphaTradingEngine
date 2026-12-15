@@ -8,6 +8,8 @@ on:
       - scripts/prepare_btcusdt_funding.py
       - scripts/repair_btcusdt_mark_gaps.py
       - include/research/OfflineBtcusdtBacktestRunner.h
+      - include/exchange/KlineCsvCache.h
+      - tests/kline_csv_cache_tests.cpp
   workflow_dispatch:
 
 permissions:
