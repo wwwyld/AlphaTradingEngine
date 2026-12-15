@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 namespace market {
 
@@ -20,7 +21,6 @@ struct DecisionMatrixConfig {
     double strongSlopeMin = 0.003;
     double lowAtrPercentMax = 0.0025;
     double highAtrPercentMin = 0.0080;
-    double highVolWeakTrendRiskMultiplier = 0.0;
     double highVolStrongTrendRiskMultiplier = 0.65;
     double moderateTrendRiskMultiplier = 0.85;
     double weakTrendRiskMultiplier = 0.70;
@@ -44,7 +44,29 @@ struct MatrixDecision {
 // Sentiment changes risk only; it never reverses or invents direction.
 class MarketDecisionMatrix {
 public:
-    explicit MarketDecisionMatrix(DecisionMatrixConfig config = {}) : config_(config) {}
+    explicit MarketDecisionMatrix(DecisionMatrixConfig config = {}) : config_(config) {
+        const auto unit = [](double value) {
+            return std::isfinite(value) && value >= 0.0 && value <= 1.0;
+        };
+        if (!unit(config_.weakEfficiencyMax) || !unit(config_.strongEfficiencyMin) ||
+            config_.weakEfficiencyMax >= config_.strongEfficiencyMin ||
+            !std::isfinite(config_.weakSlopeMax) || config_.weakSlopeMax < 0.0 ||
+            !std::isfinite(config_.strongSlopeMin) ||
+            config_.strongSlopeMin <= config_.weakSlopeMax ||
+            !std::isfinite(config_.lowAtrPercentMax) || config_.lowAtrPercentMax < 0.0 ||
+            !std::isfinite(config_.highAtrPercentMin) ||
+            config_.highAtrPercentMin <= config_.lowAtrPercentMax ||
+            !unit(config_.highVolStrongTrendRiskMultiplier) ||
+            config_.highVolStrongTrendRiskMultiplier <= 0.0 ||
+            !unit(config_.moderateTrendRiskMultiplier) ||
+            config_.moderateTrendRiskMultiplier <= 0.0 ||
+            !unit(config_.weakTrendRiskMultiplier) || config_.weakTrendRiskMultiplier <= 0.0 ||
+            !unit(config_.rangeLowVolRiskMultiplier) ||
+            config_.rangeLowVolRiskMultiplier <= 0.0 ||
+            !unit(config_.rangeNormalVolRiskMultiplier) ||
+            config_.rangeNormalVolRiskMultiplier <= 0.0)
+            throw std::invalid_argument("invalid market decision matrix configuration");
+    }
 
     MatrixDecision evaluate(Regime regime, const RegimeFeatures& features,
                             const SentimentAssessment& sentiment) const {
