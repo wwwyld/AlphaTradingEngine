@@ -71,8 +71,15 @@ for i in range(1, len(days)):
 
 closes = [daily[d][3] for d in days]
 returns = [None] + [closes[i] / closes[i-1] - 1.0 for i in range(1, len(days))]
+# Funding archives are published monthly; exclude only the trailing candle days
+# beyond the latest archived funding day. Internal missing days remain fatal.
+latest_funding_day = max(funding_by_day) if funding_by_day else None
+if latest_funding_day is None:
+    raise SystemExit("No funding observations available")
 rows = []
 for i, day in enumerate(days):
+    if day > latest_funding_day:
+        break
     if i < 90:
         continue
     current = daily[day]
