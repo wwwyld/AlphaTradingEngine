@@ -27,6 +27,28 @@ std::string FuturesAPI::getKlinesRaw(const std::string& symbol, const std::strin
     return HttpClient::get(url);
 }
 
+std::string FuturesAPI::getKlinesRangeRaw(const std::string& symbol,
+                                                   const std::string& interval,
+                                                   std::int64_t startTimeMs,
+                                                   std::int64_t endTimeMs,
+                                                   int limit) const {
+    if (symbol.empty() || startTimeMs < 0 || endTimeMs <= 0 ||
+        startTimeMs > endTimeMs || limit < 1 || limit > 1500) return {};
+    for (const unsigned char ch : symbol) {
+        if (!std::isalnum(ch)) return {};
+    }
+    static const std::vector<std::string> allowedIntervals = {
+        "1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h",
+        "6h", "8h", "12h", "1d", "3d", "1w", "1M"
+    };
+    if (std::find(allowedIntervals.begin(), allowedIntervals.end(), interval) == allowedIntervals.end())
+        return {};
+    const std::string url = "https://fapi.binance.com/fapi/v1/klines?symbol=" + symbol +
+        "&interval=" + interval + "&startTime=" + std::to_string(startTimeMs) +
+        "&endTime=" + std::to_string(endTimeMs) + "&limit=" + std::to_string(limit);
+    return HttpClient::get(url);
+}
+
 std::string FuturesAPI::getExchangeInfoRaw() const {
     return HttpClient::get("https://fapi.binance.com/fapi/v1/exchangeInfo");
 }
