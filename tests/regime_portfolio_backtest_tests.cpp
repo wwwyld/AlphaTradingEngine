@@ -86,6 +86,43 @@ int main() {
         return 5;
     }
 
+    // Regime changes are acted on at the NEXT candle open, not
+    // retroactively at the prior candle open/close. The old position is
+    // drained before the new regime can open a position.
+    auto transitionBars = makeBars({
+        {0, 899999, 100.0, 101.0, 99.0, 100.0, 10.0},
+        {900000, 1799999, 100.0, 103.0, 98.0, 102.0, 10.0},
+        {1800000, 2699999, 100.0, 105.0, 99.0, 102.0, 10.0},
+        {2700000, 3599999, 102.0, 104.0, 101.0, 103.0, 10.0}
+    });
+    auto transitionRegimes = regimes;
+    transitionRegimes[1] = market::Regime::Downtrend;
+    transitionRegimes[2] = market::Regime::Downtrend;
+    transitionRegimes[3] = market::Regime::Downtrend;
+    const auto transitionExit = research::RegimePortfolioBacktest{}.run(
+        transitionBars, transitionRegimes, up, down, range, {}, config);
+    if (!transitionExit.valid || transitionExit.trades != 1 ||
+        transitionExit.ledger.front().exitBar != 2 ||
+        transitionExit.ledger.front().regime != market::Regime::Uptrend ||
+        transitionExit.targetExits != 0 || transitionExit.stopExits != 0) {
+        std::cerr << "regime transition should drain old position at next bar open\\n";
+        return 7;
+    }
+
+    // Unknown regime is fail-closed and drains an existing position at the
+    // next open, with no new entry permitted in the unknown state.
+    auto unknownRegimes = regimes;
+    unknownRegimes[1] = market::Regime::Unknown;
+    unknownRegimes[2] = market::Regime::Unknown;
+    unknownRegimes[3] = market::Regime::Unknown;
+    const auto unknownExit = research::RegimePortfolioBacktest{}.run(
+        transitionBars, unknownRegimes, up, down, range, {}, config);
+    if (!unknownExit.valid || unknownExit.trades != 1 ||
+        unknownExit.ledger.front().exitBar != 2) {
+        std::cerr << "unknown regime must drain position at next bar open\\n";
+        return 8;
+    }
+
     // The signal on the final candle has no next candle and must not be filled.
     std::vector<research::BacktestSignal> lastSignal(4);
     lastSignal[3] = {research::TradeSide::Long, 95.0, 110.0, true};
