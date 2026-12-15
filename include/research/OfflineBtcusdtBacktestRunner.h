@@ -42,7 +42,7 @@ class OfflineBtcusdtBacktestRunner {
                             const RegimeBacktestResult& result, const market::KlineSeries& bars) {
         std::ofstream out(file);
         if (!out) return false;
-        out << "group,trade_id,entry_time_ms,exit_time_ms,entry_bar,exit_bar,setup,regime,side,quantity,risk_multiplier,entry_price,exit_price,gross_pnl,fees,funding,net_pnl,exit_reason,holding_bars,decision_available,matrix_enabled,ema_fast,ema_slow,ema_long,ema_long_slope,adx_proxy,atr_percent,range_efficiency,structure_direction,sentiment_score,sentiment_available,trend_strength,volatility_band,sentiment_band,matrix_setup,matrix_reason,initial_stop_price,initial_target_price,initial_reward_risk\\n";
+        out << "group,trade_id,entry_time_ms,exit_time_ms,entry_bar,exit_bar,setup,regime,side,quantity,risk_multiplier,entry_price,exit_price,gross_pnl,fees,funding,net_pnl,exit_reason,holding_bars,decision_available,matrix_enabled,ema_fast,ema_slow,ema_long,ema_long_slope,adx_proxy,atr_percent,range_efficiency,structure_direction,sentiment_score,sentiment_available,trend_strength,volatility_band,sentiment_band,matrix_setup,matrix_reason,initial_stop_price,initial_target_price,initial_reward_risk\n";
         out << std::setprecision(12);
         for (std::size_t i = 0; i < result.ledger.size(); ++i) {
             const auto& t = result.ledger[i];
@@ -63,7 +63,7 @@ class OfflineBtcusdtBacktestRunner {
                 << t.decision.trendStrength << ',' << t.decision.volatilityBand << ','
                 << t.decision.sentimentBand << ',' << t.decision.matrixSetup << ','
                 << t.decision.matrixReason << ',' << t.decision.initialStopPrice << ','
-                << t.decision.initialTargetPrice << ',' << t.decision.initialRewardRisk << '\\n';
+                << t.decision.initialTargetPrice << ',' << t.decision.initialRewardRisk << '\n';
         }
         return out.good();
     }
