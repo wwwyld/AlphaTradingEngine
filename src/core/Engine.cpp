@@ -279,7 +279,9 @@ void Engine::runPaperMarketData()
         accountManager.markToMarket("BTCUSDT", snapshot.markPrice);
         if (result.acted) {
             const std::string action = result.entered ? "PAPER_ENTRY" : "PAPER_EXIT";
-            eventBus.publish({EventType::ORDER, "BTCUSDT", action,
+            const std::string orderAction = action + (result.entered
+                ? "|net_rr_ex_funding=" + std::to_string(result.netRRExFunding) : "");
+            eventBus.publish({EventType::ORDER, "BTCUSDT", orderAction,
                               result.fillPrice, result.quantity, timestamp});
             Event trade{EventType::TRADE, "BTCUSDT", action + "|fee=" + std::to_string(result.fee),
                         result.fillPrice, result.quantity, timestamp};
@@ -312,7 +314,8 @@ void Engine::runPaperMarketData()
                               "|available=" + std::to_string(paperAccount.available) +
                               "|realized_pnl=" + std::to_string(paperPnl.realizedPnL) +
                               "|unrealized_pnl=" + std::to_string(paperPnl.unrealizedPnL) +
-                              "|fees=" + std::to_string(paperPnl.totalFees),
+                              "|fees=" + std::to_string(paperPnl.totalFees) +
+                              "|funding_cash_impact=" + std::to_string(accountManager.totalFundingCashImpact()),
                           snapshot.markPrice, positionQty, timestamp});
 
         const auto sessionState = session.checkpointState();
