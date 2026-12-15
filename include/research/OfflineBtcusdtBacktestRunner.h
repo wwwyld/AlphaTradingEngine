@@ -230,8 +230,10 @@ class OfflineBtcusdtBacktestRunner {
                 std::size_t regimeChanges = 0;
                 auto previous = fold.testRegimes[trade.entryBar];
                 regimePath = regimeName(previous);
-                const std::size_t regimePathEnd = regimeOpenExit && trade.exitBar > trade.entryBar
-                    ? trade.exitBar - 1 : trade.exitBar;
+                // Regime labels are candle-close outputs. Never attribute the
+                // exit candle's final label to a position already closed intrabar.
+                const std::size_t regimePathEnd = trade.exitBar > trade.entryBar
+                    ? trade.exitBar - 1 : trade.entryBar;
                 for (std::size_t barIndex = trade.entryBar + 1;
                      barIndex <= regimePathEnd; ++barIndex) {
                     const auto current = fold.testRegimes[barIndex];
@@ -242,7 +244,7 @@ class OfflineBtcusdtBacktestRunner {
                         previous = current;
                     }
                 }
-                const bool exitBarAmbiguous = trade.exitReason != "regime_transition";
+                const bool exitBarAmbiguous = trade.exitReason == "stop_loss" ||\n                    trade.exitReason == "take_profit";
 
                 out << group << ',' << f + 1 << ',' << testStartMs << ',' << testEndMs << ','
                     << bars.candles[trade.entryBar].openTimeMs << ','
