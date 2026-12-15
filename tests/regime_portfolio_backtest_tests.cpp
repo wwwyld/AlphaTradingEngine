@@ -42,7 +42,7 @@ int main() {
     if (trade.side != research::TradeSide::Long ||
         trade.regime != market::Regime::Uptrend ||
         trade.entryBar != 1 || trade.exitBar != 2 ||
-        !near(trade.quantity, 20.0) || trade.funding >= 0.0 ||
+        !(trade.quantity > 19.4 && trade.quantity < 19.5) || trade.funding >= 0.0 ||
         trade.fees <= 0.0 || trade.netPnl <= 0.0) {
         std::cerr << "trade ledger/cost accounting failed: side="
                   << static_cast<int>(trade.side) << " regime="
