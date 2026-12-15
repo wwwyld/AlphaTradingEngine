@@ -343,6 +343,13 @@ int testNetRiskRewardIncludesTradingCosts() {
     if (research::calculateNetRiskReward(input, longResult.netRR + 0.01).meetsMinimum) return 4;
     if (!research::calculateNetRiskReward(input, longResult.netRR - 0.01).meetsMinimum) return 5;
 
+    input.usePathSpecificFunding = true;
+    input.expectedFundingCashDeltaToTarget = -1.0;
+    input.expectedFundingCashDeltaToStop = -3.0;
+    const auto pathSpecific = research::calculateNetRiskReward(input);
+    if (!pathSpecific.valid || !(pathSpecific.netReward < longResult.netReward) ||
+        !(pathSpecific.netRisk > longResult.netRisk)) return 6;
+    input.usePathSpecificFunding = false;
     input.isLong = false;
     input.entryPrice = 50000.0;
     input.stopPrice = 51000.0;
