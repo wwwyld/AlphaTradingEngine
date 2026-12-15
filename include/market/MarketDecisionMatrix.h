@@ -11,7 +11,7 @@ namespace market {
 
 enum class TrendStrength { Weak, Moderate, Strong, Unavailable };
 enum class VolatilityBand { Low, Normal, High, Unavailable };
-enum class MatrixSetup { NoTrade, TrendContinuation, RangeMeanReversion };
+enum class MatrixSetup { NoTrade, TrendPullback, TrendBreakout, RangeMeanReversion };
 
 struct DecisionMatrixConfig {
     double weakEfficiencyMax = 0.25;
@@ -84,7 +84,7 @@ public:
                 ? config_.rangeLowVolRiskMultiplier
                 : config_.rangeNormalVolRiskMultiplier;
         } else {
-            out.setup = MatrixSetup::TrendContinuation;
+            out.setup = MatrixSetup::TrendPullback;
             if (out.trendStrength == TrendStrength::Weak &&
                 out.volatility == VolatilityBand::High) {
                 out.setup = MatrixSetup::NoTrade;
@@ -92,8 +92,10 @@ public:
                 return out;
             }
             if (out.volatility == VolatilityBand::High &&
-                out.trendStrength == TrendStrength::Strong)
+                out.trendStrength == TrendStrength::Strong) {
+                out.setup = MatrixSetup::TrendBreakout;
                 structuralRisk = config_.highVolStrongTrendRiskMultiplier;
+            }
             else if (out.trendStrength == TrendStrength::Moderate)
                 structuralRisk = config_.moderateTrendRiskMultiplier;
             else if (out.trendStrength == TrendStrength::Weak)
