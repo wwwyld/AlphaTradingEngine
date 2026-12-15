@@ -103,3 +103,9 @@ add_executable(historical_kline_downloader_tests
 )
 target_include_directories(historical_kline_downloader_tests PRIVATE include)
 add_test(NAME historical_kline_downloader_tests COMMAND historical_kline_downloader_tests)
+
+add_executable(kline_csv_cache_tests
+  tests/kline_csv_cache_tests.cpp
+)
+target_include_directories(kline_csv_cache_tests PRIVATE include)
+add_test(NAME kline_csv_cache_tests COMMAND kline_csv_cache_tests)
