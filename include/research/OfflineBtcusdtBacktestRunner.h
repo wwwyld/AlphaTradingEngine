@@ -64,7 +64,7 @@ public:
                 if (ts <= 0 || sourceTs <= 0 || ts < sourceTs ||
                     ts - sourceTs != offset || offset < 0 || offset > 120000 ||
                     !std::isfinite(mark) || mark <= 0 || !std::isfinite(rate)) return 4;
-                maxOffsetMs = std::max(maxOffsetMs, offset);
+                maxOffsetMs = std::max<std::int64_t>(maxOffsetMs, static_cast<std::int64_t>(offset));
                 allFunding.push_back({ts, mark, rate});
             } catch (...) { return 4; }
         }
