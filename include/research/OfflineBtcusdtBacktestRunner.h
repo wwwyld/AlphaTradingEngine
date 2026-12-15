@@ -86,17 +86,17 @@ public:
 
         std::ifstream sentimentInput(path("daily_sentiment_factors.csv"));
         if (!sentimentInput || !std::getline(sentimentInput, line)) {
-            std::cerr << "[FAIL] daily sentiment factor CSV missing or invalid header\\n";
+            std::cerr << "[FAIL] daily sentiment factor CSV missing or invalid header\n";
             return 11;
         }
-        if (!line.empty() && line.back() == '\\r') line.pop_back();
+        if (!line.empty() && line.back() == '\r') line.pop_back();
         if (line != "observed_at_ms,momentum_30d,momentum_90d,drawdown_30d,downside_vol_30d,taker_buy_ratio,funding_rate_mean,funding_events") {
-            std::cerr << "[FAIL] daily sentiment factor CSV header mismatch\\n";
+            std::cerr << "[FAIL] daily sentiment factor CSV header mismatch\n";
             return 11;
         }
         std::vector<market::SentimentFactors> sentimentFactors;
         while (std::getline(sentimentInput, line)) {
-            if (!line.empty() && line.back() == '\\r') line.pop_back();
+            if (!line.empty() && line.back() == '\r') line.pop_back();
             if (line.empty()) continue;
             std::vector<std::string> fields;
             std::size_t begin = 0;
@@ -136,7 +136,7 @@ public:
             if (value.available) sentimentSeries.push_back(value);
         }
         if (sentimentSeries.empty()) {
-            std::cerr << "[FAIL] insufficient valid historical sentiment observations\\n";
+            std::cerr << "[FAIL] insufficient valid historical sentiment observations\n";
             return 11;
         }
 
