@@ -6,7 +6,7 @@ Funding timestamps in the archive may contain a sub-second millisecond offset
 OPEN when the offset is <= 1000ms. This is a minute-resolution proxy, not the
 exchange's exact instantaneous settlement mark.
 """
-import bisect, csv, glob, os, zipfile
+import bisect, csv, glob, math, os, zipfile
 
 ROOT = "data/historical/binance_um/BTCUSDT"
 FUND = os.path.join(ROOT, "fundingRate")
@@ -34,7 +34,9 @@ for path, row in rows_from_zips(MARK + "/*.zip"):
         raise SystemExit(f"Malformed mark-price row in {path}: {row}")
     ts, op = int(row[0]), float(row[1])
     if ts in marks:
-        raise SystemExit(f"Duplicate mark-price timestamp {ts}")
+        if not math.isclose(marks[ts], op, rel_tol=0.0, abs_tol=1e-12):
+            raise SystemExit(f"Conflicting duplicate mark-price timestamp {ts}")
+        continue
     if op <= 0:
         raise SystemExit(f"Invalid mark price at {ts}")
     marks[ts] = op
