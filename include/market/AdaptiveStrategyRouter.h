@@ -32,7 +32,7 @@ public:
         const auto permission = handoff_.evaluate(context);
         d.newEntriesAllowed = permission.canOpenNewPosition &&
                               d.strategy != StrategyId::None;
-        d.transitionPending = permission.pendingStrategy != StrategyId::None;
+        d.transitionPending = permission.handoffPending;
         d.reason = context.riskHalted ? "risk_halted"
                  : !d.sentiment.valid ? "sentiment_unavailable_neutral_fallback"
                  : d.transitionPending ? "strategy_handoff_pending"
