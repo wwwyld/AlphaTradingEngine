@@ -485,7 +485,7 @@ int testPaperRestartRestoresAccountExecutionProtectionAndFundingGuard() {
             !closeTo(restoredJournal.positionQty(), restored.positionQty) ||
             !closeTo(restoredJournal.avgEntryPrice(), restored.averagePrice)) return 5;
 
-        account::Account restoredAccountManager(10000.0);
+        account::AccountManager restoredAccountManager(10000.0);
         account::Account restoredAccount;
         restoredAccount.cash = restored.cash;
         restoredAccount.equity = restored.equity;
@@ -582,7 +582,7 @@ int main() {
 
     const int restartResult = testPaperRestartRestoresAccountExecutionProtectionAndFundingGuard();
     if (restartResult != 0) {
-        std::cerr << "paper restart recovery test failed: " << restartResult << '\\n';
+        std::cerr << "paper restart recovery test failed: " << restartResult << '\n';
         return 130 + restartResult;
     }
 
