@@ -89,11 +89,11 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
         }
         const bool bullish = h1Fast[p1] > h1Slow[p1] && h4Fast[p4] > h4Slow[p4];
         const bool bearish = h1Fast[p1] < h1Slow[p1] && h4Fast[p4] < h4Slow[p4];
-        if (bullish && recentLongPullback && bar.close > priorHigh) {
+        const bool useBreakout = config_.entryMode == TrendEntryMode::BreakoutOnly;\n        const bool usePullback = config_.entryMode == TrendEntryMode::PullbackOnly;\n        const bool longSetup = useBreakout ? bar.close > priorHigh\n            : usePullback ? (recentLongPullback && bar.close > m15Ema[i])\n                          : (recentLongPullback && bar.close > priorHigh);\n        const bool shortSetup = useBreakout ? bar.close < priorLow\n            : usePullback ? (recentShortPullback && bar.close < m15Ema[i])\n                          : (recentShortPullback && bar.close < priorLow);\n        if (bullish && longSetup) {
             const double stop = std::min(swingLow, bar.close - config_.atrStopMultiplier * m15Atr[i]);
             const double risk = bar.close - stop;
             if (risk > 0.0) signals[i] = {TradeSide::Long, stop, bar.close + config_.rewardRisk * risk, true};
-        } else if (bearish && recentShortPullback && bar.close < priorLow) {
+        } else if (bearish && shortSetup) {
             const double stop = std::max(swingHigh, bar.close + config_.atrStopMultiplier * m15Atr[i]);
             const double risk = stop - bar.close;
             if (risk > 0.0) signals[i] = {TradeSide::Short, stop, bar.close - config_.rewardRisk * risk, true};
