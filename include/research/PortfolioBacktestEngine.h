@@ -13,6 +13,7 @@ struct BacktestSignal {
     double stopPrice = 0.0;
     double targetPrice = 0.0;
     bool valid = false;
+    double riskMultiplier = 1.0;
 };
 
 } // namespace research
