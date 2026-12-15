@@ -95,7 +95,7 @@ public:
         const double nextFundingImpact = totalFundingCashImpact_ + cashDelta;
         if (!std::isfinite(nextCash) || !std::isfinite(nextEquity) ||
             !std::isfinite(nextAvailable) || !std::isfinite(nextFundingImpact) ||
-            nextCash < 0.0 || nextEquity < 0.0 || nextAvailable < 0.0) return false;
+            nextCash < 0.0 || nextEquity < 0.0) return false;
         account_.cash = nextCash;
         account_.equity = nextEquity;
         account_.available = nextAvailable;
@@ -123,8 +123,7 @@ public:
             !std::isfinite(account_.equity + cashDelta) ||
             !std::isfinite(account_.available + cashDelta) ||
             !std::isfinite(totalFundingCashImpact_ + cashDelta) ||
-            account_.cash + cashDelta < 0.0 || account_.equity + cashDelta < 0.0 ||
-            account_.available + cashDelta < 0.0) {
+            account_.cash + cashDelta < 0.0 || account_.equity + cashDelta < 0.0) {
             rejected.reason = "funding cash booking would violate account balance";
             return rejected;
         }
