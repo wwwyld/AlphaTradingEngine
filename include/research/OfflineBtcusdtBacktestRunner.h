@@ -291,6 +291,62 @@ class OfflineBtcusdtBacktestRunner {
         return static_cast<bool>(out);
     }
 
+    static bool writeWalkForwardExitFollowthroughLedger(
+        const std::string& file, const char* group,
+        const RegimeWalkForwardResult& result,
+        const market::KlineSeries& bars) {
+        std::ofstream out(file);
+        if (!out) return false;
+        out << "group,fold,exit_fill_time_ms,exit_bar_close_time_ms,exit_reason,regime,side,exit_price,net_pnl"
+               ",post_exit_4h_direction_return_pct,post_exit_4h_max_favorable_pct,post_exit_4h_max_adverse_pct"
+               ",post_exit_8h_direction_return_pct,post_exit_8h_max_favorable_pct,post_exit_8h_max_adverse_pct"
+               ",post_exit_24h_direction_return_pct,post_exit_24h_max_favorable_pct,post_exit_24h_max_adverse_pct\\n";
+        out << std::setprecision(12);
+        const std::size_t horizons[] = {16U, 32U, 96U};
+        for (std::size_t foldIndex = 0; foldIndex < result.ledger.size(); ++foldIndex) {
+            const auto& fold = result.ledger[foldIndex];
+            if (fold.testEnd > bars.candles.size()) return false;
+            for (const auto& trade : fold.testLedger) {
+                if (trade.exitReason != "regime_transition") continue;
+                if (trade.exitBar >= fold.testEnd || trade.exitBar >= bars.candles.size() ||
+                    !std::isfinite(trade.exitPrice) || trade.exitPrice <= 0.0)
+                    return false;
+                const auto& exitBar = bars.candles[trade.exitBar];
+                out << group << ',' << foldIndex + 1 << ',' << exitBar.openTimeMs << ','
+                    << exitBar.closeTimeMs << ',' << trade.exitReason << ','
+                    << regimeName(trade.regime) << ',' << sideName(trade.side) << ','
+                    << trade.exitPrice << ',' << trade.netPnl;
+                for (const auto horizonBars : horizons) {
+                    if (horizonBars > fold.testEnd - trade.exitBar) {
+                        out << ",NA,NA,NA";
+                        continue;
+                    }
+                    const auto end = trade.exitBar + horizonBars;
+                    double highest = exitBar.high;
+                    double lowest = exitBar.low;
+                    for (std::size_t barIndex = trade.exitBar + 1;
+                         barIndex < end; ++barIndex) {
+                        highest = std::max(highest, bars.candles[barIndex].high);
+                        lowest = std::min(lowest, bars.candles[barIndex].low);
+                    }
+                    const auto& last = bars.candles[end - 1];
+                    const double direction = trade.side == TradeSide::Long ? 1.0 : -1.0;
+                    const double directionalReturn =
+                        direction * (last.close - trade.exitPrice) / trade.exitPrice * 100.0;
+                    const double favorable = trade.side == TradeSide::Long
+                        ? highest - trade.exitPrice : trade.exitPrice - lowest;
+                    const double adverse = trade.side == TradeSide::Long
+                        ? trade.exitPrice - lowest : highest - trade.exitPrice;
+                    out << ',' << directionalReturn << ','
+                        << std::max(0.0, favorable) / trade.exitPrice * 100.0 << ','
+                        << std::max(0.0, adverse) / trade.exitPrice * 100.0;
+                }
+                out << '\\n';
+            }
+        }
+        return static_cast<bool>(out);
+    }
+
     static bool writeLedger(const std::string& file, const char* group,
                             const RegimeBacktestResult& result, const market::KlineSeries& bars) {
         std::ofstream out(file);
@@ -850,6 +906,16 @@ public:
             std::cerr << "[FAIL] unable to write OOS trade ledgers\\n";
             return 17;
         }
+        if (!writeWalkForwardExitFollowthroughLedger(
+                (std::filesystem::path("reports") / "group7_walk_forward_exit_followthrough.csv").string(),
+                "group7", noRangeMeanReversionWalkForward, m15) ||
+            !writeWalkForwardExitFollowthroughLedger(
+                (std::filesystem::path("reports") / "group11_walk_forward_exit_followthrough.csv").string(),
+                "group11", greedDowntrendPullbackWalkForward, m15)) {
+            std::cerr << "[FAIL] unable to write OOS exit follow-through ledgers\\n";
+            return 19;
+        }
+
         std::cout << "trade_ledger_group1_rows: " << baseline.portfolio.ledger.size() << "\n"
                   << "trade_ledger_group2_rows: " << matrixOnly.portfolio.ledger.size() << "\n"
                   << "trade_ledger_group3_rows: " << matrixSentiment.portfolio.ledger.size() << "\n"
