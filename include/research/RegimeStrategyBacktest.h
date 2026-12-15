@@ -31,6 +31,8 @@ struct RegimeStrategyBacktestConfig {
     bool disableRangeMeanReversion = false;
     // Research-only ablation: require a valid sentiment observation for Downtrend pullbacks.
     bool requireAvailableSentimentForDowntrendPullback = false;
+    // Research-only ablation: suppress Downtrend pullbacks when sentiment is Greed or ExtremeGreed.
+    bool disableDowntrendPullbackInGreed = false;
     TrendPullbackBreakoutConfig trend;
     RangeMeanReversionConfig range;
     RegimeBacktestConfig portfolio;
@@ -232,7 +234,11 @@ public:
                       regimes[i] == market::Regime::Uptrend) &&
                     !(config.requireAvailableSentimentForDowntrendPullback &&
                       regimes[i] == market::Regime::Downtrend &&
-                      !sentimentAssessment.valid)) {
+                      !sentimentAssessment.valid) &&
+                    !(config.disableDowntrendPullbackInGreed &&
+                      regimes[i] == market::Regime::Downtrend &&
+                      (sentimentAssessment.band == market::SentimentBand::Greed ||
+                       sentimentAssessment.band == market::SentimentBand::ExtremeGreed))) {
                     trendSignals[i] = pullbackSignals[i];
                     if (trendSignals[i].valid) setups[i] = BacktestSetup::TrendPullback;
                     trendSignals[i].riskMultiplier = matrixDecision.riskMultiplier;
