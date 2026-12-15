@@ -49,6 +49,15 @@ int main() {
         return 1;
     }
 
+    auto baselineConfig = config;
+    baselineConfig.useDecisionMatrix = false;
+    const auto baseline = research::RegimeStrategyBacktest{}.run(
+        m15, h1, h4, {}, baselineConfig);
+    if (!baseline.valid || baseline.regimes != result.regimes) {
+        std::cerr << "matrix-disabled baseline must use identical regime decisions\n";
+        return 6;
+    }
+
     // Mutating only future candles must not change decisions already made.
     auto changedH1 = h1;
     auto changedH4 = h4;
