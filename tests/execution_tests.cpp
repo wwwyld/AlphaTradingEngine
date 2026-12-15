@@ -49,6 +49,25 @@ int main()
         if (store.load(loaded, error)) { std::cerr << "corrupt checkpoint accepted\\n"; return 13; }
         std::remove(checkpointPath.c_str());
     }
+    {
+        for (const int version : {2, 3}) {
+            const std::string legacyPath = "test_paper_account_v" + std::to_string(version) + ".csv";
+            std::remove(legacyPath.c_str());
+            execution::PaperAccountStateStore legacyStore(legacyPath);
+            execution::PaperAccountCheckpoint legacy;
+            legacy.schemaVersion = version;
+            legacy.initialEquity = version == 2 ? 100.0 : 10000.0;
+            legacy.cash = legacy.equity = legacy.available = legacy.initialEquity;
+            if (!legacyStore.save(legacy, error)) return 18;
+            execution::PaperAccountCheckpoint legacyLoaded;
+            if (!legacyStore.load(legacyLoaded, error)) return 19;
+            if (legacyLoaded.schemaVersion != version ||
+                legacyLoaded.initialEquity != legacy.initialEquity ||
+                legacyLoaded.totalFundingCashImpact != 0.0 ||
+                legacyLoaded.lastProcessedFundingTimeMs != 0) return 20;
+            std::remove(legacyPath.c_str());
+        }
+    }
     execution::OrderManager manager;
 
     execution::Order order;
