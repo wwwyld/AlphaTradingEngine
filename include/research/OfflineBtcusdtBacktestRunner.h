@@ -352,6 +352,29 @@ public:
             return 29;
         }
 
+        // Group 12/13 stress the exact Group-11 strategy under higher taker fees
+        // and slippage. Signals, risk limits and funding remain unchanged.
+        auto greedCostStress15Config = greedDowntrendPullbackConfig;
+        greedCostStress15Config.portfolio.takerFeeRate *= 1.5;
+        greedCostStress15Config.portfolio.slippageBps *= 1.5;
+        const auto greedCostStress15 = RegimeStrategyBacktest{}.run(
+            m15, h1, h4, funding, greedCostStress15Config);
+        if (!greedCostStress15.valid) {
+            std::cerr << "[FAIL] Group-11 1.5x cost stress failed: "
+                      << greedCostStress15.error << "\n";
+            return 31;
+        }
+        auto greedCostStress2Config = greedDowntrendPullbackConfig;
+        greedCostStress2Config.portfolio.takerFeeRate *= 2.0;
+        greedCostStress2Config.portfolio.slippageBps *= 2.0;
+        const auto greedCostStress2 = RegimeStrategyBacktest{}.run(
+            m15, h1, h4, funding, greedCostStress2Config);
+        if (!greedCostStress2.valid) {
+            std::cerr << "[FAIL] Group-11 2x cost stress failed: "
+                      << greedCostStress2.error << "\\n";
+            return 32;
+        }
+
         RegimeWalkForwardConfig baselineWalkConfig;
         baselineWalkConfig.base.useDecisionMatrix = false;
         const auto baselineWalkForward = RegimeWalkForwardBacktest{}.run(
@@ -459,6 +482,25 @@ public:
             return 30;
         }
 
+        RegimeWalkForwardConfig greedCostStress15WalkConfig;
+        greedCostStress15WalkConfig.base = greedCostStress15Config;
+        const auto greedCostStress15WalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, greedCostStress15WalkConfig);
+        if (!greedCostStress15WalkForward.valid) {
+            std::cerr << "[FAIL] Group-11 1.5x cost stress WFO failed: "
+                      << greedCostStress15WalkForward.error << "\n";
+            return 33;
+        }
+        RegimeWalkForwardConfig greedCostStress2WalkConfig;
+        greedCostStress2WalkConfig.base = greedCostStress2Config;
+        const auto greedCostStress2WalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, greedCostStress2WalkConfig);
+        if (!greedCostStress2WalkForward.valid) {
+            std::cerr << "[FAIL] Group-11 2x cost stress WFO failed: "
+                      << greedCostStress2WalkForward.error << "\n";
+            return 34;
+        }
+
         if (!writeLedger((std::filesystem::path("reports") / "group1_baseline_trades.csv").string(), "baseline", baseline.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group2_matrix_only_trades.csv").string(), "matrix_only", matrixOnly.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group3_matrix_sentiment_trades.csv").string(), "matrix_sentiment", matrixSentiment.portfolio, m15) ||
@@ -469,7 +511,9 @@ public:
             !writeLedger((std::filesystem::path("reports") / "group8_cost_stress_1p5_trades.csv").string(), "cost_stress_1p5", costStress15.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group9_cost_stress_2x_trades.csv").string(), "cost_stress_2x", costStress2.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group10_sentiment_available_downtrend_pullback_trades.csv").string(), "sentiment_available_downtrend_pullback", sentimentAvailableDowntrendPullback.portfolio, m15) ||
-            !writeLedger((std::filesystem::path("reports") / "group11_greed_downtrend_pullback_trades.csv").string(), "greed_downtrend_pullback", greedDowntrendPullback.portfolio, m15)) {
+            !writeLedger((std::filesystem::path("reports") / "group11_greed_downtrend_pullback_trades.csv").string(), "greed_downtrend_pullback", greedDowntrendPullback.portfolio, m15) ||
+            !writeLedger((std::filesystem::path("reports") / "group12_greed_filter_cost_1p5_trades.csv").string(), "greed_filter_cost_1p5", greedCostStress15.portfolio, m15) ||
+            !writeLedger((std::filesystem::path("reports") / "group13_greed_filter_cost_2x_trades.csv").string(), "greed_filter_cost_2x", greedCostStress2.portfolio, m15)) {
             std::cerr << "[FAIL] unable to write trade ledgers\n";
             return 14;
         }
@@ -576,6 +620,20 @@ public:
                   << "group11_greed_downtrend_pullback_win_rate_pct: " << greedDowntrendPullback.portfolio.winRate * 100.0 << "\n"
                   << "group11_greed_downtrend_pullback_fees_usdt: " << greedDowntrendPullback.portfolio.totalFees << "\n"
                   << "group11_greed_downtrend_pullback_funding_usdt: " << greedDowntrendPullback.portfolio.totalFunding << "\n"
+                  << "group12_greed_filter_cost_1p5_final_equity_usdt: " << greedCostStress15.portfolio.finalEquity << "\n"
+                  << "group12_greed_filter_cost_1p5_net_return_pct: " << greedCostStress15.portfolio.totalReturn * 100.0 << "\n"
+                  << "group12_greed_filter_cost_1p5_max_drawdown_pct: " << greedCostStress15.portfolio.maxDrawdown * 100.0 << "\n"
+                  << "group12_greed_filter_cost_1p5_trades: " << greedCostStress15.portfolio.trades << "\n"
+                  << "group12_greed_filter_cost_1p5_win_rate_pct: " << greedCostStress15.portfolio.winRate * 100.0 << "\n"
+                  << "group12_greed_filter_cost_1p5_fees_usdt: " << greedCostStress15.portfolio.totalFees << "\n"
+                  << "group12_greed_filter_cost_1p5_funding_usdt: " << greedCostStress15.portfolio.totalFunding << "\n"
+                  << "group13_greed_filter_cost_2x_final_equity_usdt: " << greedCostStress2.portfolio.finalEquity << "\n"
+                  << "group13_greed_filter_cost_2x_net_return_pct: " << greedCostStress2.portfolio.totalReturn * 100.0 << "\n"
+                  << "group13_greed_filter_cost_2x_max_drawdown_pct: " << greedCostStress2.portfolio.maxDrawdown * 100.0 << "\n"
+                  << "group13_greed_filter_cost_2x_trades: " << greedCostStress2.portfolio.trades << "\n"
+                  << "group13_greed_filter_cost_2x_win_rate_pct: " << greedCostStress2.portfolio.winRate * 100.0 << "\n"
+                  << "group13_greed_filter_cost_2x_fees_usdt: " << greedCostStress2.portfolio.totalFees << "\n"
+                  << "group13_greed_filter_cost_2x_funding_usdt: " << greedCostStress2.portfolio.totalFunding << "\n"
                   << "wfo_folds: " << matrixSentimentWalkForward.folds << "\n"
                   << "group1_wfo_final_equity_usdt: " << baselineWalkForward.finalEquity << "\n"
                   << "group1_wfo_net_return_pct: " << baselineWalkForward.totalReturn * 100.0 << "\n"
@@ -643,6 +701,18 @@ public:
                   << "group11_wfo_trades: " << greedDowntrendPullbackWalkForward.trades << "\n"
                   << "group11_wfo_fees_usdt: " << greedDowntrendPullbackWalkForward.fees << "\n"
                   << "group11_wfo_funding_usdt: " << greedDowntrendPullbackWalkForward.funding << "\n"
+                  << "group12_wfo_final_equity_usdt: " << greedCostStress15WalkForward.finalEquity << "\n"
+                  << "group12_wfo_net_return_pct: " << greedCostStress15WalkForward.totalReturn * 100.0 << "\n"
+                  << "group12_wfo_max_fold_drawdown_pct: " << greedCostStress15WalkForward.maxFoldDrawdown * 100.0 << "\n"
+                  << "group12_wfo_trades: " << greedCostStress15WalkForward.trades << "\n"
+                  << "group12_wfo_fees_usdt: " << greedCostStress15WalkForward.fees << "\n"
+                  << "group12_wfo_funding_usdt: " << greedCostStress15WalkForward.funding << "\n"
+                  << "group13_wfo_final_equity_usdt: " << greedCostStress2WalkForward.finalEquity << "\n"
+                  << "group13_wfo_net_return_pct: " << greedCostStress2WalkForward.totalReturn * 100.0 << "\n"
+                  << "group13_wfo_max_fold_drawdown_pct: " << greedCostStress2WalkForward.maxFoldDrawdown * 100.0 << "\n"
+                  << "group13_wfo_trades: " << greedCostStress2WalkForward.trades << "\n"
+                  << "group13_wfo_fees_usdt: " << greedCostStress2WalkForward.fees << "\n"
+                  << "group13_wfo_funding_usdt: " << greedCostStress2WalkForward.funding << "\n"
                   << "wfo_window: 6 months train / 1 month test, rolling OOS\n";
         return 0;
     }
