@@ -1,75 +1,40 @@
-# Market Regime Detection and Strategy Handoff (v1)
+# Adaptive Market Regime and Strategy Routing
 
 ## Scope
+BTCUSDT only. C++17. PAPER only. The first production-shaped regime model uses three market states: Uptrend, Downtrend and Range. Unknown is a fail-closed operational state, not a fourth market regime.
 
-This increment adds a deterministic, testable state machine and a safe strategy-permission handoff controller. It does not infer regime scores from candles, generate trading signals, submit orders, or enable live trading.
+## Timeframes
+- 4h: broad directional context and trend filter.
+- 1h: primary regime classification; only closed candles update the state machine.
+- 15m: entry timing, never allowed to override the 1h regime by itself.
 
-The intended market is BTCUSDT. The planned timeframe contract is 4h for broad direction, 1h for regime classification, and 15m for entry timing. The state machine is updated only with closed 1h candles.
+## Regime-to-strategy mapping
+- Uptrend -> trend-long strategy (pullback first, breakout as secondary setup).
+- Downtrend -> trend-short strategy (rally rejection first, breakdown as secondary setup).
+- Range -> range strategy; it may evaluate both long entries near support and short entries near resistance. It must not mechanically hold equal long and short notionals.
+- Unknown / Transition -> no new entries.
 
-## Regime states
+The classifier uses EMA alignment and slope, price path efficiency / structure, and ATR-normalized movement. The first implementation is deterministic and interpretable. Its scores are research heuristics, not calibrated probabilities or validated thresholds. ADX/Bollinger features and walk-forward calibration remain follow-up work.
 
-- `Accumulation`: range / mean-reversion strategy.
-- `MarkupInitiation`: breakout strategy.
-- `Markup`: trend-long strategy.
-- `Distribution`: defensive / reduce-risk strategy.
-- `Markdown`: trend-short strategy.
-- `Capitulation`: reversal strategy, only after separate confirmation.
-- `Unknown`: no new strategy entries.
+## Sentiment
+A separate 0-100 fear/greed input is modeled independently from price regime. Bands: 0-20 extreme fear, 20-40 fear, 40-60 neutral, 60-80 greed, 80-100 extreme greed. Extreme bands reduce the strategy risk multiplier; sentiment never reverses direction or creates an entry. Missing, future-dated or stale sentiment is unavailable and blocks new entries in the router until the caller supplies a fresh observation. A production adapter for the selected Binance sentiment source is not yet wired; no source is fabricated.
 
-The market may skip stages, revisit a prior stage, or transition to Unknown. The implementation does not force a fixed cycle.
+## State confirmation and handoff
+- Two consecutive closed 1h candles confirm a regime transition by default.
+- Hysteresis and cooldown prevent rapid flipping.
+- All six pairwise transitions among Uptrend, Downtrend and Range are supported.
+- On transition, old strategy loses permission to add exposure but may protect/manage existing exposure.
+- Reconcile orders and protect existing position before handoff; this initial safe handoff waits for flat before activating the new strategy.
+- Risk halt overrides every strategy.
+- This is a conservative sequential handoff. Concurrent hedge-mode long/short position accounting is not implemented by this router and must not be represented as available.
 
-## Score contract
+## Account and execution constraints
+- PAPER initial equity for a fresh account: 10,000 USDT.
+- Risk per trade: 1% of current equity (initially 100 USDT).
+- Maximum gross notional leverage: 1x.
+- Target gross RR: 2.5.
+- Fees and modeled slippage are applied by the existing paper execution/sizing components. Funding cost and full net-RR acceptance still require integration and validation.
+- Existing saved PAPER checkpoints are not silently reset. If an old 100 USDT checkpoint exists, it will be restored as-is; archive/reset it deliberately before starting a new 10,000 USDT simulation.
 
-An upstream detector supplies six finite confidence scores in [0, 1], one per known regime. Scores are confidence estimates, not probabilities unless calibrated as such. Score generation and calibration are deliberately separate from transition logic.
-
-Initial defaults (research parameters, not validated trading parameters):
-
-- enter confidence: 0.70
-- exit confidence: 0.45
-- minimum challenger advantage: 0.10
-- confirmation: 2 consecutive closed 1h candles
-- cooldown: 2 subsequent closed 1h candles after a transition
-
-A challenger must meet the entry threshold and exceed the current regime score by the minimum advantage. If the current regime falls below the exit threshold and no replacement qualifies, the state transitions to Unknown after confirmation. Forming, invalid, duplicate, or out-of-order candles are ignored.
-
-## Handoff contract
-
-1. The incoming regime requests a strategy change.
-2. The current strategy immediately loses permission to increase exposure.
-3. The current strategy may continue managing/protecting its existing position.
-4. Risk halt blocks all new entries and blocks handoff activation.
-5. Existing protective state must be confirmed.
-6. Open orders must be reconciled.
-7. The symbol must be flat before the incoming strategy receives entry permission.
-8. The incoming strategy then becomes the sole strategy with new-entry permission.
-
-This intentionally prefers a brief no-entry interval over overlapping or conflicting exposure. The controller does not close positions itself.
-
-## Existing engine integration
-
-- Reuse `account::PositionManager` for actual position state.
-- Reuse `RiskManager` / position sizing for risk approval.
-- Reuse existing order and execution state machines for order reconciliation and execution.
-- Do not add another position manager, risk engine, or order executor.
-- Keep this increment disconnected from live order submission until score generation, paper integration, replay tests, and safety review are complete.
-
-## Acceptance tests
-
-- initial regime confirmation requires consecutive closed candles;
-- hysteresis prevents weak challengers from flipping the regime;
-- cooldown prevents immediate reversals;
-- invalid, forming, duplicate, and out-of-order inputs are rejected;
-- low-confidence markets can transition to Unknown;
-- old strategy entry permission is revoked during handoff;
-- old strategy may manage its protected position;
-- new strategy waits for order reconciliation and a flat position;
-- risk halt blocks activation.
-
-## Not yet implemented
-
-- raw OHLCV-to-score feature extraction;
-- 4h/1h/15m multi-timeframe agreement;
-- strategy signal generation for all six regimes;
-- event persistence and restart recovery for regime state;
-- backtest / walk-forward evaluation of score thresholds;
-- wiring into the PAPER runtime.
+## Validation status
+The prior six-state state-machine PR passed CI before this three-state refactor. The new implementation must pass a fresh CI build/test before it is considered validated. No profitability claim is made.
