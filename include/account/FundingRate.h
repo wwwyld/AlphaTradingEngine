@@ -27,7 +27,7 @@ public:
 
         if (!std::isfinite(signedPositionQty) || !std::isfinite(markPrice) ||
             !std::isfinite(fundingRate) || markPrice <= 0.0 ||
-            fundingTimeMs <= 0 || std::abs(signedPositionQty) <= 1e-12) {
+            fundingTimeMs <= 0) {
             result.reason = "invalid funding inputs or flat position";
             return result;
         }
