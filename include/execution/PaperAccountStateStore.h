@@ -129,16 +129,17 @@ private:
     static std::string serialize(const PaperAccountCheckpoint& s) {
         std::ostringstream out;
         out << std::setprecision(17)
-            << "PAPER_ACCOUNT_STATE," << s.schemaVersion << "\n"
-            << "SYMBOL," << s.symbol << "\n"
-            << "INITIAL_EQUITY," << s.initialEquity << "\n"
-            << "ACCOUNT," << s.cash << "," << s.equity << "," << s.margin << "," << s.available << "\n"
-            << "POSITION," << s.positionQty << "," << s.averagePrice << "\n"
-            << "PNL," << s.realizedPnL << "," << s.unrealizedPnL << "," << s.totalFees << "\n"
-            << "FUNDING," << s.totalFundingCashImpact << "," << s.lastProcessedFundingTimeMs << "\n"
-            << "PROTECTION," << (s.protectionActive ? 1 : 0) << "," << s.stopPrice << "," << s.targetPrice << "\n"
-            << "GUARDS," << s.lastEntrySignalTime << "," << s.lastMarkTime << "\n"
-            << "MARK," << s.lastMarkPrice << "\n";
+            << "PAPER_ACCOUNT_STATE," << s.schemaVersion << "\\n"
+            << "SYMBOL," << s.symbol << "\\n";
+        if (s.schemaVersion >= 3) out << "INITIAL_EQUITY," << s.initialEquity << "\\n";
+        out << "ACCOUNT," << s.cash << "," << s.equity << "," << s.margin << "," << s.available << "\\n"
+            << "POSITION," << s.positionQty << "," << s.averagePrice << "\\n"
+            << "PNL," << s.realizedPnL << "," << s.unrealizedPnL << "," << s.totalFees << "\\n";
+        if (s.schemaVersion >= 4)
+            out << "FUNDING," << s.totalFundingCashImpact << "," << s.lastProcessedFundingTimeMs << "\\n";
+        out << "PROTECTION," << (s.protectionActive ? 1 : 0) << "," << s.stopPrice << "," << s.targetPrice << "\\n"
+            << "GUARDS," << s.lastEntrySignalTime << "," << s.lastMarkTime << "\\n"
+            << "MARK," << s.lastMarkPrice << "\\n";
         return out.str();
     }
 
