@@ -8,6 +8,7 @@
 #include "market/RegimeClassifier.h"
 #include "research/SignalAdapter.h"
 #include "research/NetRiskReward.h"
+#include "research/RangeMeanReversionStrategy.h"
 #include "research/TrendPullbackBreakoutStrategy.h"
 
 #include <cmath>
@@ -18,6 +19,7 @@ namespace execution {
 
 struct PaperSessionConfig {
     research::TrendPullbackBreakoutConfig strategy;
+    research::RangeMeanReversionConfig rangeStrategy;
     risk::PositionSizingConfig sizing;
     PaperExecutionConfig execution;
 };
@@ -45,7 +47,7 @@ public:
     PaperTradingSession(account::AccountManager& account,
                         Execution& execution,
                         PaperSessionConfig config = {})
-        : account_(account), execution_(execution), config_(config), strategy_(config.strategy) {}
+        : account_(account), execution_(execution), config_(config), strategy_(config.strategy), rangeStrategy_(config.rangeStrategy) {}
 
     // Caller supplies a real, timestamped observation; no synthetic value is assumed.
     void updateMarketSentiment(const market::MarketSentiment& sentiment) {
@@ -123,12 +125,9 @@ public:
             result.reason = std::string("regime router blocked new entry: ") + route.reason;
             return result;
         }
-        if (route.regime == market::Regime::Range) {
-            result.reason = "range regime active; dedicated range strategy not implemented; entries disabled";
-            return result;
-        }
-
-        const auto candidates = strategy_.generate(m15, h1, h4);
+        const auto candidates = route.strategy == market::StrategyId::Range
+            ? rangeStrategy_.generate(m15, h1, h4)
+            : strategy_.generate(m15, h1, h4);
         if (candidates.empty() || !candidates.back().valid) {
             result.reason = "no closed-candle strategy signal";
             return result;
@@ -216,6 +215,7 @@ private:
     Execution& execution_;
     PaperSessionConfig config_;
     research::TrendPullbackBreakoutStrategy strategy_;
+    research::RangeMeanReversionStrategy rangeStrategy_;
     market::RegimeClassifier classifier_;
     market::AdaptiveStrategyRouter router_;
     market::MarketSentiment sentiment_;
