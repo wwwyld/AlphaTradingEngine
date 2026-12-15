@@ -11,13 +11,13 @@ BTCUSDT only. C++17. PAPER only. The first production-shaped regime model uses t
 ## Regime-to-strategy mapping
 - Uptrend -> trend-long strategy (pullback first, breakout as secondary setup).
 - Downtrend -> trend-short strategy (rally rejection first, breakdown as secondary setup).
-- Range -> range strategy; it may evaluate both long entries near support and short entries near resistance. It must not mechanically hold equal long and short notionals.
-- Unknown / Transition -> no new entries.
+- Range -> dedicated range strategy planned; until implemented, PAPER opens no new entries in Range. Existing positions remain under protective stop/target management.
+- Unknown / Transition -> no new entries. Regime changes require two consecutive closed 1h candles and the safe handoff gate.
 
-The classifier uses EMA alignment and slope, price path efficiency / structure, and ATR-normalized movement. The first implementation is deterministic and interpretable. Its scores are research heuristics, not calibrated probabilities or validated thresholds. ADX/Bollinger features and walk-forward calibration remain follow-up work.
+The classifier uses EMA alignment and slope, price path efficiency / structure, and ATR-normalized movement. The PAPER session now evaluates the router on each newly closed 1h candle, with 4h context, and gates entries to the confirmed directional regime. The first implementation is deterministic and interpretable. Its scores are research heuristics, not calibrated probabilities or validated thresholds. ADX/Bollinger features and walk-forward calibration remain follow-up work.
 
 ## Sentiment
-A separate 0-100 fear/greed input is modeled independently from price regime. Bands use inclusive integer ranges: 0-19 extreme fear, 20-39 fear, 40-59 neutral, 60-79 greed, 80-100 extreme greed. The current model returns a risk multiplier; the PAPER sizing path still needs explicit integration before these multipliers can be treated as applied position sizing.
+A separate 0-100 fear/greed input is modeled independently from price regime. Bands use inclusive integer ranges: 0-19 extreme fear, 20-39 fear, 40-59 neutral, 60-79 greed, 80-100 extreme greed. The risk multiplier is now an input to the position-sizing calculation. A fresh observation can be supplied to PaperTradingSession; absent, stale or invalid observations use multiplier 1.0. The production market-data loop does not yet fetch a sentiment feed, so live sentiment-driven scaling is not active until a verified adapter is connected.
 
 - Extreme fear (0-19): suggested risk multiplier 0.65. It is not a buy signal and must never trigger an automatic long or reverse a short.
 - Fear (20-39): suggested risk multiplier 0.85.
@@ -47,4 +47,4 @@ Missing, future-dated or stale sentiment is unavailable; the router falls back t
 - Existing saved PAPER checkpoints are not silently reset. If an old 100 USDT checkpoint exists, it will be restored as-is; archive/reset it deliberately before starting a new 10,000 USDT simulation.
 
 ## Validation status
-The previous CI run passed on the then-current PR head, but every new commit must receive its own CI result before it is considered validated. No profitability claim is made.
+Regime routing and sentiment-adjusted risk sizing are now connected to the PAPER entry path. Range entries remain deliberately disabled pending a dedicated range signal generator. The latest commits still require a fresh CI run before this integration is considered validated. No profitability claim is made.
