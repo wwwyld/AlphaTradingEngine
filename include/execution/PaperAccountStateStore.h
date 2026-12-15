@@ -20,8 +20,9 @@ namespace execution {
 // Versioned, checksummed checkpoint for the PAPER account and strategy guard state.
 // This store is deliberately independent of live-exchange credentials and APIs.
 struct PaperAccountCheckpoint {
-    int schemaVersion = 2;
+    int schemaVersion = 3;
     std::string symbol = "BTCUSDT";
+    double initialEquity = 10000.0;
     double cash = 10000.0;
     double equity = 10000.0;
     double margin = 0.0;
@@ -128,6 +129,7 @@ private:
         out << std::setprecision(17)
             << "PAPER_ACCOUNT_STATE," << s.schemaVersion << "\n"
             << "SYMBOL," << s.symbol << "\n"
+            << "INITIAL_EQUITY," << s.initialEquity << "\n"
             << "ACCOUNT," << s.cash << "," << s.equity << "," << s.margin << "," << s.available << "\n"
             << "POSITION," << s.positionQty << "," << s.averagePrice << "\n"
             << "PNL," << s.realizedPnL << "," << s.unrealizedPnL << "," << s.totalFees << "\n"
@@ -150,6 +152,8 @@ private:
                     row >> s.schemaVersion; seen |= 1;
                 } else if (tag == "SYMBOL") {
                     std::getline(row, s.symbol); seen |= 2;
+                } else if (tag == "INITIAL_EQUITY") {
+                    row >> s.initialEquity; if (!row) throw 1; seen |= 256;
                 } else if (tag == "ACCOUNT") {
                     char comma;
                     row >> s.cash >> comma >> s.equity >> comma >> s.margin >> comma >> s.available;
@@ -179,17 +183,23 @@ private:
             error = "malformed checkpoint record";
             return false;
         }
-        if (seen != 255) { error = "checkpoint is missing required records"; return false; }
+        if (s.schemaVersion == 2 && (seen & 255) == 255 && (seen & 256) == 0) {
+            // Legacy v2 checkpoints used a 100 USDT initial-equity baseline.
+            s.initialEquity = 100.0;
+        }
+        const int required = s.schemaVersion == 2 ? 255 : 511;
+        if (seen != required) { error = "checkpoint is missing required records"; return false; }
         return true;
     }
 
     static bool valid(const PaperAccountCheckpoint& s, std::string& error) {
-        const double values[] = {s.cash, s.equity, s.margin, s.available, s.positionQty,
+        const double values[] = {s.initialEquity, s.cash, s.equity, s.margin, s.available, s.positionQty,
             s.averagePrice, s.realizedPnL, s.unrealizedPnL, s.totalFees, s.stopPrice, s.targetPrice, s.lastMarkPrice};
         for (double value : values) {
             if (!std::isfinite(value)) { error = "checkpoint contains non-finite number"; return false; }
         }
-        if (s.schemaVersion != 2 || s.symbol != "BTCUSDT" || s.cash < 0.0 ||
+        if ((s.schemaVersion != 2 && s.schemaVersion != 3) || s.symbol != "BTCUSDT" ||
+            s.initialEquity <= 0.0 || s.cash < 0.0 ||
             s.equity < 0.0 || s.margin < 0.0 ||
             std::abs(s.available - (s.equity - s.margin)) > 1e-6 ||
             s.averagePrice < 0.0 || s.totalFees < 0.0 || s.lastEntrySignalTime < -1 || s.lastMarkTime < 0 ||
@@ -212,7 +222,7 @@ private:
                 return std::abs(actual - expected) > 1e-8 * (1.0 + std::abs(expected));
             };
             const double pnlReconciledEquity =
-                100.0 + s.realizedPnL + s.unrealizedPnL - s.totalFees;
+                s.initialEquity + s.realizedPnL + s.unrealizedPnL - s.totalFees;
             if (mismatch(s.equity, expectedEquity) ||
                 mismatch(s.margin, expectedMargin) ||
                 mismatch(s.unrealizedPnL, expectedUnrealized) ||
