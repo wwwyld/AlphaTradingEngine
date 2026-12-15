@@ -233,3 +233,18 @@ Group 11 starts from group 7 and changes one condition only: suppress Downtrend 
 
 
 Group 12/13 validation command is intentionally tied to the offline historical runner and will execute from repository-local archives; it does not download data during the test.
+
+
+### Group-11 cost-stress result
+
+Both Group-11 cost-stress replays and their 30-fold OOS runs passed.
+
+| Cost scenario | Full-history net return | 30-fold OOS net return |
+|---|---:|---:|
+| Base costs | +15.1922% | +15.1593% |
+| 1.5x taker fee + slippage | +1.07831% | +4.77152% |
+| 2.0x taker fee + slippage | -9.97146% | -7.68098% |
+
+Trade counts are unchanged within each replay (277 full-history, 209 OOS), confirming the cost changes did not alter signal routing. At 1.5x costs, the strategy retains only a thin full-history margin; at 2x it loses. The improvement over Group 7 is meaningful, but cost robustness is not yet strong enough for PAPER.
+
+The full-history calendar-year ledger is uneven: Group 11 net PnL was approximately -173 USDT in 2023 (only 3 trades), +449 USDT in 2024, +162 USDT in 2025, and +1,081 USDT in 2026. A material share of profit is concentrated in 2026, so the aggregate OOS result must not be interpreted as uniform performance across market conditions. Next isolate fee-only and slippage-only sensitivity at 1.5x to identify the dominant execution-cost exposure.
