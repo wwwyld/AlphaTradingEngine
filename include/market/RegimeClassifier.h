@@ -35,12 +35,20 @@ public:
     explicit RegimeClassifier(RegimeClassifierConfig config = {}) : config_(config) {}
 
     RegimeFeatures extract(const KlineSeries& series) const {
+        if (!series.isValid()) return {};
+        return extractAt(series, series.candles.size() - 1);
+    }
+
+    // Read a closed-candle prefix without constructing/copying a temporary
+    // KlineSeries. The caller must validate the source series once before replay.
+    RegimeFeatures extractAt(const KlineSeries& series, std::size_t last) const {
         RegimeFeatures f;
-        if (!series.isValid() || config_.fastPeriod == 0 ||
+        if (config_.fastPeriod == 0 ||
             config_.slowPeriod <= config_.fastPeriod ||
             config_.longPeriod <= config_.slowPeriod ||
             config_.atrPeriod == 0 || config_.structureLookback < 2 ||
-            series.candles.size() < config_.longPeriod + config_.atrPeriod + 2)
+            last >= series.candles.size() ||
+            last + 1 < config_.longPeriod + config_.atrPeriod + 2)
             return f;
 
         const auto emaAt = [&](std::size_t period, std::size_t end) {
@@ -50,7 +58,6 @@ public:
                 value = alpha * series.candles[i].close + (1.0 - alpha) * value;
             return value;
         };
-        const std::size_t last = series.candles.size() - 1;
         f.emaFast = emaAt(config_.fastPeriod, last);
         f.emaSlow = emaAt(config_.slowPeriod, last);
         f.emaLong = emaAt(config_.longPeriod, last);
@@ -94,8 +101,14 @@ public:
     }
 
     RegimeScores score(const KlineSeries& h1, const KlineSeries& h4) const {
-        auto primary = score(extract(h1));
-        const auto context = score(extract(h4));
+        if (!h1.isValid() || !h4.isValid()) return {};
+        return scoreAt(h1, h1.candles.size() - 1, h4, h4.candles.size() - 1);
+    }
+
+    RegimeScores scoreAt(const KlineSeries& h1, std::size_t h1Last,
+                         const KlineSeries& h4, std::size_t h4Last) const {
+        auto primary = score(extractAt(h1, h1Last));
+        const auto context = score(extractAt(h4, h4Last));
         const Regime broad = context.strongest();
         const Regime local = primary.strongest();
         if ((broad == Regime::Uptrend && local == Regime::Downtrend) ||
