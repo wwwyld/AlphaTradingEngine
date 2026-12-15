@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/download-btcusdt-history.yml
       - scripts/prepare_btcusdt_funding.py
+      - scripts/audit_btcusdt_funding_marks.py
       - include/research/OfflineBtcusdtBacktestRunner.h
   workflow_dispatch:
 
@@ -195,6 +196,67 @@ jobs:
             if (( size > 90000000 )); then echo "Oversized mark-price archive: $name"; exit 1; fi
             unzip -tq "$MARK/$name.zip"
           done < /tmp/mark-months.txt
+
+      - name: Fill mark-price archive gaps from official daily archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="data/historical/binance_um/BTCUSDT/markPriceKlines/1m"
+          python3 scripts/audit_btcusdt_funding_marks.py > /tmp/mark-gap-audit.txt
+          cat /tmp/mark-gap-audit.txt
+          grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}
+      - name: Commit verified data into repository
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/historical/binance_um/BTCUSDT
+          if git diff --cached --quiet; then
+            echo "No historical data changes to commit."
+          else
+            git commit -m "data: add verified three-year BTCUSDT 1m futures history"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+
+      - name: Build and execute offline historical backtest
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+          START_MS=$(python3 -c 'import json; print(json.load(open("data/historical/binance_um/BTCUSDT/derived-manifest.json"))["first_open_time_ms"])')
+          mkdir -p reports
+          ./build/binance_trader --backtest-btcusdt --start-ms="$START_MS" \
+            --cache-dir=data/historical/binance_um/BTCUSDT 2>&1 | tee reports/btcusdt-offline-backtest.txt
+
+      - name: Upload offline backtest report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: btcusdt-offline-backtest-report
+          path: reports/btcusdt-offline-backtest.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload data manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: btcusdt-1m-history-manifest
+          path: data/historical/binance_um/BTCUSDT/1m/manifest.json
+          if-no-files-found: warn
+          retention-days: 30
+ /tmp/mark-gap-audit.txt | while read -r day; do
+            name="BTCUSDT-1m-$day"
+            url="https://data.binance.vision/data/futures/um/daily/markPriceKlines/BTCUSDT/1m/$name.zip"
+            echo "Downloading official daily mark-price fallback: $name"
+            curl --fail --silent --show-error --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 120 "$url" -o "$ROOT/$name.zip"
+            curl --fail --silent --show-error --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 60 "$url.CHECKSUM" -o "$ROOT/$name.zip.CHECKSUM"
+            (cd "$ROOT" && sha256sum -c "$name.zip.CHECKSUM")
+            unzip -tq "$ROOT/$name.zip"
+          done
 
       - name: Normalize funding events with matching mark-price candles
         run: |
