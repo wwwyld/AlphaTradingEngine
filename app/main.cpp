@@ -37,8 +37,9 @@ int runHistoricalBacktest(std::int64_t startTimeMs, std::int64_t requestedEndTim
         std::cerr << "[FAIL] cannot obtain Binance futures server time\n";
         return 2;
     }
+    const std::int64_t exchangeServerTime = static_cast<std::int64_t>(*serverTime);
     const std::int64_t cutoff = requestedEndTimeMs > 0
-        ? std::min(*serverTime, requestedEndTimeMs) : *serverTime;
+        ? std::min(exchangeServerTime, requestedEndTimeMs) : exchangeServerTime;
     if (cutoff <= startTimeMs) {
         std::cerr << "[FAIL] end time must be later than start time\n";
         return 2;
