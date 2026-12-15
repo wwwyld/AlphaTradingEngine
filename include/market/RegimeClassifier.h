@@ -82,7 +82,9 @@ public:
         }
         const double netMove = std::abs(series.candles[last].close -
                                         series.candles[lookbackStart].close);
-        const double path = directional;
+        double path = 0.0;
+        for (std::size_t i = lookbackStart + 1; i <= last; ++i)
+            path += std::abs(series.candles[i].close - series.candles[i - 1].close);
         f.rangeEfficiency = path > 0.0 ? netMove / path : 0.0;
         f.structureDirection = series.candles[last].close >=
             series.candles[lookbackStart].close ? 1.0 : -1.0;
