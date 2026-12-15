@@ -2,6 +2,7 @@
 #include "account/AccountManager.h"
 #include "account/FillEvent.h"
 #include "account/FundingRate.h"
+#include "research/NetRiskReward.h"
 #include "execution/PaperBroker.h"
 #include "execution/PaperTradingSession.h"
 #include "core/PositionSizer.h"
@@ -321,6 +322,40 @@ int testFundingSettlementDirectionAndIdempotency() {
     return 0;
 }
 
+
+int testNetRiskRewardIncludesTradingCosts() {
+    research::NetRiskRewardInput input;
+    input.quantity = 0.01;
+    input.entryPrice = 50000.0;
+    input.stopPrice = 49000.0;
+    input.targetPrice = 52500.0;
+    input.takerFeeRate = 0.0005;
+    input.slippageBps = 2.0;
+    input.expectedFundingCashDelta = -2.0;
+    input.isLong = true;
+    const auto longResult = research::calculateNetRiskReward(input);
+    if (!longResult.valid || longResult.netRR <= 0.0) return 1;
+    if (!(longResult.netReward < longResult.grossReward)) return 2;
+    if (!(longResult.netRisk > longResult.grossRisk)) return 3;
+    if (research::calculateNetRiskReward(input, longResult.netRR + 0.01).meetsMinimum) return 4;
+    if (!research::calculateNetRiskReward(input, longResult.netRR - 0.01).meetsMinimum) return 5;
+
+    input.isLong = false;
+    input.entryPrice = 50000.0;
+    input.stopPrice = 51000.0;
+    input.targetPrice = 47500.0;
+    input.expectedFundingCashDelta = 2.0;
+    const auto shortResult = research::calculateNetRiskReward(input);
+    if (!shortResult.valid || shortResult.netRR <= 0.0) return 6;
+
+    input.expectedFundingCashDelta = -1e9;
+    if (research::calculateNetRiskReward(input).valid) return 7;
+    input.expectedFundingCashDelta = 0.0;
+    input.stopPrice = 50001.0;
+    if (research::calculateNetRiskReward(input).valid) return 8;
+    return 0;
+}
+
 }
 
 int main() {
@@ -375,6 +410,12 @@ int main() {
     if (sessionRestoreResult != 0) {
         std::cerr << "paper session restore test failed: " << sessionRestoreResult << '\n';
         return 90 + sessionRestoreResult;
+    }
+
+    const int netRrResult = testNetRiskRewardIncludesTradingCosts();
+    if (netRrResult != 0) {
+        std::cerr << "net RR cost model test failed: " << netRrResult << '\\n';
+        return 110 + netRrResult;
     }
 
     const int fundingResult = testFundingSettlementDirectionAndIdempotency();
