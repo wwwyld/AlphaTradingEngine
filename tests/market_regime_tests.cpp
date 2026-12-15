@@ -94,7 +94,9 @@ int testRouterAutomaticallyRequestsHandoff() {
     return 0;
 }
 int testExtremeFearDoesNotCreateCountertrendLong() {
-    market::AdaptiveStrategyRouter router;
+    market::RegimeStateMachineConfig config;
+    config.cooldownBars = 0;
+    market::AdaptiveStrategyRouter router(config);
     router.updateRegime(scores(market::Regime::Downtrend, 0.85), 1000);
     auto changed = router.updateRegime(scores(market::Regime::Downtrend, 0.86), 2000);
     if (!changed.changed || router.stateMachine().current() != market::Regime::Downtrend) return 1;
