@@ -36,6 +36,22 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build --parallel 2
+      - name: Diagnose Binance public API reachability
+        run: |
+          set +e
+          for endpoint in \
+            "https://fapi.binance.com/fapi/v1/time" \
+            "https://fapi1.binance.com/fapi/v1/time" \
+            "https://fapi2.binance.com/fapi/v1/time" \
+            "https://fapi3.binance.com/fapi/v1/time"; do
+            echo "===== $endpoint ====="
+            curl --silent --show-error --location --max-time 12 \
+              --output /tmp/binance-response.json \
+              --write-out "http_status=%{http_code} remote_ip=%{remote_ip} time_total=%{time_total}\\n" \
+              "$endpoint"
+            cat /tmp/binance-response.json 2>/dev/null || true
+            echo
+          done
       - name: Run real Binance BTCUSDT backtest
         run: |
           set -euo pipefail
