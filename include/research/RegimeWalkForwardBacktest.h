@@ -34,6 +34,7 @@ struct RegimeWalkForwardFold {
     double testFunding = 0.0;
     std::vector<RegimeBacktestTrade> testLedger;
     std::vector<market::Regime> testRegimes;
+    std::vector<RegimeTransitionEvent> testTransitionEvents;
 };
 
 struct RegimeWalkForwardResult {
@@ -188,6 +189,7 @@ public:
             fold.testFunding = p.totalFunding;
             fold.testLedger = p.ledger;
             fold.testRegimes = tested.regimes;
+            fold.testTransitionEvents = tested.transitionEvents;
             out.ledger.push_back(fold);
 
             equity = p.finalEquity;
