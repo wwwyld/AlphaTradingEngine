@@ -104,7 +104,7 @@ class OfflineBtcusdtBacktestRunner {
                                        const market::KlineSeries& bars) {
         std::ofstream out(file);
         if (!out) return false;
-        out << "period_type,period,trades,start_equity_usdt,end_equity_usdt,return_pct,gross_pnl_usdt,fees_usdt,funding_usdt,net_pnl_usdt,win_rate_pct,profit_factor,max_drawdown_pct\\n";
+        out << "period_type,period,trades,start_equity_usdt,end_equity_usdt,return_pct,gross_pnl_usdt,fees_usdt,funding_usdt,net_pnl_usdt,win_rate_pct,profit_factor,max_drawdown_pct\n";
         out << std::setprecision(12);
         std::vector<const RegimeBacktestTrade*> ordered;
         ordered.reserve(result.ledger.size());
@@ -143,7 +143,7 @@ class OfflineBtcusdtBacktestRunner {
                 << stats.startEquity << ',' << stats.endEquity << ','
                 << returnPct << ',' << stats.gross << ',' << stats.fees << ','
                 << stats.funding << ',' << stats.net << ',' << winRatePct << ','
-                << profitFactor << ',' << stats.maxDrawdown * 100.0 << '\\n';
+                << profitFactor << ',' << stats.maxDrawdown * 100.0 << '\n';
         };
         for (const auto& item : years) writeRow("year", std::to_string(item.first), item.second);
         for (const auto& item : quarters) writeRow("quarter", item.first, item.second);
