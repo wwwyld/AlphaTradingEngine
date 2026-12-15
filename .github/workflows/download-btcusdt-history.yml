@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: btcusdt-history-{{ github.ref {"}"}}
+  group: btcusdt-history-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
