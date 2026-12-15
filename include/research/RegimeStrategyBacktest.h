@@ -127,7 +127,6 @@ public:
                     rangeSignals[i] = BacktestSignal{};
                 }
             } else if (regimes[i] == market::Regime::Range) {
-            if (regimes[i] == market::Regime::Range) {
                 if (matrixDecision.allowEntry &&
                     matrixDecision.setup == market::MatrixSetup::RangeMeanReversion)
                     rangeSignals[i].riskMultiplier = matrixDecision.riskMultiplier;
