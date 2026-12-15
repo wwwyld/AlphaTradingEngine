@@ -18,6 +18,7 @@ namespace research {
 struct RegimeStrategyBacktestConfig {
     market::RegimeClassifierConfig classifier;
     market::RegimeStateMachineConfig stateMachine;
+    market::DecisionMatrixConfig decisionMatrix;
     TrendPullbackBreakoutConfig trend;
     RangeMeanReversionConfig range;
     RegimeBacktestConfig portfolio;
@@ -78,7 +79,7 @@ public:
         std::vector<market::Regime> regimes(m15.candles.size(), market::Regime::Unknown);
         market::RegimeStateMachine stateMachine(config.stateMachine);
         market::RegimeClassifier classifier(config.classifier);
-        market::MarketDecisionMatrix decisionMatrix;
+        market::MarketDecisionMatrix decisionMatrix(config.decisionMatrix);
         market::RegimeFeatures latestFeatures;
 
         std::size_t h1Index = 0;
