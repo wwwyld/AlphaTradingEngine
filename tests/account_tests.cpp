@@ -351,7 +351,7 @@ int testNetRiskRewardIncludesTradingCosts() {
     input.expectedFundingCashDelta = -1e9;
     if (research::calculateNetRiskReward(input).valid) return 7;
     input.expectedFundingCashDelta = 0.0;
-    input.stopPrice = 50001.0;
+    input.stopPrice = 49999.0;
     if (research::calculateNetRiskReward(input).valid) return 8;
     return 0;
 }
