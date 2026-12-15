@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Account.h"
+#include "FundingRate.h"
 #include "FillEvent.h"
 #include "PnLEngine.h"
 #include "PositionManager.h"
@@ -59,10 +60,12 @@ public:
                       const Position& restoredPosition,
                       double realizedPnL,
                       double unrealizedPnL,
-                      double totalFees)
+                      double totalFees,
+                      double totalFundingCashImpact = 0.0,
+                      std::int64_t lastProcessedFundingTimeMs = 0)
     {
         const double accountValues[] = {restoredAccount.cash, restoredAccount.equity,
-            restoredAccount.margin, restoredAccount.available, realizedPnL, unrealizedPnL, totalFees};
+            restoredAccount.margin, restoredAccount.available, realizedPnL, unrealizedPnL, totalFees, totalFundingCashImpact};
         for (double value : accountValues) if (!std::isfinite(value)) return false;
         if (restoredAccount.cash < 0.0 || restoredAccount.equity < 0.0 ||
             restoredAccount.margin < 0.0 ||
@@ -73,12 +76,47 @@ public:
             (std::abs(restoredPosition.quantity) > 1e-12 && restoredPosition.averagePrice <= 0.0))
             return false;
 
+        if (!fundingGuard_.restore(lastProcessedFundingTimeMs, totalFundingCashImpact)) return false;
         account_ = restoredAccount;
         positionManager_.restore(restoredPosition);
         pnlEngine_.realizedPnL = realizedPnL;
         pnlEngine_.unrealizedPnL = unrealizedPnL;
         pnlEngine_.totalFees = totalFees;
+        totalFundingCashImpact_ = totalFundingCashImpact;
         return true;
+    }
+
+    double totalFundingCashImpact() const { return totalFundingCashImpact_; }
+    std::int64_t lastProcessedFundingTimeMs() const { return fundingGuard_.lastProcessedFundingTimeMs(); }
+
+    FundingSettlementResult settleFunding(double signedPositionQty, double markPrice,
+                                           double fundingRate, std::int64_t fundingTimeMs)
+    {
+        FundingSettlementResult rejected;
+        rejected.fundingRate = fundingRate;
+        rejected.fundingTimeMs = fundingTimeMs;
+        if (!std::isfinite(signedPositionQty) || !std::isfinite(markPrice) ||
+            !std::isfinite(fundingRate) || markPrice <= 0.0 || fundingTimeMs <= 0) {
+            rejected.reason = "invalid funding inputs or flat position";
+            return rejected;
+        }
+        const double cashDelta = -signedPositionQty * markPrice * fundingRate;
+        if (!std::isfinite(cashDelta) || !std::isfinite(account_.cash + cashDelta) ||
+            !std::isfinite(account_.equity + cashDelta) ||
+            !std::isfinite(account_.available + cashDelta) ||
+            !std::isfinite(totalFundingCashImpact_ + cashDelta) ||
+            account_.cash + cashDelta < 0.0 || account_.equity + cashDelta < 0.0) {
+            rejected.reason = "funding cash booking would violate account balance";
+            return rejected;
+        }
+        auto result = fundingGuard_.settle(signedPositionQty, markPrice, fundingRate, fundingTimeMs);
+        if (!result.applied) return result;
+        if (!applyFundingCashDelta(result.cashDelta)) {
+            // Preflight above makes this unreachable absent concurrent mutation.
+            rejected.reason = "funding cash booking failed after settlement validation";
+            return rejected;
+        }
+        return result;
     }
 
     const Account& account() const { return account_; }
@@ -86,9 +124,28 @@ public:
     const PnLEngine& pnl() const { return pnlEngine_; }
 
 private:
+    bool applyFundingCashDelta(double cashDelta)
+    {
+        if (!std::isfinite(cashDelta)) return false;
+        const double nextCash = account_.cash + cashDelta;
+        const double nextEquity = account_.equity + cashDelta;
+        const double nextAvailable = account_.available + cashDelta;
+        const double nextFundingImpact = totalFundingCashImpact_ + cashDelta;
+        if (!std::isfinite(nextCash) || !std::isfinite(nextEquity) ||
+            !std::isfinite(nextAvailable) || !std::isfinite(nextFundingImpact) ||
+            nextCash < 0.0 || nextEquity < 0.0) return false;
+        account_.cash = nextCash;
+        account_.equity = nextEquity;
+        account_.available = nextAvailable;
+        totalFundingCashImpact_ = nextFundingImpact;
+        return true;
+    }
+
     Account account_;
     PositionManager positionManager_;
     PnLEngine pnlEngine_;
+    double totalFundingCashImpact_ = 0.0;
+    FundingSettlementGuard fundingGuard_;
 };
 
 }

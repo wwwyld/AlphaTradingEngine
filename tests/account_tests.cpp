@@ -1,12 +1,15 @@
 #include "account/AccountEventHandler.h"
 #include "account/AccountManager.h"
 #include "account/FillEvent.h"
+#include "account/FundingRate.h"
+#include "research/NetRiskReward.h"
 #include "execution/PaperBroker.h"
 #include "execution/PaperTradingSession.h"
 #include "core/PositionSizer.h"
 
 #include <cmath>
 #include <iostream>
+#include <limits>
 
 namespace {
 
@@ -289,6 +292,136 @@ int testPositionSizerRejectsInvalidStopsAndInputs() {
     return 0;
 }
 
+
+int testFundingSettlementDirectionAndIdempotency() {
+    account::FundingSettlementGuard longGuard;
+    const auto longPayment = longGuard.settle(0.01, 50000.0, 0.01, 1000);
+    if (!longPayment.applied || !closeTo(longPayment.cashDelta, -5.0)) return 1;
+    if (!closeTo(longGuard.totalFundingPaid(), -5.0)) return 2;
+
+    const auto duplicate = longGuard.settle(0.01, 50000.0, 0.01, 1000);
+    if (duplicate.applied || duplicate.reason != std::string("funding event already processed or out of order")) return 3;
+    const auto older = longGuard.settle(0.01, 50000.0, 0.01, 900);
+    if (older.applied) return 4;
+
+    account::FundingSettlementGuard shortGuard;
+    const auto shortReceipt = shortGuard.settle(-0.01, 50000.0, 0.01, 1000);
+    if (!shortReceipt.applied || !closeTo(shortReceipt.cashDelta, 5.0)) return 5;
+
+    account::FundingSettlementGuard negativeRateGuard;
+    const auto negativeRateReceipt = negativeRateGuard.settle(0.01, 50000.0, -0.002, 1000);
+    if (!negativeRateReceipt.applied || !closeTo(negativeRateReceipt.cashDelta, 1.0)) return 6;
+
+    account::FundingSettlementGuard restored;
+    if (!restored.restore(longGuard.lastProcessedFundingTimeMs(), longGuard.totalFundingPaid())) return 7;
+    const auto replayAfterRestore = restored.settle(0.01, 50000.0, 0.01, 1000);
+    if (replayAfterRestore.applied) return 8;
+
+    account::FundingSettlementGuard flatGuard;
+    const auto flatEvent = flatGuard.settle(0.0, 50000.0, 0.01, 1000);
+    if (!flatEvent.applied || !closeTo(flatEvent.cashDelta, 0.0) ||
+        flatGuard.lastProcessedFundingTimeMs() != 1000) return 9;
+    if (flatGuard.settle(0.01, 0.0, 0.01, 1000).applied) return 10;
+    return 0;
+}
+
+
+int testNetRiskRewardIncludesTradingCosts() {
+    research::NetRiskRewardInput input;
+    input.quantity = 0.01;
+    input.entryPrice = 50000.0;
+    input.stopPrice = 49000.0;
+    input.targetPrice = 52500.0;
+    input.takerFeeRate = 0.0005;
+    input.slippageBps = 2.0;
+    input.expectedFundingCashDelta = -2.0;
+    input.isLong = true;
+    const auto longResult = research::calculateNetRiskReward(input);
+    if (!longResult.valid || longResult.netRR <= 0.0) return 1;
+    if (!(longResult.netReward < longResult.grossReward)) return 2;
+    if (!(longResult.netRisk > longResult.grossRisk)) return 3;
+    if (research::calculateNetRiskReward(input, longResult.netRR + 0.01).meetsMinimum) return 4;
+    if (!research::calculateNetRiskReward(input, longResult.netRR - 0.01).meetsMinimum) return 5;
+
+    input.usePathSpecificFunding = true;
+    input.expectedFundingCashDeltaToTarget = -3.0;
+    input.expectedFundingCashDeltaToStop = -4.0;
+    const auto pathSpecific = research::calculateNetRiskReward(input);
+    if (!pathSpecific.valid || !(pathSpecific.netReward < longResult.netReward) ||
+        !(pathSpecific.netRisk > longResult.netRisk)) return 6;
+    input.usePathSpecificFunding = false;
+    input.isLong = false;
+    input.entryPrice = 50000.0;
+    input.stopPrice = 51000.0;
+    input.targetPrice = 47500.0;
+    input.expectedFundingCashDelta = 2.0;
+    const auto shortResult = research::calculateNetRiskReward(input);
+    if (!shortResult.valid || shortResult.netRR <= 0.0) return 6;
+
+    input.expectedFundingCashDelta = -1e9;
+    if (research::calculateNetRiskReward(input).valid) return 7;
+    input.expectedFundingCashDelta = 0.0;
+    input.stopPrice = 49999.0;
+    if (research::calculateNetRiskReward(input).valid) return 8;
+    return 0;
+}
+
+
+int testAccountManagerFundingSettlement() {
+    account::AccountManager manager(10000.0);
+    const auto first = manager.settleFunding(0.01, 50000.0, 0.0001, 1710000000000LL);
+    if (!first.applied || !closeTo(first.cashDelta, -0.05) ||
+        !closeTo(manager.account().cash, 9999.95) ||
+        !closeTo(manager.totalFundingCashImpact(), -0.05) ||
+        manager.lastProcessedFundingTimeMs() != 1710000000000LL) return 1;
+    const auto duplicate = manager.settleFunding(0.01, 50000.0, 0.0001, 1710000000000LL);
+    if (duplicate.applied || !closeTo(manager.account().cash, 9999.95)) return 2;
+    const auto stale = manager.settleFunding(0.01, 50000.0, 0.0001, 1709999999999LL);
+    if (stale.applied) return 3;
+
+    account::Account restoredAccount = manager.account();
+    account::Position flatPosition;
+    account::AccountManager restored(1.0);
+    if (!restored.restoreState(restoredAccount, flatPosition, 0.0, 0.0, 0.0,
+                               manager.totalFundingCashImpact(), manager.lastProcessedFundingTimeMs())) return 4;
+    if (restored.settleFunding(0.01, 50000.0, 0.0001, 1710000000000LL).applied) return 5;
+    if (!closeTo(restored.account().cash, 9999.95)) return 6;
+
+    account::AccountManager shortManager(10000.0);
+    const auto shortFunding = shortManager.settleFunding(-0.01, 50000.0, 0.0001, 1710000000000LL);
+    if (!shortFunding.applied || !closeTo(shortFunding.cashDelta, 0.05) ||
+        !closeTo(shortManager.account().cash, 10000.05)) return 7;
+    return 0;
+}
+
+int testFundingCashBooking() {
+    account::AccountManager manager(10000.0);
+    const auto debit = manager.settleFunding(0.01, 50000.0, 0.01, 1000);
+    if (!debit.applied || !closeTo(debit.cashDelta, -5.0)) return 1;
+    if (!closeTo(manager.account().cash, 9995.0) ||
+        !closeTo(manager.account().equity, 9995.0) ||
+        !closeTo(manager.account().available, 9995.0) ||
+        !closeTo(manager.totalFundingCashImpact(), -5.0)) return 2;
+    const auto credit = manager.settleFunding(-0.01, 50000.0, 0.004, 2000);
+    if (!credit.applied || !closeTo(credit.cashDelta, 2.0)) return 3;
+    if (!closeTo(manager.account().cash, 9997.0) ||
+        !closeTo(manager.totalFundingCashImpact(), -3.0)) return 4;
+
+    account::AccountManager insolvent(10000.0);
+    const auto rejected = insolvent.settleFunding(1.0, 50000.0, 0.3, 1000);
+    if (rejected.applied || insolvent.lastProcessedFundingTimeMs() != 0 ||
+        !closeTo(insolvent.account().cash, 10000.0)) return 5;
+    const auto invalid = insolvent.settleFunding(0.01, 50000.0,
+        std::numeric_limits<double>::quiet_NaN(), 1000);
+    if (invalid.applied || insolvent.lastProcessedFundingTimeMs() != 0) return 6;
+
+    account::AccountManager flat(10000.0);
+    const auto noPosition = flat.settleFunding(0.0, 50000.0, 0.01, 1000);
+    if (!noPosition.applied || !closeTo(noPosition.cashDelta, 0.0) ||
+        flat.lastProcessedFundingTimeMs() != 1000 || !closeTo(flat.account().cash, 10000.0)) return 7;
+    return 0;
+}
+
 }
 
 int main() {
@@ -343,6 +476,24 @@ int main() {
     if (sessionRestoreResult != 0) {
         std::cerr << "paper session restore test failed: " << sessionRestoreResult << '\n';
         return 90 + sessionRestoreResult;
+    }
+
+    const int fundingCashResult = testFundingCashBooking();
+    if (fundingCashResult != 0) {
+        std::cerr << "funding cash booking test failed: " << fundingCashResult << '\n';
+        return 120 + fundingCashResult;
+    }
+
+    const int netRrResult = testNetRiskRewardIncludesTradingCosts();
+    if (netRrResult != 0) {
+        std::cerr << "net RR cost model test failed: " << netRrResult << '\n';
+        return 110 + netRrResult;
+    }
+
+    const int fundingResult = testFundingSettlementDirectionAndIdempotency();
+    if (fundingResult != 0) {
+        std::cerr << "funding settlement test failed: " << fundingResult << '\n';
+        return 100 + fundingResult;
     }
 
     const int sizingResult = testOnePercentRiskAndOneXLeverage();

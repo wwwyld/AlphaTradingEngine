@@ -20,17 +20,20 @@ namespace execution {
 // Versioned, checksummed checkpoint for the PAPER account and strategy guard state.
 // This store is deliberately independent of live-exchange credentials and APIs.
 struct PaperAccountCheckpoint {
-    int schemaVersion = 2;
+    int schemaVersion = 4;
     std::string symbol = "BTCUSDT";
-    double cash = 100.0;
-    double equity = 100.0;
+    double initialEquity = 10000.0;
+    double cash = 10000.0;
+    double equity = 10000.0;
     double margin = 0.0;
-    double available = 100.0;
+    double available = 10000.0;
     double positionQty = 0.0;
     double averagePrice = 0.0;
     double realizedPnL = 0.0;
     double unrealizedPnL = 0.0;
     double totalFees = 0.0;
+    double totalFundingCashImpact = 0.0;
+    std::int64_t lastProcessedFundingTimeMs = 0;
     bool protectionActive = false;
     double stopPrice = 0.0;
     double targetPrice = 0.0;
@@ -127,11 +130,14 @@ private:
         std::ostringstream out;
         out << std::setprecision(17)
             << "PAPER_ACCOUNT_STATE," << s.schemaVersion << "\n"
-            << "SYMBOL," << s.symbol << "\n"
-            << "ACCOUNT," << s.cash << "," << s.equity << "," << s.margin << "," << s.available << "\n"
+            << "SYMBOL," << s.symbol << "\n";
+        if (s.schemaVersion >= 3) out << "INITIAL_EQUITY," << s.initialEquity << "\n";
+        out << "ACCOUNT," << s.cash << "," << s.equity << "," << s.margin << "," << s.available << "\n"
             << "POSITION," << s.positionQty << "," << s.averagePrice << "\n"
-            << "PNL," << s.realizedPnL << "," << s.unrealizedPnL << "," << s.totalFees << "\n"
-            << "PROTECTION," << (s.protectionActive ? 1 : 0) << "," << s.stopPrice << "," << s.targetPrice << "\n"
+            << "PNL," << s.realizedPnL << "," << s.unrealizedPnL << "," << s.totalFees << "\n";
+        if (s.schemaVersion >= 4)
+            out << "FUNDING," << s.totalFundingCashImpact << "," << s.lastProcessedFundingTimeMs << "\n";
+        out << "PROTECTION," << (s.protectionActive ? 1 : 0) << "," << s.stopPrice << "," << s.targetPrice << "\n"
             << "GUARDS," << s.lastEntrySignalTime << "," << s.lastMarkTime << "\n"
             << "MARK," << s.lastMarkPrice << "\n";
         return out.str();
@@ -150,6 +156,8 @@ private:
                     row >> s.schemaVersion; seen |= 1;
                 } else if (tag == "SYMBOL") {
                     std::getline(row, s.symbol); seen |= 2;
+                } else if (tag == "INITIAL_EQUITY") {
+                    row >> s.initialEquity; if (!row) throw 1; seen |= 256;
                 } else if (tag == "ACCOUNT") {
                     char comma;
                     row >> s.cash >> comma >> s.equity >> comma >> s.margin >> comma >> s.available;
@@ -160,6 +168,9 @@ private:
                 } else if (tag == "PNL") {
                     char comma; row >> s.realizedPnL >> comma >> s.unrealizedPnL >> comma >> s.totalFees;
                     if (!row || comma != ',') throw 1; seen |= 16;
+                } else if (tag == "FUNDING") {
+                    char comma; row >> s.totalFundingCashImpact >> comma >> s.lastProcessedFundingTimeMs;
+                    if (!row || comma != ',') throw 1; seen |= 512;
                 } else if (tag == "PROTECTION") {
                     int active; char comma; row >> active >> comma >> s.stopPrice >> comma >> s.targetPrice;
                     if (!row || comma != ',' || (active != 0 && active != 1)) throw 1;
@@ -179,20 +190,28 @@ private:
             error = "malformed checkpoint record";
             return false;
         }
-        if (seen != 255) { error = "checkpoint is missing required records"; return false; }
+        if (s.schemaVersion == 2 && (seen & 255) == 255 && (seen & 256) == 0) {
+            // Legacy v2 checkpoints used a 100 USDT initial-equity baseline.
+            s.initialEquity = 100.0;
+        }
+        const int required = s.schemaVersion == 2 ? 255 : (s.schemaVersion == 3 ? 511 : 1023);
+        if ((seen & required) != required || (seen & ~required) != 0) {
+            error = "checkpoint is missing required records"; return false;
+        }
         return true;
     }
 
     static bool valid(const PaperAccountCheckpoint& s, std::string& error) {
-        const double values[] = {s.cash, s.equity, s.margin, s.available, s.positionQty,
-            s.averagePrice, s.realizedPnL, s.unrealizedPnL, s.totalFees, s.stopPrice, s.targetPrice, s.lastMarkPrice};
+        const double values[] = {s.initialEquity, s.cash, s.equity, s.margin, s.available, s.positionQty,
+            s.averagePrice, s.realizedPnL, s.unrealizedPnL, s.totalFees, s.totalFundingCashImpact, s.stopPrice, s.targetPrice, s.lastMarkPrice};
         for (double value : values) {
             if (!std::isfinite(value)) { error = "checkpoint contains non-finite number"; return false; }
         }
-        if (s.schemaVersion != 2 || s.symbol != "BTCUSDT" || s.cash < 0.0 ||
+        if ((s.schemaVersion != 2 && s.schemaVersion != 3 && s.schemaVersion != 4) || s.symbol != "BTCUSDT" ||
+            s.initialEquity <= 0.0 || s.cash < 0.0 ||
             s.equity < 0.0 || s.margin < 0.0 ||
             std::abs(s.available - (s.equity - s.margin)) > 1e-6 ||
-            s.averagePrice < 0.0 || s.totalFees < 0.0 || s.lastEntrySignalTime < -1 || s.lastMarkTime < 0 ||
+            s.averagePrice < 0.0 || s.totalFees < 0.0 || s.lastProcessedFundingTimeMs < 0 || s.lastEntrySignalTime < -1 || s.lastMarkTime < 0 ||
             (s.lastMarkTime > 0 && s.lastMarkPrice <= 0.0) ||
             (std::abs(s.positionQty) < 1e-12 && s.protectionActive) ||
             (std::abs(s.positionQty) >= 1e-12 &&
@@ -212,7 +231,7 @@ private:
                 return std::abs(actual - expected) > 1e-8 * (1.0 + std::abs(expected));
             };
             const double pnlReconciledEquity =
-                100.0 + s.realizedPnL + s.unrealizedPnL - s.totalFees;
+                s.initialEquity + s.realizedPnL + s.unrealizedPnL - s.totalFees + s.totalFundingCashImpact;
             if (mismatch(s.equity, expectedEquity) ||
                 mismatch(s.margin, expectedMargin) ||
                 mismatch(s.unrealizedPnL, expectedUnrealized) ||

@@ -43,6 +43,7 @@ add_executable(ai_foundation_tests
   tests/ai_foundation_tests.cpp
   src/organization/TaskScheduler.cpp
   src/research/TrendPullbackBreakoutStrategy.cpp
+  src/research/RangeMeanReversionStrategy.cpp
   src/core/Execution.cpp
 )
 target_include_directories(ai_foundation_tests PRIVATE include)
@@ -53,6 +54,7 @@ add_executable(account_tests
   src/core/EventBus.cpp
   src/core/Execution.cpp
   src/research/TrendPullbackBreakoutStrategy.cpp
+  src/research/RangeMeanReversionStrategy.cpp
 )
 target_include_directories(account_tests PRIVATE include)
 add_test(NAME account_tests COMMAND account_tests)
@@ -63,3 +65,27 @@ add_test(NAME execution_tests COMMAND execution_tests)
 
 # WebSocket parser tests are temporarily excluded from the MVP CI gate.
 # The REST-based PAPER runtime does not depend on this experimental path.
+
+add_executable(market_regime_tests tests/market_regime_tests.cpp)
+target_include_directories(market_regime_tests PRIVATE include)
+add_test(NAME market_regime_tests COMMAND market_regime_tests)
+
+add_executable(range_strategy_tests
+  tests/range_strategy_tests.cpp
+  src/research/RangeMeanReversionStrategy.cpp
+)
+target_include_directories(range_strategy_tests PRIVATE include)
+add_test(NAME range_strategy_tests COMMAND range_strategy_tests)
+
+add_executable(strategy_handoff_integration_tests
+  tests/strategy_handoff_integration_tests.cpp
+  src/core/Execution.cpp
+)
+target_include_directories(strategy_handoff_integration_tests PRIVATE include)
+add_test(NAME strategy_handoff_integration_tests COMMAND strategy_handoff_integration_tests)
+
+add_executable(regime_portfolio_backtest_tests
+  tests/regime_portfolio_backtest_tests.cpp
+)
+target_include_directories(regime_portfolio_backtest_tests PRIVATE include)
+add_test(NAME regime_portfolio_backtest_tests COMMAND regime_portfolio_backtest_tests)

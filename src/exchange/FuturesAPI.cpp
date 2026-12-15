@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <regex>
 #include <vector>
 
 FuturesAPI::FuturesAPI(std::string apiKey, std::string secretKey)
@@ -36,6 +37,58 @@ std::string FuturesAPI::getMarkPriceRaw(const std::string& symbol) const {
         if (!std::isalnum(ch)) return {};
     }
     return HttpClient::get("https://fapi.binance.com/fapi/v1/premiumIndex?symbol=" + symbol);
+}
+
+std::string FuturesAPI::getFundingRateHistoryRaw(const std::string& symbol,
+                                                        std::int64_t startTimeMs,
+                                                        std::int64_t endTimeMs,
+                                                        int limit) const {
+    if (symbol.empty() || limit < 1 || limit > 1000 ||
+        startTimeMs < 0 || endTimeMs < 0 ||
+        (startTimeMs > 0 && endTimeMs > 0 && startTimeMs > endTimeMs)) return {};
+    for (const unsigned char ch : symbol) {
+        if (!std::isalnum(ch)) return {};
+    }
+
+    std::string url = "https://fapi.binance.com/fapi/v1/fundingRate?symbol=" + symbol;
+    if (startTimeMs > 0) url += "&startTime=" + std::to_string(startTimeMs);
+    if (endTimeMs > 0) url += "&endTime=" + std::to_string(endTimeMs);
+    url += "&limit=" + std::to_string(limit);
+    return HttpClient::get(url);
+}
+
+std::vector<FundingRateEvent> FuturesAPI::parseFundingRateHistory(
+    const std::string& raw, const std::string& expectedSymbol) {
+    std::vector<FundingRateEvent> events;
+    if (raw.empty() || expectedSymbol.empty() || raw.find("\"error\"") != std::string::npos) return events;
+    const std::regex objectPattern(R"(\{[^{}]*\})");
+    const auto parseNumeric = [](const std::string& object, const std::string& key) -> std::optional<double> {
+        if (const auto text = SimpleJson::extractString(object, key)) {
+            try { const double value = std::stod(*text); if (std::isfinite(value)) return value; }
+            catch (...) { return std::nullopt; }
+        }
+        if (const auto value = SimpleJson::extractDouble(object, key)) {
+            if (std::isfinite(*value)) return *value;
+        }
+        return std::nullopt;
+    };
+    for (std::sregex_iterator it(raw.begin(), raw.end(), objectPattern), end; it != end; ++it) {
+        const std::string object = it->str();
+        const auto symbol = SimpleJson::extractString(object, "symbol");
+        const auto time = SimpleJson::extractInt64(object, "fundingTime");
+        const auto rate = parseNumeric(object, "fundingRate");
+        const auto mark = parseNumeric(object, "markPrice");
+        if (!symbol || *symbol != expectedSymbol || !time || *time <= 0 ||
+            !rate || !mark || *mark <= 0.0) continue;
+        events.push_back({*symbol, *time, *rate, *mark});
+    }
+    std::sort(events.begin(), events.end(), [](const FundingRateEvent& a, const FundingRateEvent& b) {
+        return a.fundingTimeMs < b.fundingTimeMs;
+    });
+    events.erase(std::unique(events.begin(), events.end(), [](const FundingRateEvent& a, const FundingRateEvent& b) {
+        return a.fundingTimeMs == b.fundingTimeMs;
+    }), events.end());
+    return events;
 }
 
 std::optional<double> FuturesAPI::parseMarkPrice(const std::string& raw) {

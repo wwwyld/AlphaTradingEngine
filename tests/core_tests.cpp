@@ -367,6 +367,17 @@ int testExchangeSymbolFiltersAndMarkPrice() {
     return 0;
 }
 
+int testFundingRateHistoryParsing() {
+    const std::string raw = R"([{"symbol":"BTCUSDT","fundingTime":1710000000000,"fundingRate":"0.0001","markPrice":"50000.0"},{"symbol":"ETHUSDT","fundingTime":1710000000000,"fundingRate":"0.0002","markPrice":"3000"},{"symbol":"BTCUSDT","fundingTime":1710000000000,"fundingRate":"0.0001","markPrice":"50000.0"},{"symbol":"BTCUSDT","fundingTime":1710000288000,"fundingRate":"-0.0002","markPrice":"50100.0"}])";
+    const auto events = FuturesAPI::parseFundingRateHistory(raw, "BTCUSDT");
+    if (events.size() != 2) return 1;
+    if (events[0].fundingTimeMs != 1710000000000LL || std::fabs(events[0].fundingRate - 0.0001) > 1e-12 ||
+        std::fabs(events[0].markPrice - 50000.0) > 1e-9) return 2;
+    if (events[1].fundingTimeMs <= events[0].fundingTimeMs || events[1].fundingRate >= 0.0) return 3;
+    if (!FuturesAPI::parseFundingRateHistory(R"({"code":-1121,"msg":"bad symbol"})", "BTCUSDT").empty()) return 4;
+    return 0;
+}
+
 int testExchangeReportParsing() {
     FuturesAPI api("k", "s");
     const std::string raw = R"({"orderId":42,"symbol":"BTCUSDT","side":"BUY","executedQty":"0.250","avgPrice":"65010.5","status":"PARTIALLY_FILLED"})";
@@ -482,6 +493,10 @@ int main() {
     }
     if (int rc = testExchangeSymbolFiltersAndMarkPrice(); rc != 0) {
         std::cerr << "testExchangeSymbolFiltersAndMarkPrice failed: " << rc << "\n";
+        return rc;
+    }
+    if (int rc = testFundingRateHistoryParsing(); rc != 0) {
+        std::cerr << "testFundingRateHistoryParsing failed: " << rc << "\\n";
         return rc;
     }
     if (int rc = testExchangeReportParsing(); rc != 0) {

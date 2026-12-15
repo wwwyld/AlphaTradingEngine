@@ -1,0 +1,95 @@
+#include "research/RegimePortfolioBacktest.h"
+
+#include <cmath>
+#include <iostream>
+#include <vector>
+
+namespace {
+market::KlineSeries makeBars(const std::vector<market::Candle>& candles) {
+    return {"BTCUSDT", "15m", candles};
+}
+bool near(double a, double b, double tolerance = 1e-7) {
+    return std::abs(a - b) <= tolerance;
+}
+}
+
+int main() {
+    const auto bars = makeBars({
+        {0, 899999, 100.0, 101.0, 99.0, 100.0, 10.0},
+        {900000, 1799999, 100.0, 103.0, 98.0, 102.0, 10.0},
+        {1800000, 2699999, 101.0, 111.0, 100.0, 110.0, 10.0},
+        {2700000, 3599999, 110.0, 111.0, 109.0, 110.0, 10.0}
+    });
+    std::vector<market::Regime> regimes(4, market::Regime::Uptrend);
+    std::vector<research::BacktestSignal> up(4), down(4), range(4);
+    up[0] = {research::TradeSide::Long, 95.0, 110.0, true};
+    const std::vector<research::FundingEvent> funding{{1200000, 100.0, 0.001}};
+    research::RegimeBacktestConfig config;
+    config.initialEquity = 10000.0;
+    config.riskFraction = 0.01;
+    config.maxLeverage = 1.0;
+    config.takerFeeRate = 0.0005;
+    config.slippageBps = 2.0;
+
+    const auto result = research::RegimePortfolioBacktest{}.run(
+        bars, regimes, up, down, range, funding, config);
+    if (!result.valid || result.trades != 1 || result.targetExits != 1 ||
+        result.stopExits != 0 || result.ledger.size() != 1) {
+        std::cerr << "basic regime portfolio backtest failed\n";
+        return 1;
+    }
+    const auto& trade = result.ledger.front();
+    if (trade.side != research::TradeSide::Long ||
+        trade.regime != market::Regime::Uptrend ||
+        trade.entryBar != 1 || trade.exitBar != 2 ||
+        !near(trade.quantity, 20.0) || trade.funding >= 0.0 ||
+        trade.fees <= 0.0 || trade.netPnl <= 0.0) {
+        std::cerr << "trade ledger/cost accounting failed\n";
+        return 2;
+    }
+    if (!near(result.totalFunding, trade.funding) ||
+        !near(result.finalEquity,
+              config.initialEquity + trade.grossPnl - trade.fees + trade.funding, 1e-6) ||
+        !near(result.totalReturn, result.finalEquity / config.initialEquity - 1.0)) {
+        std::cerr << "equity reconciliation failed\n";
+        return 3;
+    }
+
+    // When both stop and target are inside one OHLC candle, stop wins.
+    auto ambiguousBars = makeBars({
+        {0, 899999, 100.0, 101.0, 99.0, 100.0, 10.0},
+        {900000, 1799999, 100.0, 103.0, 98.0, 102.0, 10.0},
+        {1800000, 2699999, 100.0, 111.0, 94.0, 105.0, 10.0},
+        {2700000, 3599999, 105.0, 106.0, 104.0, 105.0, 10.0}
+    });
+    const auto conservative = research::RegimePortfolioBacktest{}.run(
+        ambiguousBars, regimes, up, down, range, {}, config);
+    if (!conservative.valid || conservative.trades != 1 ||
+        conservative.stopExits != 1 || conservative.targetExits != 0 ||
+        conservative.ledger.front().netPnl >= 0.0) {
+        std::cerr << "conservative intrabar stop precedence failed\n";
+        return 4;
+    }
+
+    auto badFunding = funding;
+    badFunding.push_back({1100000, 100.0, 0.001});
+    const auto rejected = research::RegimePortfolioBacktest{}.run(
+        bars, regimes, up, down, range, badFunding, config);
+    if (rejected.valid) {
+        std::cerr << "unordered funding events should be rejected\n";
+        return 5;
+    }
+
+    // The signal on the final candle has no next candle and must not be filled.
+    std::vector<research::BacktestSignal> lastSignal(4);
+    lastSignal[3] = {research::TradeSide::Long, 95.0, 110.0, true};
+    const auto noLookahead = research::RegimePortfolioBacktest{}.run(
+        bars, regimes, lastSignal, down, range, {}, config);
+    if (!noLookahead.valid || noLookahead.trades != 0) {
+        std::cerr << "last-bar look-ahead prevention failed\n";
+        return 6;
+    }
+
+    std::cout << "regime portfolio backtest tests passed\n";
+    return 0;
+}

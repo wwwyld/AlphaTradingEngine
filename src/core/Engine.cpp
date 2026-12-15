@@ -37,7 +37,7 @@ Engine::Engine(std::string profile, RunMode runMode)
                  ReplayGuard("runtime/replay_guard.log"),
                  [this](const std::string& key) { return futuresApi.keepAliveListenKey(key); },
                  [this]() { return futuresApi.startUserDataStream(); }),
-      accountManager(100.0),
+      accountManager(10000.0),
       accountEventHandler(eventBus, accountManager) {}
 
 bool Engine::checkIdempotency(const std::string& clientOrderId) {
@@ -123,7 +123,8 @@ void Engine::runPaperMarketData()
         restoredPosition.averagePrice = checkpoint.averagePrice;
         restoredPosition.unrealizedPnL = checkpoint.unrealizedPnL;
         if (!accountManager.restoreState(restoredAccount, restoredPosition,
-                checkpoint.realizedPnL, checkpoint.unrealizedPnL, checkpoint.totalFees)) {
+                checkpoint.realizedPnL, checkpoint.unrealizedPnL, checkpoint.totalFees,
+                checkpoint.totalFundingCashImpact, checkpoint.lastProcessedFundingTimeMs)) {
             eventBus.publish({EventType::RISK, "BTCUSDT",
                               "PAPER_START_BLOCKED|reason=account_checkpoint_restore_rejected",
                               0.0, checkpoint.positionQty, startupTimestamp});
@@ -140,6 +141,7 @@ void Engine::runPaperMarketData()
     ::execution::PaperSessionConfig config;
     config.sizing.riskFraction = 0.01;
     config.sizing.maxLeverage = 1.0;
+    config.strategy.rewardRisk = 2.5;
     config.sizing.quantityStep = filters.quantityStep;
     config.sizing.minQuantity = filters.minQuantity;
 
@@ -169,12 +171,36 @@ void Engine::runPaperMarketData()
 
     exchange::BinanceMarketDataFeed feed(futuresApi);
     eventBus.publish({EventType::DECISION, "BTCUSDT",
-                      "PAPER_PUBLIC_MARKET_DATA_STARTED|intervals=15m,1h,4h|risk=1%|max_leverage=1x",
+                      "PAPER_PUBLIC_MARKET_DATA_STARTED|intervals=15m,1h,4h|equity=10000USDT|risk=1%|rr=2.5|max_leverage=1x",
                       0.0, 0.0, startupTimestamp});
 
     paperStopRequested = 0;
     const auto previousSigInt = std::signal(SIGINT, handlePaperStopSignal);
     const auto previousSigTerm = std::signal(SIGTERM, handlePaperStopSignal);
+    std::int64_t lastCheckpointMarkTimeMs = restoring ? checkpoint.lastMarkTime : 0;
+    if (restoring && lastCheckpointMarkTimeMs > 0 &&
+        accountManager.lastProcessedFundingTimeMs() < lastCheckpointMarkTimeMs) {
+        const std::int64_t lookbackMs = 7LL * 24 * 60 * 60 * 1000;
+        const std::int64_t start = std::max<std::int64_t>(
+            accountManager.lastProcessedFundingTimeMs() + 1, lastCheckpointMarkTimeMs - lookbackMs);
+        const auto rawHistory = futuresApi.getFundingRateHistoryRaw("BTCUSDT", start, lastCheckpointMarkTimeMs, 1000);
+        const auto first = rawHistory.find_first_not_of(" \r\n\t");
+        if (rawHistory.empty() || first == std::string::npos || rawHistory[first] != '[') {
+            eventBus.publish({EventType::RISK, "BTCUSDT",
+                              "PAPER_START_BLOCKED|reason=funding_history_gap_check_failed",
+                              0.0, execution.positionQty(), startupTimestamp});
+            return;
+        }
+        const auto missedEvents = FuturesAPI::parseFundingRateHistory(rawHistory, "BTCUSDT");
+        if (!missedEvents.empty()) {
+            eventBus.publish({EventType::RISK, "BTCUSDT",
+                              "PAPER_START_BLOCKED|reason=unreconciled_funding_events|count=" +
+                                  std::to_string(missedEvents.size()),
+                              0.0, execution.positionQty(), startupTimestamp});
+            return;
+        }
+    }
+
     int retryDelaySeconds = 10;
     const auto interruptibleSleep = [](int seconds) {
         for (int i = 0; i < seconds && !paperStopRequested; ++i)
@@ -195,6 +221,50 @@ void Engine::runPaperMarketData()
 
         retryDelaySeconds = 10;
         const std::string timestamp = std::to_string(snapshot.serverTimeMs);
+        const std::int64_t lastFundingTime = accountManager.lastProcessedFundingTimeMs();
+        const std::int64_t fundingStartTime = lastFundingTime > 0
+            ? lastFundingTime + 1
+            : (lastCheckpointMarkTimeMs > 0 ? lastCheckpointMarkTimeMs + 1
+               : std::max<std::int64_t>(1, snapshot.serverTimeMs - 7LL * 24 * 60 * 60 * 1000));
+        const auto fundingHistoryRaw = futuresApi.getFundingRateHistoryRaw(
+            "BTCUSDT", fundingStartTime, snapshot.serverTimeMs, 1000);
+        const auto fundingFirst = fundingHistoryRaw.find_first_not_of(" \r\n\t");
+        if (fundingHistoryRaw.empty() || fundingFirst == std::string::npos ||
+            fundingHistoryRaw[fundingFirst] != '[') {
+            eventBus.publish({EventType::RISK, "BTCUSDT",
+                              "PAPER_FUNDING_HISTORY_UNAVAILABLE|new_entries_paused=true",
+                              snapshot.markPrice, 0.0, timestamp});
+            interruptibleSleep(10);
+            continue;
+        }
+        const auto fundingEvents = FuturesAPI::parseFundingRateHistory(fundingHistoryRaw, "BTCUSDT");
+        const auto* fundingPosition = accountManager.positions().get("BTCUSDT");
+        const double fundingPositionQty = fundingPosition == nullptr ? 0.0 : fundingPosition->quantity;
+        for (const auto& fundingEvent : fundingEvents) {
+            if (fundingEvent.fundingTimeMs <= lastCheckpointMarkTimeMs) {
+                eventBus.publish({EventType::RISK, "BTCUSDT",
+                                  "PAPER_FUNDING_UNRECONCILED|funding_time=" +
+                                      std::to_string(fundingEvent.fundingTimeMs),
+                                  fundingEvent.markPrice, fundingPositionQty, timestamp});
+                return;
+            }
+            const auto settlement = accountManager.settleFunding(
+                fundingPositionQty, fundingEvent.markPrice, fundingEvent.fundingRate,
+                fundingEvent.fundingTimeMs);
+            if (!settlement.applied) {
+                eventBus.publish({EventType::RISK, "BTCUSDT",
+                                  "PAPER_FUNDING_SETTLEMENT_REJECTED|reason=" +
+                                      std::string(settlement.reason),
+                                  fundingEvent.markPrice, fundingPositionQty, timestamp});
+                return;
+            }
+            eventBus.publish({EventType::DECISION, "BTCUSDT",
+                              "PAPER_FUNDING_SETTLED|funding_time=" +
+                                  std::to_string(fundingEvent.fundingTimeMs) +
+                                  "|rate=" + std::to_string(fundingEvent.fundingRate) +
+                                  "|cash_delta=" + std::to_string(settlement.cashDelta),
+                              fundingEvent.markPrice, fundingPositionQty, timestamp});
+        }
         eventBus.publish({EventType::MARKET, "BTCUSDT",
                           "BINANCE_MARK_PRICE|closed_15m=" +
                               std::to_string(snapshot.m15.candles.back().closeTimeMs) +
@@ -209,7 +279,9 @@ void Engine::runPaperMarketData()
         accountManager.markToMarket("BTCUSDT", snapshot.markPrice);
         if (result.acted) {
             const std::string action = result.entered ? "PAPER_ENTRY" : "PAPER_EXIT";
-            eventBus.publish({EventType::ORDER, "BTCUSDT", action,
+            const std::string orderAction = action + (result.entered
+                ? "|net_rr_ex_funding=" + std::to_string(result.netRRExFunding) : "");
+            eventBus.publish({EventType::ORDER, "BTCUSDT", orderAction,
                               result.fillPrice, result.quantity, timestamp});
             Event trade{EventType::TRADE, "BTCUSDT", action + "|fee=" + std::to_string(result.fee),
                         result.fillPrice, result.quantity, timestamp};
@@ -242,12 +314,14 @@ void Engine::runPaperMarketData()
                               "|available=" + std::to_string(paperAccount.available) +
                               "|realized_pnl=" + std::to_string(paperPnl.realizedPnL) +
                               "|unrealized_pnl=" + std::to_string(paperPnl.unrealizedPnL) +
-                              "|fees=" + std::to_string(paperPnl.totalFees),
+                              "|fees=" + std::to_string(paperPnl.totalFees) +
+                              "|funding_cash_impact=" + std::to_string(accountManager.totalFundingCashImpact()),
                           snapshot.markPrice, positionQty, timestamp});
 
         const auto sessionState = session.checkpointState();
         const auto* savedPosition = accountManager.positions().get("BTCUSDT");
         ::execution::PaperAccountCheckpoint nextCheckpoint;
+        nextCheckpoint.initialEquity = checkpoint.initialEquity;
         nextCheckpoint.cash = paperAccount.cash;
         nextCheckpoint.equity = paperAccount.equity;
         nextCheckpoint.margin = paperAccount.margin;
@@ -257,6 +331,8 @@ void Engine::runPaperMarketData()
         nextCheckpoint.realizedPnL = paperPnl.realizedPnL;
         nextCheckpoint.unrealizedPnL = paperPnl.unrealizedPnL;
         nextCheckpoint.totalFees = paperPnl.totalFees;
+        nextCheckpoint.totalFundingCashImpact = accountManager.totalFundingCashImpact();
+        nextCheckpoint.lastProcessedFundingTimeMs = accountManager.lastProcessedFundingTimeMs();
         nextCheckpoint.protectionActive = sessionState.protectionActive;
         nextCheckpoint.stopPrice = sessionState.stopPrice;
         nextCheckpoint.targetPrice = sessionState.targetPrice;
@@ -269,6 +345,7 @@ void Engine::runPaperMarketData()
                               snapshot.markPrice, nextCheckpoint.positionQty, timestamp});
             return;
         }
+        lastCheckpointMarkTimeMs = snapshot.serverTimeMs;
 
         interruptibleSleep(10);
     }
