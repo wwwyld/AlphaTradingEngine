@@ -30,6 +30,29 @@ struct RegimeBacktestConfig {
 
 enum class BacktestSetup { Unknown, TrendCombined, TrendPullback, TrendBreakout, RangeMeanReversion };
 
+struct TradeDecisionSnapshot {
+    bool available = false;
+    bool matrixEnabled = false;
+    double emaFast = 0.0;
+    double emaSlow = 0.0;
+    double emaLong = 0.0;
+    double emaLongSlope = 0.0;
+    double adxProxy = 0.0;
+    double atrPercent = 0.0;
+    double rangeEfficiency = 0.0;
+    double structureDirection = 0.0;
+    double sentimentScore = 0.0;
+    bool sentimentAvailable = false;
+    std::string trendStrength;
+    std::string volatilityBand;
+    std::string sentimentBand;
+    std::string matrixSetup;
+    std::string matrixReason;
+    double initialStopPrice = 0.0;
+    double initialTargetPrice = 0.0;
+    double initialRewardRisk = 0.0;
+};
+
 struct RegimeBacktestTrade {
     market::Regime regime = market::Regime::Unknown;
     BacktestSetup setup = BacktestSetup::Unknown;
@@ -45,6 +68,7 @@ struct RegimeBacktestTrade {
     double fees = 0.0;
     double funding = 0.0;
     double netPnl = 0.0;
+    TradeDecisionSnapshot decision;
 };
 
 struct RegimeBacktestResult {
@@ -75,13 +99,15 @@ public:
         const std::vector<BacktestSignal>& rangeSignals,
         const std::vector<FundingEvent>& fundingEvents,
         RegimeBacktestConfig config = {},
-        const std::vector<BacktestSetup>& setups = {}) const {
+        const std::vector<BacktestSetup>& setups = {},
+        const std::vector<TradeDecisionSnapshot>& decisionSnapshots = {}) const {
         RegimeBacktestResult out;
         out.initialEquity = config.initialEquity;
         out.finalEquity = config.initialEquity;
         const std::size_t n = bars.candles.size();
         if (!bars.isValid() || bars.interval != "15m" || n < 2 ||
-            regimes.size() != n || (!setups.empty() && setups.size() != n) || uptrendSignals.size() != n ||
+            regimes.size() != n || (!setups.empty() && setups.size() != n) ||
+            (!decisionSnapshots.empty() && decisionSnapshots.size() != n) || uptrendSignals.size() != n ||
             downtrendSignals.size() != n || rangeSignals.size() != n ||
             !std::isfinite(config.initialEquity) || config.initialEquity <= 0.0 ||
             !std::isfinite(config.riskFraction) || config.riskFraction <= 0.0 ||
@@ -113,6 +139,7 @@ public:
             double funding = 0.0;
             BacktestSetup setup = BacktestSetup::Unknown;
             double riskMultiplier = 1.0;
+            TradeDecisionSnapshot decision;
         } position;
 
         const double slip = config.slippageBps / 10000.0;
@@ -151,6 +178,7 @@ public:
             trade.fees = fees;
             trade.funding = position.funding;
             trade.netPnl = net;
+            trade.decision = position.decision;
             out.ledger.push_back(trade);
             out.grossPnl += gross;
             out.totalFees += fees;
@@ -268,6 +296,12 @@ public:
             position.regime = regime;
             position.setup = setups.empty() ? (regime == market::Regime::Range ? BacktestSetup::RangeMeanReversion : BacktestSetup::TrendCombined) : setups[i];
             position.riskMultiplier = signal.riskMultiplier;
+            if (!decisionSnapshots.empty()) position.decision = decisionSnapshots[i];
+            position.decision.initialStopPrice = signal.stopPrice;
+            position.decision.initialTargetPrice = signal.targetPrice;
+            const double initialRisk = std::abs(entry - signal.stopPrice);
+            const double initialReward = std::abs(signal.targetPrice - entry);
+            position.decision.initialRewardRisk = initialRisk > 0.0 ? initialReward / initialRisk : 0.0;
             position.entryBar = i + 1;
             position.entryTimeMs = next.openTimeMs;
             position.qty = qty;
