@@ -37,7 +37,7 @@ jobs:
           end = today - timedelta(days=1)
           start = date(today.year - 3, today.month, today.day)
           month = date(start.year, start.month, 1)
-          last_month = date(end.year, end.month, 1)
+          last_month = date(end.year, end.month, 1)\nif last_month.month == 1:\n    last_month = date(last_month.year - 1, 12, 1)\nelse:\n    last_month = date(last_month.year, last_month.month - 1, 1)
           while month <= last_month:
               name = f"BTCUSDT-1m-{month:%Y-%m}"
               print(f"monthly {month:%Y-%m} {name}")
@@ -92,7 +92,7 @@ jobs:
                   with z.open(names[0]) as f:
                       reader = csv.reader(line.decode("utf-8") for line in f)
                       for row in reader:
-                          if not row or row[0].lower().startswith("open time"):
+                          if not row or row[0].strip().lower().replace(" ", "_") == "open_time":
                               continue
                           if len(row) < 12:
                               raise SystemExit(f"Malformed kline row in {archive}: {row}")
