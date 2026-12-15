@@ -244,7 +244,8 @@ class OfflineBtcusdtBacktestRunner {
                         previous = current;
                     }
                 }
-                const bool exitBarAmbiguous = trade.exitReason == "stop_loss" ||\n                    trade.exitReason == "take_profit";
+                const bool exitBarAmbiguous = trade.exitReason == "stop_loss" ||
+                    trade.exitReason == "take_profit";
 
                 out << group << ',' << f + 1 << ',' << testStartMs << ',' << testEndMs << ','
                     << bars.candles[trade.entryBar].openTimeMs << ','
