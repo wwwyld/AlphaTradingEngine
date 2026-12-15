@@ -138,6 +138,62 @@ jobs:
           set -euo pipefail
           python3 scripts/prepare_btcusdt_history.py
 
+      - name: Download and verify historical funding and mark-price archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="data/historical/binance_um/BTCUSDT"
+          FUND="$ROOT/fundingRate"
+          MARK="$ROOT/markPriceKlines/1m"
+          mkdir -p "$FUND" "$MARK"
+          python3 - <<'PY' > /tmp/funding-months.txt
+          from datetime import date
+          today = date.today()
+          start = date(today.year - 3, today.month, 1)
+          month = start
+          while month <= today:
+              print(f"{month:%Y-%m}")
+              if month.month == 12: month = date(month.year + 1, 1, 1)
+              else: month = date(month.year, month.month + 1, 1)
+          PY
+          while read -r month; do
+            name="BTCUSDT-fundingRate-$month"
+            url="https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/$name.zip"
+            if ! curl --fail --silent --show-error --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 120 "$url" -o "$FUND/$name.zip"; then
+              echo "Funding archive unavailable: $name"
+              exit 1
+            fi
+            curl --fail --silent --show-error --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 60 "$url.CHECKSUM" -o "$FUND/$name.zip.CHECKSUM"
+            (cd "$FUND" && sha256sum -c "$name.zip.CHECKSUM")
+            unzip -tq "$FUND/$name.zip"
+          done < /tmp/funding-months.txt
+
+          # Mark-price 1m candles provide an independently sourced settlement-price
+          # reference. We retain raw archives and do not silently substitute trade klines.
+          python3 - <<'PY' > /tmp/mark-months.txt
+          from datetime import date
+          today = date.today()
+          start = date(today.year - 3, today.month, 1)
+          month = start
+          while month <= today:
+              print(f"{month:%Y-%m}")
+              if month.month == 12: month = date(month.year + 1, 1, 1)
+              else: month = date(month.year, month.month + 1, 1)
+          PY
+          while read -r month; do
+            name="BTCUSDT-1m-$month"
+            url="https://data.binance.vision/data/futures/um/monthly/markPriceKlines/BTCUSDT/1m/$name.zip"
+            if ! curl --fail --silent --show-error --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "$url" -o "$MARK/$name.zip"; then
+              echo "Mark-price archive unavailable: $name"
+              exit 1
+            fi
+            curl --fail --silent --show-error --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 60 "$url.CHECKSUM" -o "$MARK/$name.zip.CHECKSUM"
+            (cd "$MARK" && sha256sum -c "$name.zip.CHECKSUM")
+            size=$(stat -c%s "$MARK/$name.zip")
+            if (( size > 90000000 )); then echo "Oversized mark-price archive: $name"; exit 1; fi
+            unzip -tq "$MARK/$name.zip"
+          done < /tmp/mark-months.txt
+
       - name: Commit verified data into repository
         run: |
           set -euo pipefail
