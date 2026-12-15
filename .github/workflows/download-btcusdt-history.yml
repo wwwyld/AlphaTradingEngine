@@ -133,6 +133,11 @@ jobs:
           print(json.dumps(manifest, indent=2))
           PY
 
+      - name: Validate 1m continuity and prepare offline backtest timeframes
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_btcusdt_history.py
+
       - name: Commit verified data into repository
         run: |
           set -euo pipefail
