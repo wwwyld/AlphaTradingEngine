@@ -55,13 +55,14 @@ int main()
             const std::string legacyPath = "test_paper_account_v" + std::to_string(version) + ".csv";
             std::remove(legacyPath.c_str());
             execution::PaperAccountStateStore legacyStore(legacyPath);
+            std::string legacyError;
             execution::PaperAccountCheckpoint legacy;
             legacy.schemaVersion = version;
             legacy.initialEquity = version == 2 ? 100.0 : 10000.0;
             legacy.cash = legacy.equity = legacy.available = legacy.initialEquity;
-            if (!legacyStore.save(legacy, error)) return 18;
+            if (!legacyStore.save(legacy, legacyError)) return 18;
             execution::PaperAccountCheckpoint legacyLoaded;
-            if (!legacyStore.load(legacyLoaded, error)) return 19;
+            if (!legacyStore.load(legacyLoaded, legacyError)) return 19;
             if (legacyLoaded.schemaVersion != version ||
                 legacyLoaded.initialEquity != legacy.initialEquity ||
                 legacyLoaded.totalFundingCashImpact != 0.0 ||
