@@ -24,6 +24,7 @@ struct StrategyPermission {
     bool canOpenNewPosition = false;
     bool canManageExistingPosition = false;
     HandoffStatus status = HandoffStatus::Stable;
+    bool handoffPending = false;
 };
 class StrategyHandoffController {
 public:
@@ -31,16 +32,18 @@ public:
         : active_(strategyForRegime(initial)) {}
     void request(Regime target) {
         const StrategyId requested = strategyForRegime(target);
-        if (requested == active_) { pending_ = StrategyId::None; return; }
+        if (requested == active_) { pending_ = StrategyId::None; pendingChange_ = false; return; }
         pending_ = requested;
+        pendingChange_ = true;
     }
     StrategyPermission evaluate(const HandoffContext& context) {
         StrategyPermission p;
         p.activeStrategy = active_;
         p.pendingStrategy = pending_;
+        p.handoffPending = pendingChange_;
         p.canManageExistingPosition = active_ != StrategyId::None;
         if (context.riskHalted) { p.status = HandoffStatus::BlockedByRisk; return p; }
-        if (pending_ == StrategyId::None) {
+        if (!pendingChange_) {
             p.canOpenNewPosition = active_ != StrategyId::None;
             p.status = HandoffStatus::Stable;
             return p;
@@ -56,6 +59,8 @@ public:
         }
         active_ = pending_;
         pending_ = StrategyId::None;
+        pendingChange_ = false;
+        p.handoffPending = false;
         p.activeStrategy = active_;
         p.pendingStrategy = StrategyId::None;
         p.canOpenNewPosition = active_ != StrategyId::None;
@@ -68,5 +73,6 @@ public:
 private:
     StrategyId active_ = StrategyId::None;
     StrategyId pending_ = StrategyId::None;
+    bool pendingChange_ = false;
 };
 } // namespace market
