@@ -71,3 +71,8 @@ Regime routing and sentiment-adjusted risk sizing are now connected to the PAPER
 
 
 Controlled validation: the offline runner executes matrix-enabled and matrix-disabled variants over identical BTCUSDT candles, funding events, regime classifier, state machine, execution costs, and portfolio constraints. The disabled baseline uses the combined trend entry mode with unscaled risk; the matrix variant selects pullback/breakout/range setups and applies structural risk multipliers. Both variants are also evaluated with the same rolling walk-forward procedure. Historical sentiment remains neutral because no timestamped sentiment archive is supplied.
+
+
+## Backtest performance note
+
+The historical regime replay now passes closed higher-timeframe candle indices directly to the classifier. It no longer constructs and copies growing 1h/4h KlineSeries prefixes at every hourly update. Indexed extraction is covered by equivalence tests against copied prefixes. This removes prefix allocation/copy overhead; the EMA calculations still scan the visible history and remain a separate optimization target. No strategy, signal, risk, or execution rule is changed.
