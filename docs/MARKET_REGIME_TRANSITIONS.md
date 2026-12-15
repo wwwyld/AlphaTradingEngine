@@ -212,3 +212,14 @@ The edge disappears under a 50% increase in modeled execution costs. This is a d
 ## Group-10 hypothesis: unavailable sentiment during Downtrend pullbacks
 
 The group-7 ledger's Downtrend pullback branch contains 27 trades with unavailable sentiment and net PnL approximately -975 USDT. This is a disproportionate loss cluster, but the sample is small and may be regime/time-clustered. Group 10 therefore tests one conservative gate only: require a valid, signal-time sentiment observation before opening a Downtrend pullback. It starts from group 7; every other strategy gate, signal, cost and risk setting remains unchanged. The same full-history and 30-fold OOS procedures are applied. This does not reinterpret unavailable sentiment as a bearish or bullish value.
+
+
+### Group-10 result: require valid sentiment for Downtrend pullbacks
+
+Group 10 passed C++ CI and the offline backtest / 30-fold walk-forward workflow.
+
+- Full history: final equity 11,523.00 USDT, net return +15.2301%, max drawdown 13.2961%, 275 trades, fees 1,969.86 USDT, funding +34.88 USDT.
+- Full-history ledger: net PnL +1,523.01 USDT, gross PnL +3,458.00 USDT, win rate 34.91%, profit factor 1.12.
+- 30-fold rolling OOS: final equity 10,153.20 USDT, net return +1.53151%, max fold drawdown 5.98186%, 222 trades. This is identical to group 7's OOS result; the filter did not improve the rolling test result.
+
+The large full-history improvement is therefore not validated out of sample. The 27 removed unavailable-sentiment Downtrend pullback trades were a historical loss cluster, but the OOS folds show no measurable benefit. Do not treat group 10's +15.23% full-history return as evidence of a durable edge. It also has not passed cost stress; group 7's 1.5x cost stress already showed the base edge is highly cost-sensitive. Group 10 remains research-only and is not approved for PAPER.
