@@ -359,6 +359,14 @@ void Engine::runPaperMarketData()
 
 void Engine::run()
 {
+    // This project phase is PAPER-only. Fail closed before any credential
+    // preflight or order-routing code can be reached.
+    if (runMode == RunMode::LIVE_TRADE) {
+        eventBus.publish({EventType::RISK, "ENGINE",
+                          "LIVE_TRADING_DISABLED|reason=PAPER_only_validation_phase",
+                          0.0, 0.0, "startup"});
+        return;
+    }
     if (runMode == RunMode::PAPER) {
         runPaperMarketData();
         return;
