@@ -38,23 +38,33 @@ public:
         std::ifstream input(path("funding_events.csv"));
         std::string line;
         if (!input || !std::getline(input, line) ||
-            line != "timestamp_ms,mark_price_1m_open,funding_rate") {
+            line != "timestamp_ms,mark_price_source_time_ms,mark_price_1m_open,funding_rate,mark_time_offset_ms") {
             std::cerr << "[FAIL] local funding CSV missing or invalid header\n";
             return 4;
         }
         std::vector<FundingEvent> allFunding;
+        std::int64_t maxOffsetMs = 0;
         while (std::getline(input, line)) {
             if (line.empty()) continue;
-            const auto a = line.find(',');
-            const auto b = a == std::string::npos ? a : line.find(',', a + 1);
-            if (a == std::string::npos || b == std::string::npos ||
-                line.find(',', b + 1) != std::string::npos) return 4;
+            std::vector<std::string> fields;
+            std::size_t begin = 0;
+            for (;;) {
+                const auto comma = line.find(',', begin);
+                fields.push_back(line.substr(begin, comma == std::string::npos ? comma : comma - begin));
+                if (comma == std::string::npos) break;
+                begin = comma + 1;
+            }
+            if (fields.size() != 5) return 4;
             try {
-                const auto ts = std::stoll(line.substr(0, a));
-                const auto mark = std::stod(line.substr(a + 1, b - a - 1));
-                const auto rate = std::stod(line.substr(b + 1));
-                if (ts <= 0 || !std::isfinite(mark) || mark <= 0 ||
-                    !std::isfinite(rate)) return 4;
+                const auto ts = std::stoll(fields[0]);
+                const auto sourceTs = std::stoll(fields[1]);
+                const auto mark = std::stod(fields[2]);
+                const auto rate = std::stod(fields[3]);
+                const auto offset = std::stoll(fields[4]);
+                if (ts <= 0 || sourceTs <= 0 || ts < sourceTs ||
+                    ts - sourceTs != offset || offset < 0 || offset > 1000 ||
+                    !std::isfinite(mark) || mark <= 0 || !std::isfinite(rate)) return 4;
+                maxOffsetMs = std::max(maxOffsetMs, offset);
                 allFunding.push_back({ts, mark, rate});
             } catch (...) { return 4; }
         }
@@ -108,7 +118,8 @@ public:
                   << "bars_1h: " << h1.candles.size() << "\n"
                   << "bars_4h: " << h4.candles.size() << "\n"
                   << "funding_events: " << funding.size() << "\n"
-                  << "mark_price_method: exact timestamp 1m mark-candle open proxy\n"
+                  << "mark_price_method: containing-minute 1m mark-candle open proxy\n"
+                  << "max_mark_time_offset_ms: " << maxOffsetMs << "\n"
                   << "uptrend_bars: " << result.uptrendBars << "\n"
                   << "downtrend_bars: " << result.downtrendBars << "\n"
                   << "range_bars: " << result.rangeBars << "\n"
