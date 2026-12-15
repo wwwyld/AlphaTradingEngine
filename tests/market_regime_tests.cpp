@@ -10,7 +10,8 @@ market::RegimeFeatures matrixFeatures(double atr, double efficiency, double slop
     f.valid = true; f.atrPercent = atr; f.rangeEfficiency = efficiency;
     f.emaLongSlope = slope; f.emaFast = 101.0; f.emaSlow = 100.0;
     return f;
-}\nmarket::RegimeScores scores(market::Regime regime, double confidence) {
+}
+market::RegimeScores scores(market::Regime regime, double confidence) {
     market::RegimeScores s;
     for (std::size_t i = 0; i < market::kKnownRegimes.size(); ++i)
         if (market::kKnownRegimes[i] == regime) s.values[i] = confidence;
