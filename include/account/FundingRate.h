@@ -44,8 +44,13 @@ public:
             return result;
         }
 
+        const double nextTotalFundingPaid = totalFundingPaid_ + payment;
+        if (!std::isfinite(nextTotalFundingPaid)) {
+            result.reason = "cumulative funding impact overflow";
+            return result;
+        }
         lastProcessedFundingTimeMs_ = fundingTimeMs;
-        totalFundingPaid_ += payment;
+        totalFundingPaid_ = nextTotalFundingPaid;
         result.applied = true;
         result.cashDelta = payment;
         result.reason = "funding settlement applied";
