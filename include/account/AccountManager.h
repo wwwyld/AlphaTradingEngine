@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Account.h"
+#include "FundingRate.h"
 #include "FillEvent.h"
 #include "PnLEngine.h"
 #include "PositionManager.h"
@@ -59,10 +60,11 @@ public:
                       const Position& restoredPosition,
                       double realizedPnL,
                       double unrealizedPnL,
-                      double totalFees)
+                      double totalFees,
+                      double totalFundingCashImpact = 0.0)
     {
         const double accountValues[] = {restoredAccount.cash, restoredAccount.equity,
-            restoredAccount.margin, restoredAccount.available, realizedPnL, unrealizedPnL, totalFees};
+            restoredAccount.margin, restoredAccount.available, realizedPnL, unrealizedPnL, totalFees, totalFundingCashImpact};
         for (double value : accountValues) if (!std::isfinite(value)) return false;
         if (restoredAccount.cash < 0.0 || restoredAccount.equity < 0.0 ||
             restoredAccount.margin < 0.0 ||
@@ -78,6 +80,7 @@ public:
         pnlEngine_.realizedPnL = realizedPnL;
         pnlEngine_.unrealizedPnL = unrealizedPnL;
         pnlEngine_.totalFees = totalFees;
+        totalFundingCashImpact_ = totalFundingCashImpact;
         return true;
     }
 
@@ -89,6 +92,7 @@ private:
     Account account_;
     PositionManager positionManager_;
     PnLEngine pnlEngine_;
+    double totalFundingCashImpact_ = 0.0;
 };
 
 }
