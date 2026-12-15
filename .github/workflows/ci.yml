@@ -21,3 +21,35 @@ jobs:
         run: cmake --build build --parallel 2
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  historical-backtest-once:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[run-historical-backtest]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Run real Binance BTCUSDT backtest
+        run: |
+          set -euo pipefail
+          mkdir -p data/cache reports
+          ./build/binance_trader --backtest-btcusdt \
+            --start-ms=1735689600000 \
+            --cache-dir=data/cache 2>&1 | tee reports/btcusdt-backtest.txt
+      - name: Upload historical backtest report and cache
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: btcusdt-historical-backtest
+          path: |
+            reports/
+            data/cache/
+          if-no-files-found: warn
+          retention-days: 14
