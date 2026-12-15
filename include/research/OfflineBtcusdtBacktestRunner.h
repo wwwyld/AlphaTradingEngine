@@ -111,19 +111,38 @@ public:
             return 4;
         }
 
-        const auto result = RegimeStrategyBacktest{}.run(m15, h1, h4, funding);
+        RegimeStrategyBacktestConfig matrixConfig;
+        matrixConfig.useDecisionMatrix = true;
+        const auto result = RegimeStrategyBacktest{}.run(m15, h1, h4, funding, matrixConfig);
         if (!result.valid) {
-            std::cerr << "[FAIL] offline backtest rejected data: " << result.error << "\n";
+            std::cerr << "[FAIL] matrix backtest rejected data: " << result.error << "\n";
             return 7;
         }
+        RegimeStrategyBacktestConfig baselineConfig;
+        baselineConfig.useDecisionMatrix = false;
+        const auto baseline = RegimeStrategyBacktest{}.run(m15, h1, h4, funding, baselineConfig);
+        if (!baseline.valid) {
+            std::cerr << "[FAIL] matrix-disabled baseline rejected data: " << baseline.error << "\n";
+            return 9;
+        }
         const auto& s = result.portfolio;
+        const auto& b = baseline.portfolio;
         RegimeWalkForwardConfig walkConfig;
         const auto walkForward = RegimeWalkForwardBacktest{}.run(
             m15, h1, h4, funding, walkConfig);
         if (!walkForward.valid) {
-            std::cerr << "[FAIL] regime walk-forward OOS failed: "
-                      << walkForward.error << "\\n";
+            std::cerr << "[FAIL] matrix walk-forward OOS failed: "
+                      << walkForward.error << "\n";
             return 8;
+        }
+        RegimeWalkForwardConfig baselineWalkConfig;
+        baselineWalkConfig.base.useDecisionMatrix = false;
+        const auto baselineWalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, baselineWalkConfig);
+        if (!baselineWalkForward.valid) {
+            std::cerr << "[FAIL] baseline walk-forward OOS failed: "
+                      << baselineWalkForward.error << "\n";
+            return 10;
         }
         std::cout << "=== BTCUSDT OFFLINE PAPER BACKTEST ===\n"
                   << "data_source: repository_local_archives\n"
@@ -139,6 +158,14 @@ public:
                   << "downtrend_bars: " << result.downtrendBars << "\n"
                   << "range_bars: " << result.rangeBars << "\n"
                   << "unknown_bars: " << result.unknownBars << "\n"
+                  << "comparison: same classifier, regimes, data, costs and portfolio constraints\n"
+                  << "baseline_matrix_disabled_final_equity_usdt: " << b.finalEquity << "\n"
+                  << "baseline_matrix_disabled_net_return_pct: " << b.totalReturn * 100.0 << "\n"
+                  << "baseline_matrix_disabled_max_drawdown_pct: " << b.maxDrawdown * 100.0 << "\n"
+                  << "baseline_matrix_disabled_trades: " << b.trades << "\n"
+                  << "baseline_matrix_disabled_win_rate_pct: " << b.winRate * 100.0 << "\n"
+                  << "baseline_matrix_disabled_fees_usdt: " << b.totalFees << "\n"
+                  << "baseline_matrix_disabled_funding_usdt: " << b.totalFunding << "\n"
                   << "initial_equity_usdt: " << s.initialEquity << "\n"
                   << "final_equity_usdt: " << s.finalEquity << "\n"
                   << "net_return_pct: " << s.totalReturn * 100.0 << "\n"
@@ -156,7 +183,14 @@ public:
                   << "wfo_win_rate_pct: " << walkForward.winRate * 100.0 << "\\n"
                   << "wfo_fees_usdt: " << walkForward.fees << "\\n"
                   << "wfo_funding_usdt: " << walkForward.funding << "\\n"
-                  << "wfo_window: 6 months train / 1 month test, rolling OOS\\n";
+                  << "wfo_window: 6 months train / 1 month test, rolling OOS\n"
+                  << "baseline_wfo_folds: " << baselineWalkForward.folds << "\n"
+                  << "baseline_wfo_final_equity_usdt: " << baselineWalkForward.finalEquity << "\n"
+                  << "baseline_wfo_net_return_pct: " << baselineWalkForward.totalReturn * 100.0 << "\n"
+                  << "baseline_wfo_max_fold_drawdown_pct: " << baselineWalkForward.maxFoldDrawdown * 100.0 << "\n"
+                  << "baseline_wfo_trades: " << baselineWalkForward.trades << "\n"
+                  << "baseline_wfo_fees_usdt: " << baselineWalkForward.fees << "\n"
+                  << "baseline_wfo_funding_usdt: " << baselineWalkForward.funding << "\n";
         return 0;
     }
 };
