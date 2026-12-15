@@ -14,6 +14,10 @@ struct NetRiskRewardInput {
     // Signed estimated cash impact over the assumed holding period.
     // Positive is a funding receipt; negative is a funding payment.
     double expectedFundingCashDelta = 0.0;
+    // Optional path-specific funding estimates; cash deltas are signed.
+    double expectedFundingCashDeltaToTarget = 0.0;
+    double expectedFundingCashDeltaToStop = 0.0;
+    bool usePathSpecificFunding = false;
     bool isLong = true;
 };
 
@@ -38,7 +42,8 @@ inline NetRiskRewardResult calculateNetRiskReward(const NetRiskRewardInput& in,
                                                   double minimumNetRR = 0.0) {
     NetRiskRewardResult out;
     const double values[] = {in.quantity, in.entryPrice, in.stopPrice, in.targetPrice,
-        in.takerFeeRate, in.slippageBps, in.expectedFundingCashDelta, minimumNetRR};
+        in.takerFeeRate, in.slippageBps, in.expectedFundingCashDelta,
+        in.expectedFundingCashDeltaToTarget, in.expectedFundingCashDeltaToStop, minimumNetRR};
     for (double value : values) {
         if (!std::isfinite(value)) return out;
     }
@@ -65,10 +70,12 @@ inline NetRiskRewardResult calculateNetRiskReward(const NetRiskRewardInput& in,
         ? out.entryFillPrice - out.stopFillPrice
         : out.stopFillPrice - out.entryFillPrice);
 
-    out.netReward = out.grossReward - out.entryFee - out.targetExitFee +
-                    in.expectedFundingCashDelta;
-    out.netRisk = out.grossRisk + out.entryFee + out.stopExitFee -
-                  in.expectedFundingCashDelta;
+    const double fundingToTarget = in.usePathSpecificFunding
+        ? in.expectedFundingCashDeltaToTarget : in.expectedFundingCashDelta;
+    const double fundingToStop = in.usePathSpecificFunding
+        ? in.expectedFundingCashDeltaToStop : in.expectedFundingCashDelta;
+    out.netReward = out.grossReward - out.entryFee - out.targetExitFee + fundingToTarget;
+    out.netRisk = out.grossRisk + out.entryFee + out.stopExitFee - fundingToStop;
     if (!std::isfinite(out.netReward) || !std::isfinite(out.netRisk) ||
         out.netReward <= 0.0 || out.netRisk <= 0.0) {
         out.reason = "net reward or net risk is non-positive after costs";
