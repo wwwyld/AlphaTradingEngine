@@ -20,7 +20,7 @@ namespace execution {
 // Versioned, checksummed checkpoint for the PAPER account and strategy guard state.
 // This store is deliberately independent of live-exchange credentials and APIs.
 struct PaperAccountCheckpoint {
-    int schemaVersion = 3;
+    int schemaVersion = 4;
     std::string symbol = "BTCUSDT";
     double initialEquity = 10000.0;
     double cash = 10000.0;
@@ -32,6 +32,8 @@ struct PaperAccountCheckpoint {
     double realizedPnL = 0.0;
     double unrealizedPnL = 0.0;
     double totalFees = 0.0;
+    double totalFundingCashImpact = 0.0;
+    std::int64_t lastProcessedFundingTimeMs = 0;
     bool protectionActive = false;
     double stopPrice = 0.0;
     double targetPrice = 0.0;
@@ -133,6 +135,7 @@ private:
             << "ACCOUNT," << s.cash << "," << s.equity << "," << s.margin << "," << s.available << "\n"
             << "POSITION," << s.positionQty << "," << s.averagePrice << "\n"
             << "PNL," << s.realizedPnL << "," << s.unrealizedPnL << "," << s.totalFees << "\n"
+            << "FUNDING," << s.totalFundingCashImpact << "," << s.lastProcessedFundingTimeMs << "\n"
             << "PROTECTION," << (s.protectionActive ? 1 : 0) << "," << s.stopPrice << "," << s.targetPrice << "\n"
             << "GUARDS," << s.lastEntrySignalTime << "," << s.lastMarkTime << "\n"
             << "MARK," << s.lastMarkPrice << "\n";
@@ -164,6 +167,9 @@ private:
                 } else if (tag == "PNL") {
                     char comma; row >> s.realizedPnL >> comma >> s.unrealizedPnL >> comma >> s.totalFees;
                     if (!row || comma != ',') throw 1; seen |= 16;
+                } else if (tag == "FUNDING") {
+                    char comma; row >> s.totalFundingCashImpact >> comma >> s.lastProcessedFundingTimeMs;
+                    if (!row || comma != ',') throw 1; seen |= 512;
                 } else if (tag == "PROTECTION") {
                     int active; char comma; row >> active >> comma >> s.stopPrice >> comma >> s.targetPrice;
                     if (!row || comma != ',' || (active != 0 && active != 1)) throw 1;
@@ -187,22 +193,24 @@ private:
             // Legacy v2 checkpoints used a 100 USDT initial-equity baseline.
             s.initialEquity = 100.0;
         }
-        const int required = s.schemaVersion == 2 ? 255 : 511;
-        if (seen != required) { error = "checkpoint is missing required records"; return false; }
+        const int required = s.schemaVersion == 2 ? 255 : (s.schemaVersion == 3 ? 511 : 1023);
+        if ((seen & required) != required || (seen & ~required) != 0) {
+            error = "checkpoint is missing required records"; return false;
+        }
         return true;
     }
 
     static bool valid(const PaperAccountCheckpoint& s, std::string& error) {
         const double values[] = {s.initialEquity, s.cash, s.equity, s.margin, s.available, s.positionQty,
-            s.averagePrice, s.realizedPnL, s.unrealizedPnL, s.totalFees, s.stopPrice, s.targetPrice, s.lastMarkPrice};
+            s.averagePrice, s.realizedPnL, s.unrealizedPnL, s.totalFees, s.totalFundingCashImpact, s.stopPrice, s.targetPrice, s.lastMarkPrice};
         for (double value : values) {
             if (!std::isfinite(value)) { error = "checkpoint contains non-finite number"; return false; }
         }
-        if ((s.schemaVersion != 2 && s.schemaVersion != 3) || s.symbol != "BTCUSDT" ||
+        if ((s.schemaVersion != 2 && s.schemaVersion != 3 && s.schemaVersion != 4) || s.symbol != "BTCUSDT" ||
             s.initialEquity <= 0.0 || s.cash < 0.0 ||
             s.equity < 0.0 || s.margin < 0.0 ||
             std::abs(s.available - (s.equity - s.margin)) > 1e-6 ||
-            s.averagePrice < 0.0 || s.totalFees < 0.0 || s.lastEntrySignalTime < -1 || s.lastMarkTime < 0 ||
+            s.averagePrice < 0.0 || s.totalFees < 0.0 || s.lastProcessedFundingTimeMs < 0 || s.lastEntrySignalTime < -1 || s.lastMarkTime < 0 ||
             (s.lastMarkTime > 0 && s.lastMarkPrice <= 0.0) ||
             (std::abs(s.positionQty) < 1e-12 && s.protectionActive) ||
             (std::abs(s.positionQty) >= 1e-12 &&
@@ -222,7 +230,7 @@ private:
                 return std::abs(actual - expected) > 1e-8 * (1.0 + std::abs(expected));
             };
             const double pnlReconciledEquity =
-                s.initialEquity + s.realizedPnL + s.unrealizedPnL - s.totalFees;
+                s.initialEquity + s.realizedPnL + s.unrealizedPnL - s.totalFees + s.totalFundingCashImpact;
             if (mismatch(s.equity, expectedEquity) ||
                 mismatch(s.margin, expectedMargin) ||
                 mismatch(s.unrealizedPnL, expectedUnrealized) ||
