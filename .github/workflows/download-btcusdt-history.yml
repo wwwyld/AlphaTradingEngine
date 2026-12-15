@@ -5,6 +5,8 @@ on:
     branches: [feat/market-regime-transition-v1]
     paths:
       - .github/workflows/download-btcusdt-history.yml
+      - scripts/prepare_btcusdt_funding.py
+      - include/research/OfflineBtcusdtBacktestRunner.h
   workflow_dispatch:
 
 permissions:
