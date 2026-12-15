@@ -47,6 +47,13 @@ int main() {
     // Indexed classifier access must exactly match an independently copied
     // closed-candle prefix, while avoiding that copy in the production replay.
     market::RegimeClassifier indexedClassifier(config.classifier);
+    const auto cachedH1 = indexedClassifier.prepare(h1);
+    const auto cachedH4 = indexedClassifier.prepare(h4);
+    if (!cachedH1.matches(h1.candles.size()) ||
+        !cachedH4.matches(h4.candles.size())) {
+        std::cerr << "regime EMA cache preparation failed\n";
+        return 9;
+    }
     for (const std::size_t h1Last : {std::size_t{5}, std::size_t{20}, h1.candles.size() - 1}) {
         market::KlineSeries prefix1{"BTCUSDT", "1h", {}};
         market::KlineSeries prefix4{"BTCUSDT", "4h", {}};
@@ -55,6 +62,15 @@ int main() {
         prefix4.candles.assign(h4.candles.begin(), h4.candles.begin() + h4Last + 1);
         const auto indexedFeatures = indexedClassifier.extractAt(h1, h1Last);
         const auto copiedFeatures = indexedClassifier.extract(prefix1);
+        const auto cachedFeatures = indexedClassifier.extractAt(h1, h1Last, &cachedH1);
+        if (cachedFeatures.valid != indexedFeatures.valid ||
+            std::abs(cachedFeatures.emaFast - indexedFeatures.emaFast) > 1e-12 ||
+            std::abs(cachedFeatures.emaSlow - indexedFeatures.emaSlow) > 1e-12 ||
+            std::abs(cachedFeatures.emaLong - indexedFeatures.emaLong) > 1e-12 ||
+            std::abs(cachedFeatures.emaLongSlope - indexedFeatures.emaLongSlope) > 1e-12) {
+            std::cerr << "cached EMA features differ from indexed EMA features\n";
+            return 10;
+        }
         if (indexedFeatures.valid != copiedFeatures.valid ||
             std::abs(indexedFeatures.emaFast - copiedFeatures.emaFast) > 1e-12 ||
             std::abs(indexedFeatures.emaLongSlope - copiedFeatures.emaLongSlope) > 1e-12) {
@@ -64,6 +80,14 @@ int main() {
         const auto indexedScores = indexedClassifier.scoreAt(
             h1, h1Last, h4, h4Last);
         const auto copiedScores = indexedClassifier.score(prefix1, prefix4);
+        const auto cachedScores = indexedClassifier.scoreAt(
+            h1, h1Last, h4, h4Last, &cachedH1, &cachedH4);
+        for (std::size_t j = 0; j < cachedScores.values.size(); ++j) {
+            if (std::abs(cachedScores.values[j] - indexedScores.values[j]) > 1e-12) {
+                std::cerr << "cached regime scores differ from indexed scores\n";
+                return 11;
+            }
+        }
         for (std::size_t j = 0; j < indexedScores.values.size(); ++j) {
             if (std::abs(indexedScores.values[j] - copiedScores.values[j]) > 1e-12) {
                 std::cerr << "indexed regime scores differ from copied prefixes\n";
