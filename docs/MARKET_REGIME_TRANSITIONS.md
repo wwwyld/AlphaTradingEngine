@@ -99,3 +99,10 @@ The factor preparation excludes trailing UTC days newer than the latest archived
 The 30d downside-deviation factor is the root mean square of negative daily returns over the full 30-day window, with non-negative days contributing zero; it is not the standard deviation conditional only on down days.
 
 The offline runner's sentiment CSV reader validates the exact schema and normalizes CRLF line endings before parsing.
+
+
+## Per-trade decision audit
+
+Each offline trade-ledger row now carries the decision context from the signal candle that caused the next-open entry: classifier EMA values and long-EMA slope, ADX proxy, normalized ATR, path efficiency and structure direction; sentiment score/availability/band; matrix enablement, trend-strength and volatility bands, selected matrix setup and reason; plus the original stop, target and realized entry-to-stop reward/risk. These are signal-time values, not values recalculated at the eventual fill or exit. The entry still executes at the following candle open, and the initial RR is recomputed against that actual slipped fill. Missing sentiment remains explicitly unavailable rather than being represented as a real neutral observation.
+
+Use these fields to isolate whether losses came from regime classification, matrix selection, strategy trigger quality, or stop/target geometry. They do not by themselves prove that a setup is profitable; evaluate each subgroup on chronological OOS data after checking sample size and execution costs.
