@@ -102,6 +102,41 @@ public:
         const auto h4FeatureCache = classifier.prepare(h4);
         market::MarketDecisionMatrix decisionMatrix(config.decisionMatrix);
         market::RegimeFeatures latestFeatures;
+        std::vector<TradeDecisionSnapshot> decisionSnapshots(m15.candles.size());
+        const auto trendStrengthName = [](market::TrendStrength value) {
+            switch (value) {
+            case market::TrendStrength::Weak: return "weak";
+            case market::TrendStrength::Moderate: return "moderate";
+            case market::TrendStrength::Strong: return "strong";
+            default: return "unavailable";
+            }
+        };
+        const auto volatilityName = [](market::VolatilityBand value) {
+            switch (value) {
+            case market::VolatilityBand::Low: return "low";
+            case market::VolatilityBand::Normal: return "normal";
+            case market::VolatilityBand::High: return "high";
+            default: return "unavailable";
+            }
+        };
+        const auto sentimentName = [](market::SentimentBand value) {
+            switch (value) {
+            case market::SentimentBand::ExtremeFear: return "extreme_fear";
+            case market::SentimentBand::Fear: return "fear";
+            case market::SentimentBand::Neutral: return "neutral";
+            case market::SentimentBand::Greed: return "greed";
+            case market::SentimentBand::ExtremeGreed: return "extreme_greed";
+            default: return "unavailable";
+            }
+        };
+        const auto matrixSetupName = [](market::MatrixSetup value) {
+            switch (value) {
+            case market::MatrixSetup::TrendPullback: return "trend_pullback";
+            case market::MatrixSetup::TrendBreakout: return "trend_breakout";
+            case market::MatrixSetup::RangeMeanReversion: return "range_mean_reversion";
+            default: return "no_trade";
+            }
+        };
 
         std::size_t h1Index = 0;
         std::size_t h4Index = 0;
@@ -134,6 +169,24 @@ public:
             const auto sentimentAssessment = market::assessSentiment(latestSentiment, closeTime);
             const auto matrixDecision = decisionMatrix.evaluate(
                 regimes[i], latestFeatures, sentimentAssessment);
+            auto& snapshot = decisionSnapshots[i];
+            snapshot.available = latestFeatures.valid;
+            snapshot.matrixEnabled = config.useDecisionMatrix;
+            snapshot.emaFast = latestFeatures.emaFast;
+            snapshot.emaSlow = latestFeatures.emaSlow;
+            snapshot.emaLong = latestFeatures.emaLong;
+            snapshot.emaLongSlope = latestFeatures.emaLongSlope;
+            snapshot.adxProxy = latestFeatures.adxProxy;
+            snapshot.atrPercent = latestFeatures.atrPercent;
+            snapshot.rangeEfficiency = latestFeatures.rangeEfficiency;
+            snapshot.structureDirection = latestFeatures.structureDirection;
+            snapshot.sentimentScore = latestSentiment.value;
+            snapshot.sentimentAvailable = sentimentAssessment.valid;
+            snapshot.trendStrength = trendStrengthName(matrixDecision.trendStrength);
+            snapshot.volatilityBand = volatilityName(matrixDecision.volatility);
+            snapshot.sentimentBand = sentimentName(sentimentAssessment.band);
+            snapshot.matrixSetup = matrixSetupName(matrixDecision.setup);
+            snapshot.matrixReason = matrixDecision.reason ? matrixDecision.reason : "unknown";
             if (!config.useDecisionMatrix) {
                 if (regimes[i] == market::Regime::Uptrend ||
                     regimes[i] == market::Regime::Downtrend) {
@@ -185,7 +238,7 @@ public:
 
         out.portfolio = RegimePortfolioBacktest{}.run(
             m15, regimes, trendSignals, trendSignals, rangeSignals,
-            fundingEvents, config.portfolio, setups);
+            fundingEvents, config.portfolio, setups, decisionSnapshots);
         if (!out.portfolio.valid) {
             out.error = "portfolio_backtest_rejected_input_or_result";
             return out;
