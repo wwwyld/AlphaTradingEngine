@@ -7,6 +7,7 @@ on:
       - .github/workflows/download-btcusdt-history.yml
       - scripts/prepare_btcusdt_funding.py
       - scripts/audit_btcusdt_funding_marks.py
+      - scripts/repair_btcusdt_mark_gaps.py
       - include/research/OfflineBtcusdtBacktestRunner.h
   workflow_dispatch:
 
@@ -198,21 +199,9 @@ jobs:
           done < /tmp/mark-months.txt
 
       - name: Fill mark-price archive gaps from official daily archives
-        shell: bash
         run: |
           set -euo pipefail
-          ROOT="data/historical/binance_um/BTCUSDT/markPriceKlines/1m"
-          python3 scripts/audit_btcusdt_funding_marks.py
-          while read -r day; do
-            [[ -z "$day" ]] && continue
-            name="BTCUSDT-1m-$day"
-            url="https://data.binance.vision/data/futures/um/daily/markPriceKlines/BTCUSDT/1m/$name.zip"
-            echo "Downloading official daily mark-price fallback: $name"
-            curl --fail --silent --show-error --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 120 "$url" -o "$ROOT/$name.zip"
-            curl --fail --silent --show-error --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 60 "$url.CHECKSUM" -o "$ROOT/$name.zip.CHECKSUM"
-            (cd "$ROOT" && sha256sum -c "$name.zip.CHECKSUM")
-            unzip -tq "$ROOT/$name.zip"
-          done < /tmp/mark-gap-dates.txt
+          python3 scripts/repair_btcusdt_mark_gaps.py
 
       - name: Commit verified data into repository
         run: |
