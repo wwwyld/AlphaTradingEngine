@@ -13,7 +13,8 @@
 
 #include <cmath>
 #include <cstdint>
-#include <string>\n#include <vector>
+#include <string>
+#include <vector>
 
 namespace execution {
 
@@ -47,7 +48,10 @@ public:
     PaperTradingSession(account::AccountManager& account,
                         Execution& execution,
                         PaperSessionConfig config = {})
-        : account_(account), execution_(execution), config_(config),\n          pullbackStrategy_(trendConfig(config.strategy, research::TrendEntryMode::PullbackOnly)),\n          breakoutStrategy_(trendConfig(config.strategy, research::TrendEntryMode::BreakoutOnly)),\n          rangeStrategy_(config.rangeStrategy) {}
+        : account_(account), execution_(execution), config_(config),
+          pullbackStrategy_(trendConfig(config.strategy, research::TrendEntryMode::PullbackOnly)),
+          breakoutStrategy_(trendConfig(config.strategy, research::TrendEntryMode::BreakoutOnly)),
+          rangeStrategy_(config.rangeStrategy) {}
 
     // Caller supplies a real, timestamped observation; no synthetic value is assumed.
     void updateMarketSentiment(const market::MarketSentiment& sentiment) {
@@ -214,7 +218,8 @@ private:
     account::AccountManager& account_;
     Execution& execution_;
     PaperSessionConfig config_;
-    research::TrendPullbackBreakoutStrategy pullbackStrategy_;\n    research::TrendPullbackBreakoutStrategy breakoutStrategy_;
+    research::TrendPullbackBreakoutStrategy pullbackStrategy_;
+    research::TrendPullbackBreakoutStrategy breakoutStrategy_;
     research::RangeMeanReversionStrategy rangeStrategy_;
     market::RegimeClassifier classifier_;
     market::AdaptiveStrategyRouter router_;
