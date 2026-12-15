@@ -340,6 +340,18 @@ public:
             return 27;
         }
 
+        // Group 11 starts from group 7 and suppresses only Downtrend pullbacks
+        // when the valid sentiment assessment is Greed or ExtremeGreed.
+        auto greedDowntrendPullbackConfig = noRangeMeanReversionConfig;
+        greedDowntrendPullbackConfig.disableDowntrendPullbackInGreed = true;
+        const auto greedDowntrendPullback = RegimeStrategyBacktest{}.run(
+            m15, h1, h4, funding, greedDowntrendPullbackConfig);
+        if (!greedDowntrendPullback.valid) {
+            std::cerr << "[FAIL] greed sentiment ablation rejected data: "
+                      << greedDowntrendPullback.error << "\n";
+            return 29;
+        }
+
         RegimeWalkForwardConfig baselineWalkConfig;
         baselineWalkConfig.base.useDecisionMatrix = false;
         const auto baselineWalkForward = RegimeWalkForwardBacktest{}.run(
@@ -437,6 +449,16 @@ public:
             return 28;
         }
 
+        RegimeWalkForwardConfig greedDowntrendPullbackWalkConfig;
+        greedDowntrendPullbackWalkConfig.base = greedDowntrendPullbackConfig;
+        const auto greedDowntrendPullbackWalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, greedDowntrendPullbackWalkConfig);
+        if (!greedDowntrendPullbackWalkForward.valid) {
+            std::cerr << "[FAIL] greed sentiment walk-forward OOS failed: "
+                      << greedDowntrendPullbackWalkForward.error << "\n";
+            return 30;
+        }
+
         if (!writeLedger((std::filesystem::path("reports") / "group1_baseline_trades.csv").string(), "baseline", baseline.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group2_matrix_only_trades.csv").string(), "matrix_only", matrixOnly.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group3_matrix_sentiment_trades.csv").string(), "matrix_sentiment", matrixSentiment.portfolio, m15) ||
@@ -446,7 +468,8 @@ public:
             !writeLedger((std::filesystem::path("reports") / "group7_no_range_mean_reversion_trades.csv").string(), "no_range_mean_reversion", noRangeMeanReversion.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group8_cost_stress_1p5_trades.csv").string(), "cost_stress_1p5", costStress15.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group9_cost_stress_2x_trades.csv").string(), "cost_stress_2x", costStress2.portfolio, m15) ||
-            !writeLedger((std::filesystem::path("reports") / "group10_sentiment_available_downtrend_pullback_trades.csv").string(), "sentiment_available_downtrend_pullback", sentimentAvailableDowntrendPullback.portfolio, m15)) {
+            !writeLedger((std::filesystem::path("reports") / "group10_sentiment_available_downtrend_pullback_trades.csv").string(), "sentiment_available_downtrend_pullback", sentimentAvailableDowntrendPullback.portfolio, m15) ||
+            !writeLedger((std::filesystem::path("reports") / "group11_greed_downtrend_pullback_trades.csv").string(), "greed_downtrend_pullback", greedDowntrendPullback.portfolio, m15)) {
             std::cerr << "[FAIL] unable to write trade ledgers\n";
             return 14;
         }
@@ -546,6 +569,13 @@ public:
                   << "group10_sentiment_available_downtrend_pullback_win_rate_pct: " << sentimentAvailableDowntrendPullback.portfolio.winRate * 100.0 << "\n"
                   << "group10_sentiment_available_downtrend_pullback_fees_usdt: " << sentimentAvailableDowntrendPullback.portfolio.totalFees << "\n"
                   << "group10_sentiment_available_downtrend_pullback_funding_usdt: " << sentimentAvailableDowntrendPullback.portfolio.totalFunding << "\n"
+                  << "group11_greed_downtrend_pullback_final_equity_usdt: " << greedDowntrendPullback.portfolio.finalEquity << "\n"
+                  << "group11_greed_downtrend_pullback_net_return_pct: " << greedDowntrendPullback.portfolio.totalReturn * 100.0 << "\n"
+                  << "group11_greed_downtrend_pullback_max_drawdown_pct: " << greedDowntrendPullback.portfolio.maxDrawdown * 100.0 << "\n"
+                  << "group11_greed_downtrend_pullback_trades: " << greedDowntrendPullback.portfolio.trades << "\n"
+                  << "group11_greed_downtrend_pullback_win_rate_pct: " << greedDowntrendPullback.portfolio.winRate * 100.0 << "\n"
+                  << "group11_greed_downtrend_pullback_fees_usdt: " << greedDowntrendPullback.portfolio.totalFees << "\n"
+                  << "group11_greed_downtrend_pullback_funding_usdt: " << greedDowntrendPullback.portfolio.totalFunding << "\n"
                   << "wfo_folds: " << matrixSentimentWalkForward.folds << "\n"
                   << "group1_wfo_final_equity_usdt: " << baselineWalkForward.finalEquity << "\n"
                   << "group1_wfo_net_return_pct: " << baselineWalkForward.totalReturn * 100.0 << "\n"
@@ -607,6 +637,12 @@ public:
                   << "group10_wfo_trades: " << sentimentAvailableDowntrendPullbackWalkForward.trades << "\n"
                   << "group10_wfo_fees_usdt: " << sentimentAvailableDowntrendPullbackWalkForward.fees << "\n"
                   << "group10_wfo_funding_usdt: " << sentimentAvailableDowntrendPullbackWalkForward.funding << "\n"
+                  << "group11_wfo_final_equity_usdt: " << greedDowntrendPullbackWalkForward.finalEquity << "\n"
+                  << "group11_wfo_net_return_pct: " << greedDowntrendPullbackWalkForward.totalReturn * 100.0 << "\n"
+                  << "group11_wfo_max_fold_drawdown_pct: " << greedDowntrendPullbackWalkForward.maxFoldDrawdown * 100.0 << "\n"
+                  << "group11_wfo_trades: " << greedDowntrendPullbackWalkForward.trades << "\n"
+                  << "group11_wfo_fees_usdt: " << greedDowntrendPullbackWalkForward.fees << "\n"
+                  << "group11_wfo_funding_usdt: " << greedDowntrendPullbackWalkForward.funding << "\n"
                   << "wfo_window: 6 months train / 1 month test, rolling OOS\n";
         return 0;
     }
