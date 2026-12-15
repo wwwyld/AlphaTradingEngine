@@ -60,17 +60,29 @@ int testTrendToDowntrendWaitsForFlat() {
         if (!near(journal.positionQty(), 0.0)) return 8;
 
         context.positionFlat = true;
+        context.riskHalted = true;
+        permission = handoff.evaluate(context);
+        if (permission.status != market::HandoffStatus::BlockedByRisk ||
+            permission.canOpenNewPosition) return 9;
+
+        context.riskHalted = false;
+        context.openOrdersReconciled = false;
+        permission = handoff.evaluate(context);
+        if (permission.status != market::HandoffStatus::WaitingForOrderReconciliation ||
+            permission.canOpenNewPosition) return 10;
+
+        context.openOrdersReconciled = true;
         permission = handoff.evaluate(context);
         if (permission.status != market::HandoffStatus::Activated ||
             !permission.canOpenNewPosition ||
             permission.activeStrategy != market::StrategyId::TrendShort ||
-            handoff.pendingStrategy() != market::StrategyId::None) return 9;
+            handoff.pendingStrategy() != market::StrategyId::None) return 11;
 
         if (!execute(broker, journal, account, SignalAction::SELL, 0.01, 49500.0, "entry-short"))
-            return 10;
-        if (!near(journal.positionQty(), -0.01)) return 11;
+            return 12;
+        if (!near(journal.positionQty(), -0.01)) return 13;
         position = account.positions().get("BTCUSDT");
-        if (position == nullptr || !near(position->quantity, -0.01)) return 12;
+        if (position == nullptr || !near(position->quantity, -0.01)) return 14;
     }
     std::remove(journalPath);
     return 0;
