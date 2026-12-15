@@ -42,7 +42,7 @@ class OfflineBtcusdtBacktestRunner {
                             const RegimeBacktestResult& result, const market::KlineSeries& bars) {
         std::ofstream out(file);
         if (!out) return false;
-        out << "group,trade_id,entry_time_ms,exit_time_ms,entry_bar,exit_bar,setup,regime,side,quantity,risk_multiplier,entry_price,exit_price,gross_pnl,fees,funding,net_pnl,exit_reason,holding_bars\n";
+        out << "group,trade_id,entry_time_ms,exit_time_ms,entry_bar,exit_bar,setup,regime,side,quantity,risk_multiplier,entry_price,exit_price,gross_pnl,fees,funding,net_pnl,exit_reason,holding_bars,decision_available,matrix_enabled,ema_fast,ema_slow,ema_long,ema_long_slope,adx_proxy,atr_percent,range_efficiency,structure_direction,sentiment_score,sentiment_available,trend_strength,volatility_band,sentiment_band,matrix_setup,matrix_reason,initial_stop_price,initial_target_price,initial_reward_risk\\n";
         out << std::setprecision(12);
         for (std::size_t i = 0; i < result.ledger.size(); ++i) {
             const auto& t = result.ledger[i];
@@ -52,7 +52,18 @@ class OfflineBtcusdtBacktestRunner {
                 << setupName(t.setup) << ',' << regimeName(t.regime) << ',' << sideName(t.side) << ','
                 << t.quantity << ',' << t.riskMultiplier << ',' << t.entryPrice << ',' << t.exitPrice << ',' << t.grossPnl << ','
                 << t.fees << ',' << t.funding << ',' << t.netPnl << ',' << t.exitReason << ','
-                << (t.exitBar - t.entryBar + 1) << '\n';
+                << (t.exitBar - t.entryBar + 1) << ','
+                << (t.decision.available ? 1 : 0) << ','
+                << (t.decision.matrixEnabled ? 1 : 0) << ','
+                << t.decision.emaFast << ',' << t.decision.emaSlow << ','
+                << t.decision.emaLong << ',' << t.decision.emaLongSlope << ','
+                << t.decision.adxProxy << ',' << t.decision.atrPercent << ','
+                << t.decision.rangeEfficiency << ',' << t.decision.structureDirection << ','
+                << t.decision.sentimentScore << ',' << (t.decision.sentimentAvailable ? 1 : 0) << ','
+                << t.decision.trendStrength << ',' << t.decision.volatilityBand << ','
+                << t.decision.sentimentBand << ',' << t.decision.matrixSetup << ','
+                << t.decision.matrixReason << ',' << t.decision.initialStopPrice << ','
+                << t.decision.initialTargetPrice << ',' << t.decision.initialRewardRisk << '\\n';
         }
         return out.good();
     }
