@@ -1,6 +1,7 @@
 #include "account/AccountEventHandler.h"
 #include "account/AccountManager.h"
 #include "account/FillEvent.h"
+#include "account/FundingRate.h"
 #include "execution/PaperBroker.h"
 #include "execution/PaperTradingSession.h"
 #include "core/PositionSizer.h"
@@ -289,6 +290,37 @@ int testPositionSizerRejectsInvalidStopsAndInputs() {
     return 0;
 }
 
+
+int testFundingSettlementDirectionAndIdempotency() {
+    account::FundingSettlementGuard longGuard;
+    const auto longPayment = longGuard.settle(0.01, 50000.0, 0.01, 1000);
+    if (!longPayment.applied || !closeTo(longPayment.cashDelta, -5.0)) return 1;
+    if (!closeTo(longGuard.totalFundingPaid(), -5.0)) return 2;
+
+    const auto duplicate = longGuard.settle(0.01, 50000.0, 0.01, 1000);
+    if (duplicate.applied || duplicate.reason != std::string("funding event already processed or out of order")) return 3;
+    const auto older = longGuard.settle(0.01, 50000.0, 0.01, 900);
+    if (older.applied) return 4;
+
+    account::FundingSettlementGuard shortGuard;
+    const auto shortReceipt = shortGuard.settle(-0.01, 50000.0, 0.01, 1000);
+    if (!shortReceipt.applied || !closeTo(shortReceipt.cashDelta, 5.0)) return 5;
+
+    account::FundingSettlementGuard negativeRateGuard;
+    const auto negativeRateReceipt = negativeRateGuard.settle(0.01, 50000.0, -0.002, 1000);
+    if (!negativeRateReceipt.applied || !closeTo(negativeRateReceipt.cashDelta, 1.0)) return 6;
+
+    account::FundingSettlementGuard restored;
+    if (!restored.restore(longGuard.lastProcessedFundingTimeMs(), longGuard.totalFundingPaid())) return 7;
+    const auto replayAfterRestore = restored.settle(0.01, 50000.0, 0.01, 1000);
+    if (replayAfterRestore.applied) return 8;
+
+    account::FundingSettlementGuard flatGuard;
+    if (flatGuard.settle(0.0, 50000.0, 0.01, 1000).applied) return 9;
+    if (flatGuard.settle(0.01, 0.0, 0.01, 1000).applied) return 10;
+    return 0;
+}
+
 }
 
 int main() {
@@ -343,6 +375,12 @@ int main() {
     if (sessionRestoreResult != 0) {
         std::cerr << "paper session restore test failed: " << sessionRestoreResult << '\n';
         return 90 + sessionRestoreResult;
+    }
+
+    const int fundingResult = testFundingSettlementDirectionAndIdempotency();
+    if (fundingResult != 0) {
+        std::cerr << "funding settlement test failed: " << fundingResult << '\\n';
+        return 100 + fundingResult;
     }
 
     const int sizingResult = testOnePercentRiskAndOneXLeverage();
