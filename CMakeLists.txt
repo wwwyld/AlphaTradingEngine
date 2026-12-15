@@ -22,6 +22,13 @@ target_link_libraries(binance_trader
 )
 
 enable_testing()
+# PAPER-only validation invariant: live_trade must exit before credentials,
+# exchange preflight, or any order-routing path can be reached.
+add_test(NAME live_trade_disabled COMMAND binance_trader --run-mode=live_trade)
+set_tests_properties(live_trade_disabled PROPERTIES
+  PASS_REGULAR_EXPRESSION "LIVE_TRADING_DISABLED"
+)
+
 add_executable(core_tests
   tests/core_tests.cpp
   src/core/Execution.cpp
