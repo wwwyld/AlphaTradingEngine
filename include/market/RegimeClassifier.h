@@ -91,6 +91,19 @@ public:
         return f;
     }
 
+    RegimeScores score(const KlineSeries& h1, const KlineSeries& h4) const {
+        auto primary = score(extract(h1));
+        const auto context = score(extract(h4));
+        const Regime broad = context.strongest();
+        const Regime local = primary.strongest();
+        if ((broad == Regime::Uptrend && local == Regime::Downtrend) ||
+            (broad == Regime::Downtrend && local == Regime::Uptrend)) {
+            const std::size_t directionalIndex = local == Regime::Uptrend ? 0 : 1;
+            primary.values[directionalIndex] *= 0.70;
+        }
+        return primary;
+    }
+
     RegimeScores score(const RegimeFeatures& f) const {
         RegimeScores s;
         if (!f.valid) return s;
