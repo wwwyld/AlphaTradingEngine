@@ -2,6 +2,7 @@
 
 #include "exchange/KlineCsvCache.h"
 #include "research/RegimeStrategyBacktest.h"
+#include "research/RegimeWalkForwardBacktest.h"
 
 #include <algorithm>
 #include <cmath>
@@ -116,6 +117,14 @@ public:
             return 7;
         }
         const auto& s = result.portfolio;
+        RegimeWalkForwardConfig walkConfig;
+        const auto walkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, walkConfig);
+        if (!walkForward.valid) {
+            std::cerr << "[FAIL] regime walk-forward OOS failed: "
+                      << walkForward.error << "\\n";
+            return 8;
+        }
         std::cout << "=== BTCUSDT OFFLINE PAPER BACKTEST ===\n"
                   << "data_source: repository_local_archives\n"
                   << "start_time_ms: " << startMs << "\n"
@@ -138,7 +147,16 @@ public:
                   << "win_rate_pct: " << s.winRate * 100.0 << "\n"
                   << "gross_pnl_usdt: " << s.grossPnl << "\n"
                   << "fees_usdt: " << s.totalFees << "\n"
-                  << "funding_usdt: " << s.totalFunding << "\n";
+                  << "funding_usdt: " << s.totalFunding << "\\n"
+                  << "wfo_folds: " << walkForward.folds << "\\n"
+                  << "wfo_final_equity_usdt: " << walkForward.finalEquity << "\\n"
+                  << "wfo_net_return_pct: " << walkForward.totalReturn * 100.0 << "\\n"
+                  << "wfo_max_fold_drawdown_pct: " << walkForward.maxFoldDrawdown * 100.0 << "\\n"
+                  << "wfo_trades: " << walkForward.trades << "\\n"
+                  << "wfo_win_rate_pct: " << walkForward.winRate * 100.0 << "\\n"
+                  << "wfo_fees_usdt: " << walkForward.fees << "\\n"
+                  << "wfo_funding_usdt: " << walkForward.funding << "\\n"
+                  << "wfo_window: 6 months train / 1 month test, rolling OOS\\n";
         return 0;
     }
 };
