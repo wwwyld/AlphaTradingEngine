@@ -20,6 +20,9 @@ struct RegimeStrategyBacktestConfig {
     market::RegimeStateMachineConfig stateMachine;
     market::DecisionMatrixConfig decisionMatrix;
     bool useDecisionMatrix = true;
+    // Research-only ablation: require a pullback and a close beyond the prior swing range.
+    // Disabled by default so the established matrix behavior remains unchanged.
+    bool requireBreakoutConfirmationForPullback = false;
     TrendPullbackBreakoutConfig trend;
     RangeMeanReversionConfig range;
     RegimeBacktestConfig portfolio;
@@ -68,7 +71,8 @@ public:
         }
 
         auto pullbackConfig = config.trend;
-        pullbackConfig.entryMode = TrendEntryMode::PullbackOnly;
+        pullbackConfig.entryMode = config.requireBreakoutConfirmationForPullback
+            ? TrendEntryMode::Combined : TrendEntryMode::PullbackOnly;
         auto breakoutConfig = config.trend;
         breakoutConfig.entryMode = TrendEntryMode::BreakoutOnly;
         TrendPullbackBreakoutStrategy pullbackTrend(pullbackConfig);
