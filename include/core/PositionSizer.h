@@ -7,6 +7,8 @@ namespace risk {
 
 struct PositionSizingConfig {
     double riskFraction = 0.01;
+    // Multiplier supplied by the sentiment/risk layer; 1.0 means no adjustment.
+    double riskMultiplier = 1.0;
     double maxLeverage = 1.0;
     // Must be populated from the exchange symbol filters before live use.
     double quantityStep = 0.0;
@@ -38,7 +40,7 @@ inline PositionSizingResult calculatePositionSize(
 
     PositionSizingResult result;
     if (!std::isfinite(equity) || !std::isfinite(entryPrice) ||
-        !std::isfinite(stopPrice) || !std::isfinite(config.riskFraction) ||
+        !std::isfinite(stopPrice) || !std::isfinite(config.riskFraction) || !std::isfinite(config.riskMultiplier) ||
         !std::isfinite(config.maxLeverage) || !std::isfinite(config.quantityStep) ||
         !std::isfinite(config.minQuantity) || !std::isfinite(config.takerFeeRate) ||
         !std::isfinite(config.slippageBps) || equity <= 0.0 ||
@@ -47,6 +49,7 @@ inline PositionSizingResult calculatePositionSize(
         return result;
     }
     if (config.riskFraction <= 0.0 || config.riskFraction > 1.0 ||
+        config.riskMultiplier <= 0.0 || config.riskMultiplier > 1.0 ||
         config.maxLeverage <= 0.0 || config.quantityStep <= 0.0 ||
         config.minQuantity <= 0.0 || config.takerFeeRate < 0.0 ||
         config.takerFeeRate > 0.1 || config.slippageBps < 0.0 ||
@@ -77,7 +80,7 @@ inline PositionSizingResult calculatePositionSize(
         return result;
     }
 
-    result.riskBudget = equity * config.riskFraction;
+    result.riskBudget = equity * config.riskFraction * config.riskMultiplier;
     const double riskLimitedQty = result.riskBudget / totalRiskPerUnit;
     const double leverageLimitedQty = (equity * config.maxLeverage) / entryExecution;
     const double rawQty = riskLimitedQty < leverageLimitedQty
