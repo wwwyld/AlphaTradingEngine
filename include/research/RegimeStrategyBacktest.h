@@ -23,6 +23,8 @@ struct RegimeStrategyBacktestConfig {
     // Research-only ablation: require a pullback and a close beyond the prior swing range.
     // Disabled by default so the established matrix behavior remains unchanged.
     bool requireBreakoutConfirmationForPullback = false;
+    // Research-only ablation: suppress breakout continuation entries in Downtrend.
+    bool disableDowntrendBreakout = false;
     TrendPullbackBreakoutConfig trend;
     RangeMeanReversionConfig range;
     RegimeBacktestConfig portfolio;
@@ -223,7 +225,9 @@ public:
                     if (trendSignals[i].valid) setups[i] = BacktestSetup::TrendPullback;
                     trendSignals[i].riskMultiplier = matrixDecision.riskMultiplier;
                 } else if (matrixDecision.allowEntry &&
-                           matrixDecision.setup == market::MatrixSetup::TrendBreakout) {
+                           matrixDecision.setup == market::MatrixSetup::TrendBreakout &&
+                           !(config.disableDowntrendBreakout &&
+                             regimes[i] == market::Regime::Downtrend)) {
                     trendSignals[i] = breakoutSignals[i];
                     if (trendSignals[i].valid) setups[i] = BacktestSetup::TrendBreakout;
                     trendSignals[i].riskMultiplier = matrixDecision.riskMultiplier;
