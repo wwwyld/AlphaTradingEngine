@@ -278,3 +278,8 @@ The offline runner now exports `reports/group11_calendar_breakdown.csv`. It repo
 
 
 Calendar CSV formatting was corrected and revalidated against the offline artifact. [run-matrix-backtest]
+
+
+## Rolling OOS fold diagnostics
+
+The offline runner now exports separate Group-7 and Group-11 walk-forward fold ledgers. Each row includes the frozen selected candidate, training return/drawdown, test-window dates, starting/ending equity, OOS return/drawdown, trade count, fees and funding. This allows checking whether aggregate OOS profits are broad-based or concentrated in a small number of monthly test windows. [run-matrix-backtest]
