@@ -300,7 +300,7 @@ class OfflineBtcusdtBacktestRunner {
         out << "group,fold,exit_fill_time_ms,exit_bar_close_time_ms,exit_reason,regime,side,exit_price,net_pnl"
                ",post_exit_4h_direction_return_pct,post_exit_4h_max_favorable_pct,post_exit_4h_max_adverse_pct"
                ",post_exit_8h_direction_return_pct,post_exit_8h_max_favorable_pct,post_exit_8h_max_adverse_pct"
-               ",post_exit_24h_direction_return_pct,post_exit_24h_max_favorable_pct,post_exit_24h_max_adverse_pct\\n";
+               ",post_exit_24h_direction_return_pct,post_exit_24h_max_favorable_pct,post_exit_24h_max_adverse_pct\n";
         out << std::setprecision(12);
         const std::size_t horizons[] = {16U, 32U, 96U};
         for (std::size_t foldIndex = 0; foldIndex < result.ledger.size(); ++foldIndex) {
@@ -341,7 +341,7 @@ class OfflineBtcusdtBacktestRunner {
                         << std::max(0.0, favorable) / trade.exitPrice * 100.0 << ','
                         << std::max(0.0, adverse) / trade.exitPrice * 100.0;
                 }
-                out << '\\n';
+                out << '\n';
             }
         }
         return static_cast<bool>(out);
@@ -912,7 +912,7 @@ public:
             !writeWalkForwardExitFollowthroughLedger(
                 (std::filesystem::path("reports") / "group11_walk_forward_exit_followthrough.csv").string(),
                 "group11", greedDowntrendPullbackWalkForward, m15)) {
-            std::cerr << "[FAIL] unable to write OOS exit follow-through ledgers\\n";
+            std::cerr << "[FAIL] unable to write OOS exit follow-through ledgers\n";
             return 19;
         }
 
