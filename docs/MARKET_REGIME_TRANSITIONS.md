@@ -81,3 +81,12 @@ The historical regime replay now passes closed higher-timeframe candle indices d
 ## EMA precomputation
 
 The regime classifier can prepare fast, slow, and long EMA series plus the long-EMA slope series in one linear pass per timeframe. Historical strategy replay builds these caches once for the 1h and 4h inputs and uses indexed lookups during replay. ATR and structure features remain calculated over their bounded lookback windows at each hourly update. Cache-equivalence tests compare cached outputs against the original uncached indexed calculations. This changes computation strategy only; it does not change classifier formulas or trading rules.
+
+
+## Reproducible historical sentiment index (initial implementation)
+
+The repository now contains a C++17 BTC-specific sentiment index and a deterministic data-preparation script. It is an independently designed research indicator, not Binance's proprietary Fear & Greed formula.
+
+Daily factors are: combined 30d/90d momentum percentile (25%), inverse 30d drawdown percentile (25%), inverse downside-volatility percentile (20%), taker-buy-volume-ratio percentile (15%), and funding-rate percentile (15%). Percentiles are calculated against prior observations only, with a 90-observation minimum and a maximum 365-observation lookback. The current observation is never inserted into its own reference distribution. The data preparation script uses Binance UM 1m archives, computes UTC-daily factors from closed candles, and refuses missing funding days rather than imputing them.
+
+The output timestamp is the UTC day close. Consumers must make the value available only from the following UTC day; this one-day availability shift is an integration requirement, not performed by the factor generator. Missing/invalid factors fail closed in the initial all-factors-required implementation. This first pass is not yet connected to historical backtests or PAPER sizing. Its weights, feature windows and risk bands are hypotheses requiring timestamp-aligned walk-forward evaluation before they can influence risk.
