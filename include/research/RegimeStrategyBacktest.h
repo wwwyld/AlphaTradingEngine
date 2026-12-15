@@ -42,11 +42,27 @@ struct RegimeStrategyBacktestConfig {
     std::vector<market::MarketSentiment> sentimentSeries;
 };
 
+struct RegimeTransitionEvent {
+    std::size_t h1Bar = 0;
+    std::int64_t closeTimeMs = 0;
+    market::Regime previous = market::Regime::Unknown;
+    market::Regime strongest = market::Regime::Unknown;
+    market::Regime candidate = market::Regime::Unknown;
+    market::Regime current = market::Regime::Unknown;
+    double previousScore = 0.0;
+    double strongestScore = 0.0;
+    unsigned consecutiveBars = 0;
+    unsigned cooldownRemaining = 0;
+    bool changed = false;
+    std::string reason;
+};
+
 struct RegimeStrategyBacktestResult {
     bool valid = false;
     std::string error;
     RegimeBacktestResult portfolio;
     std::vector<market::Regime> regimes;
+    std::vector<RegimeTransitionEvent> transitionEvents;
     std::size_t uptrendBars = 0;
     std::size_t downtrendBars = 0;
     std::size_t rangeBars = 0;
@@ -173,7 +189,25 @@ public:
                 const auto scores = classifier.scoreAt(
                     h1, closedH1, h4, h4Index - 1,
                     &h1FeatureCache, &h4FeatureCache);
-                stateMachine.update(scores, h1.candles[closedH1].closeTimeMs, true);
+                const auto update = stateMachine.update(
+                    scores, h1.candles[closedH1].closeTimeMs, true);
+                if (update.reason &&
+                    (update.reason[0] == 'c' || update.changed)) {
+                    RegimeTransitionEvent event;
+                    event.h1Bar = closedH1;
+                    event.closeTimeMs = h1.candles[closedH1].closeTimeMs;
+                    event.previous = update.previous;
+                    event.strongest = scores.strongest();
+                    event.candidate = update.candidate;
+                    event.current = update.current;
+                    event.previousScore = scores.score(update.previous);
+                    event.strongestScore = scores.score(event.strongest);
+                    event.consecutiveBars = update.consecutiveBars;
+                    event.cooldownRemaining = update.cooldownRemaining;
+                    event.changed = update.changed;
+                    event.reason = update.reason;
+                    out.transitionEvents.push_back(std::move(event));
+                }
                 lastUpdatedH1 = closedH1;
             }
             regimes[i] = stateMachine.current();
