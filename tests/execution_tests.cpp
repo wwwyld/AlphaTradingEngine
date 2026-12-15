@@ -50,7 +50,8 @@ int main()
         std::remove(checkpointPath.c_str());
     }
     {
-        for (const int version : {2, 3}) {
+        const int versions[] = {2, 3};
+        for (const int version : versions) {
             const std::string legacyPath = "test_paper_account_v" + std::to_string(version) + ".csv";
             std::remove(legacyPath.c_str());
             execution::PaperAccountStateStore legacyStore(legacyPath);
