@@ -101,12 +101,10 @@ public:
 
             const std::size_t closedH1 = h1Index - 1;
             if (closedH1 != lastUpdatedH1) {
-                market::KlineSeries h1Prefix{h1.symbol, h1.interval, {}};
-                market::KlineSeries h4Prefix{h4.symbol, h4.interval, {}};
-                h1Prefix.candles.assign(h1.candles.begin(), h1.candles.begin() + h1Index);
-                h4Prefix.candles.assign(h4.candles.begin(), h4.candles.begin() + h4Index);
-                latestFeatures = classifier.extract(h1Prefix);
-                const auto scores = classifier.score(h1Prefix, h4Prefix);
+                // The source series were validated once at replay entry. Pass
+                // closed-candle indices directly instead of copying growing prefixes.
+                latestFeatures = classifier.extractAt(h1, closedH1);
+                const auto scores = classifier.scoreAt(h1, closedH1, h4, h4Index - 1);
                 stateMachine.update(scores, h1.candles[closedH1].closeTimeMs, true);
                 lastUpdatedH1 = closedH1;
             }
