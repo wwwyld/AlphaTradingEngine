@@ -270,3 +270,8 @@ The cost-decomposition workflow passed C++ CI and offline full-history / 30-fold
 Fees are the larger modeled sensitivity. Group 11's base full-history gross PnL is about 3,277 USDT, with about 1,800 USDT fees; fees consume roughly 55% of gross PnL. Even so, Group 14 remains positive under a 1.5x fee-only stress. The combined 1.5x stress leaves only a narrow full-history margin, and 2x combined costs turn both full-history and OOS negative.
 
 Decision: Group 11 is the strongest research candidate so far, but not PAPER-ready. Before any promotion, verify the actual account fee tier and maker/taker execution mix, test realistic order-fill assumptions, and extend independent time/regime validation. Do not reduce modeled fees merely to preserve profitability.
+
+
+## Calendar stability reporting
+
+The offline runner now exports `reports/group11_calendar_breakdown.csv`. It reports both calendar-year and calendar-quarter slices for Group 11, including trade count, start/end equity, compounded period return, gross PnL, fees, funding, net PnL, win rate, profit factor and within-period drawdown. Trades are assigned by UTC exit timestamp and processed in exit-bar order; period returns use the actual sequential equity path rather than dividing net PnL by the original account balance. This is descriptive validation, not a strategy optimization.
