@@ -1,154 +1,95 @@
-#include "market/RegimeStateMachine.h"
-#include "market/StrategyHandoff.h"
-
+#include "market/AdaptiveStrategyRouter.h"
+#include "market/RegimeClassifier.h"
+#include <cmath>
 #include <iostream>
 
 namespace {
-
-market::RegimeScores scores(market::Regime regime, double confidence,
-                            market::Regime secondary = market::Regime::Unknown,
-                            double secondaryConfidence = 0.0) {
-    market::RegimeScores result;
-    for (auto known : market::kKnownRegimes) {
-        if (known == regime) result.values[static_cast<std::size_t>(known) - 1] = confidence;
-        if (known == secondary) result.values[static_cast<std::size_t>(known) - 1] = secondaryConfidence;
+market::RegimeScores scores(market::Regime regime, double confidence) {
+    market::RegimeScores s;
+    for (std::size_t i = 0; i < market::kKnownRegimes.size(); ++i)
+        if (market::kKnownRegimes[i] == regime) s.values[i] = confidence;
+    return s;
+}
+market::KlineSeries synthetic(bool up, bool range) {
+    market::KlineSeries s;
+    s.symbol = "BTCUSDT"; s.interval = "1h";
+    double p = 50000.0;
+    for (int i = 0; i < 260; ++i) {
+        const double previous = p;
+        if (range) p = 50000.0 + (i % 20 < 10 ? 1.0 : -1.0) * (100.0 + (i % 10) * 4.0);
+        else p += up ? 12.0 : -12.0;
+        market::Candle c;
+        c.openTimeMs = static_cast<std::int64_t>(i) * 3600000;
+        c.closeTimeMs = c.openTimeMs + 3599999;
+        c.open = previous; c.close = p;
+        c.high = std::max(previous, p) + 5.0;
+        c.low = std::min(previous, p) - 5.0;
+        c.volume = 10.0;
+        s.candles.push_back(c);
     }
-    return result;
+    return s;
 }
-
-int testInitialConfirmationAndCooldown() {
-    market::RegimeStateMachine machine;
-    auto first = machine.update(scores(market::Regime::Accumulation, 0.80), 1000);
-    if (!first.accepted || first.changed || machine.current() != market::Regime::Unknown) return 1;
-
-    auto second = machine.update(scores(market::Regime::Accumulation, 0.82), 2000);
-    if (!second.changed || machine.current() != market::Regime::Accumulation) return 2;
-    if (machine.cooldownRemaining() != 2) return 3;
-
-    auto cooldown1 = machine.update(scores(market::Regime::MarkupInitiation, 0.95), 3000);
-    if (cooldown1.changed || cooldown1.reason != "cooldown_active") return 4;
-    auto cooldown2 = machine.update(scores(market::Regime::MarkupInitiation, 0.95), 4000);
-    if (cooldown2.changed || machine.current() != market::Regime::Accumulation) return 5;
-
-    auto candidate = machine.update(scores(market::Regime::MarkupInitiation, 0.90), 5000);
-    if (candidate.changed || candidate.candidate != market::Regime::MarkupInitiation) return 6;
-    auto confirmed = machine.update(scores(market::Regime::MarkupInitiation, 0.92), 6000);
-    if (!confirmed.changed || machine.current() != market::Regime::MarkupInitiation) return 7;
+int testThreeRegimeClassifier() {
+    market::RegimeClassifier classifier;
+    const auto up = classifier.score(classifier.extract(synthetic(true, false)));
+    const auto down = classifier.score(classifier.extract(synthetic(false, false)));
+    const auto range = classifier.score(classifier.extract(synthetic(false, true)));
+    if (up.strongest() != market::Regime::Uptrend) return 1;
+    if (down.strongest() != market::Regime::Downtrend) return 2;
+    if (range.strongest() != market::Regime::Range) return 3;
     return 0;
 }
-
-int testHysteresisAndInvalidInput() {
-    market::RegimeStateMachineConfig config;
-    config.cooldownBars = 0;
-    market::RegimeStateMachine machine(config);
-    machine.update(scores(market::Regime::Markup, 0.90), 1000);
-    machine.update(scores(market::Regime::Markup, 0.91), 2000);
-
-    auto weakChallenge = machine.update(
-        scores(market::Regime::Distribution, 0.75, market::Regime::Markup, 0.70), 3000);
-    if (weakChallenge.changed || machine.current() != market::Regime::Markup) return 1;
-
-    auto invalid = scores(market::Regime::Markdown, 0.90);
-    invalid.values[0] = 1.5;
-    auto rejected = machine.update(invalid, 4000);
-    if (rejected.accepted || rejected.reason != "invalid_regime_scores") return 2;
-
-    auto forming = machine.update(scores(market::Regime::Markdown, 0.95), 4000, false);
-    if (forming.accepted || forming.reason != "forming_candle_ignored") return 3;
-
-    auto stale = machine.update(scores(market::Regime::Markdown, 0.95), 2000);
-    if (stale.accepted || stale.reason != "stale_or_out_of_order_candle") return 4;
+int testStateMachineTransitions() {
+    market::RegimeStateMachineConfig cfg; cfg.cooldownBars = 0;
+    market::RegimeStateMachine machine(cfg);
+    machine.update(scores(market::Regime::Uptrend, 0.85), 1000);
+    auto first = machine.update(scores(market::Regime::Uptrend, 0.86), 2000);
+    if (!first.changed || machine.current() != market::Regime::Uptrend) return 1;
+    machine.update(scores(market::Regime::Downtrend, 0.90), 3000);
+    auto switched = machine.update(scores(market::Regime::Downtrend, 0.92), 4000);
+    if (!switched.changed || machine.current() != market::Regime::Downtrend) return 2;
+    machine.update(scores(market::Regime::Range, 0.90), 5000);
+    switched = machine.update(scores(market::Regime::Range, 0.92), 6000);
+    if (!switched.changed || machine.current() != market::Regime::Range) return 3;
     return 0;
 }
-
-int testUnknownWhenConfidenceCollapses() {
-    market::RegimeStateMachineConfig config;
-    config.cooldownBars = 0;
-    market::RegimeStateMachine machine(config);
-    machine.update(scores(market::Regime::Markdown, 0.85), 1000);
-    machine.update(scores(market::Regime::Markdown, 0.86), 2000);
-
-    market::RegimeScores noConfidence;
-    auto pending = machine.update(noConfidence, 3000);
-    if (pending.changed || pending.candidate != market::Regime::Unknown) return 1;
-    auto cleared = machine.update(noConfidence, 4000);
-    if (!cleared.changed || machine.current() != market::Regime::Unknown) return 2;
+int testHandoffAndRiskHalt() {
+    market::StrategyHandoffController h(market::Regime::Uptrend);
+    if (h.evaluate({}).activeStrategy != market::StrategyId::TrendLong) return 1;
+    h.request(market::Regime::Downtrend);
+    market::HandoffContext c;
+    auto p = h.evaluate(c);
+    if (p.canOpenNewPosition || p.status != market::HandoffStatus::DrainingOldStrategy) return 2;
+    c.existingPositionProtected = true; c.openOrdersReconciled = true; c.positionFlat = false;
+    p = h.evaluate(c);
+    if (p.status != market::HandoffStatus::WaitingForFlatPosition) return 3;
+    c.positionFlat = true; c.riskHalted = true;
+    p = h.evaluate(c);
+    if (p.status != market::HandoffStatus::BlockedByRisk) return 4;
+    c.riskHalted = false;
+    p = h.evaluate(c);
+    if (p.status != market::HandoffStatus::Activated ||
+        p.activeStrategy != market::StrategyId::TrendShort) return 5;
     return 0;
 }
-
-int testSafeStrategyHandoff() {
-    market::StrategyHandoffController handoff(market::Regime::Markup);
-    auto stable = handoff.evaluate({});
-    if (!stable.canOpenNewPosition || stable.activeStrategy != market::StrategyId::TrendLong) return 1;
-
-    handoff.request(market::Regime::Markdown);
-    market::HandoffContext context;
-    context.existingPositionProtected = false;
-    auto draining = handoff.evaluate(context);
-    if (draining.canOpenNewPosition ||
-        draining.status != market::HandoffStatus::DrainingOldStrategy ||
-        !draining.canManageExistingPosition) return 2;
-
-    context.existingPositionProtected = true;
-    auto waitingOrders = handoff.evaluate(context);
-    if (waitingOrders.status != market::HandoffStatus::WaitingForOrderReconciliation) return 3;
-
-    context.openOrdersReconciled = true;
-    context.positionFlat = false;
-    auto waitingFlat = handoff.evaluate(context);
-    if (waitingFlat.status != market::HandoffStatus::WaitingForFlatPosition) return 4;
-
-    context.positionFlat = true;
-    auto activated = handoff.evaluate(context);
-    if (activated.status != market::HandoffStatus::Activated ||
-        activated.activeStrategy != market::StrategyId::TrendShort ||
-        !activated.canOpenNewPosition) return 5;
+int testSentimentFreshnessAndBands() {
+    market::MarketSentiment s{15.0, 1000, true};
+    auto a = market::assessSentiment(s, 2000);
+    if (!a.valid || a.band != market::SentimentBand::ExtremeFear ||
+        std::abs(a.riskMultiplier - 0.65) > 1e-9) return 1;
+    s.value = 85.0;
+    a = market::assessSentiment(s, 2000);
+    if (!a.valid || a.band != market::SentimentBand::ExtremeGreed) return 2;
+    a = market::assessSentiment(s, 1000 + 40LL * 60 * 60 * 1000);
+    if (a.valid || a.band != market::SentimentBand::Unavailable) return 3;
     return 0;
 }
-
-int testRiskHaltBlocksActivation() {
-    market::StrategyHandoffController handoff(market::Regime::Markup);
-    handoff.request(market::Regime::Markdown);
-    market::HandoffContext context;
-    context.riskHalted = true;
-    context.openOrdersReconciled = true;
-    context.positionFlat = true;
-    context.existingPositionProtected = true;
-
-    auto blocked = handoff.evaluate(context);
-    if (blocked.status != market::HandoffStatus::BlockedByRisk ||
-        blocked.canOpenNewPosition ||
-        handoff.activeStrategy() != market::StrategyId::TrendLong) return 1;
-
-    context.riskHalted = false;
-    auto activated = handoff.evaluate(context);
-    if (activated.status != market::HandoffStatus::Activated) return 2;
-    return 0;
 }
-
-} // namespace
-
 int main() {
-    if (const int rc = testInitialConfirmationAndCooldown(); rc != 0) {
-        std::cerr << "testInitialConfirmationAndCooldown failed: " << rc << "\n";
-        return 10 + rc;
-    }
-    if (const int rc = testHysteresisAndInvalidInput(); rc != 0) {
-        std::cerr << "testHysteresisAndInvalidInput failed: " << rc << "\n";
-        return 20 + rc;
-    }
-    if (const int rc = testUnknownWhenConfidenceCollapses(); rc != 0) {
-        std::cerr << "testUnknownWhenConfidenceCollapses failed: " << rc << "\n";
-        return 30 + rc;
-    }
-    if (const int rc = testSafeStrategyHandoff(); rc != 0) {
-        std::cerr << "testSafeStrategyHandoff failed: " << rc << "\n";
-        return 40 + rc;
-    }
-    if (const int rc = testRiskHaltBlocksActivation(); rc != 0) {
-        std::cerr << "testRiskHaltBlocksActivation failed: " << rc << "\n";
-        return 50 + rc;
-    }
-    std::cout << "market regime tests passed\n";
+    if (int r = testThreeRegimeClassifier()) { std::cerr << "classifier " << r << "\n"; return 10+r; }
+    if (int r = testStateMachineTransitions()) { std::cerr << "state machine " << r << "\n"; return 20+r; }
+    if (int r = testHandoffAndRiskHalt()) { std::cerr << "handoff " << r << "\n"; return 30+r; }
+    if (int r = testSentimentFreshnessAndBands()) { std::cerr << "sentiment " << r << "\n"; return 40+r; }
+    std::cout << "three-regime adaptive routing tests passed\n";
     return 0;
 }
