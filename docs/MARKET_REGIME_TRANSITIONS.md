@@ -131,3 +131,14 @@ The range setup also remains weak: 90 trades lost about 943 USDT net. Sixty of t
 ### Isolated pullback-confirmation ablation
 
 A fourth, research-only comparison group has been added without changing the default matrix behavior. It keeps the same market data, matrix, sentiment series, fees, slippage, funding and risk constraints, but requires a pullback signal to also close beyond the prior swing high/low. It exports a separate trade ledger and receives its own walk-forward OOS evaluation. The flag is disabled by default; this ablation is not eligible for PAPER promotion unless it improves net OOS results without unacceptable drawdown and cost sensitivity. The existing three-group results remain unchanged and directly comparable.
+
+
+## Downtrend breakout ledger audit and isolated ablation
+
+The group-4 confirmed-pullback ledger was inspected at trade level. The Downtrend + TrendBreakout + Short subset contains 84 trades: net PnL -1,401.12 USDT, gross PnL -1,222.49 USDT, fees 193.04 USDT, funding +14.41 USDT, and 16 take-profits versus 68 stop-losses. The average net PnL is -16.68 USDT per trade. This points to weak entry/continuation quality rather than funding or fees as the primary loss source.
+
+All 84 trades were classified as strong trend / high volatility, and the 1h and 4h fast EMAs were both below their slow EMAs. Those features therefore do not discriminate winners from losers inside this selected subset. RSI is zero for all trend-strategy rows because RSI is a range-strategy-only audit field; it must not be interpreted as a measured RSI value for trend trades.
+
+Breakout-distance bins are descriptive only: 20 trades at <=0.1 ATR lost 300.52 USDT; 13 at 0.1-0.25 ATR lost 373.99; 19 at 0.25-0.5 ATR lost 131.29; 24 at 0.5-1 ATR lost 616.81; and 8 above 1 ATR made 21.49. The final bin is too small to justify a threshold. No distance filter is adopted from this result.
+
+A new research-only group-5 ablation is added: preserve the same matrix, sentiment series, candles, funding, costs, sizing and walk-forward procedure, but suppress only Downtrend breakout entries. It is an experiment, not a production rule. The full-history and rolling OOS results must be compared with group 4 and the original baseline. Do not promote the filter unless OOS results improve without relying on a small number of trades.
