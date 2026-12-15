@@ -181,6 +181,7 @@ public:
             snapshot.rangeEfficiency = latestFeatures.rangeEfficiency;
             snapshot.structureDirection = latestFeatures.structureDirection;
             snapshot.sentimentScore = latestSentiment.value;
+            snapshot.sentimentObservedAtMs = latestSentiment.observedAtMs;
             snapshot.sentimentAvailable = sentimentAssessment.valid;
             snapshot.trendStrength = trendStrengthName(matrixDecision.trendStrength);
             snapshot.volatilityBand = volatilityName(matrixDecision.volatility);
