@@ -38,6 +38,7 @@ struct RegimeBacktestTrade {
     std::size_t entryBar = 0;
     std::size_t exitBar = 0;
     double quantity = 0.0;
+    double riskMultiplier = 1.0;
     double entryPrice = 0.0;
     double exitPrice = 0.0;
     double grossPnl = 0.0;
@@ -111,6 +112,7 @@ public:
             double entryFee = 0.0;
             double funding = 0.0;
             BacktestSetup setup = BacktestSetup::Unknown;
+            double riskMultiplier = 1.0;
         } position;
 
         const double slip = config.slippageBps / 10000.0;
@@ -142,6 +144,7 @@ public:
             trade.entryBar = position.entryBar;
             trade.exitBar = barIndex;
             trade.quantity = position.qty;
+            trade.riskMultiplier = position.riskMultiplier;
             trade.entryPrice = position.entry;
             trade.exitPrice = exit;
             trade.grossPnl = gross;
@@ -264,6 +267,7 @@ public:
             position.side = signal.side;
             position.regime = regime;
             position.setup = setups.empty() ? (regime == market::Regime::Range ? BacktestSetup::RangeMeanReversion : BacktestSetup::TrendCombined) : setups[i];
+            position.riskMultiplier = signal.riskMultiplier;
             position.entryBar = i + 1;
             position.entryTimeMs = next.openTimeMs;
             position.qty = qty;

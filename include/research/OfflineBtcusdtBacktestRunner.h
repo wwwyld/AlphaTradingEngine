@@ -42,7 +42,7 @@ class OfflineBtcusdtBacktestRunner {
                             const RegimeBacktestResult& result, const market::KlineSeries& bars) {
         std::ofstream out(file);
         if (!out) return false;
-        out << "group,trade_id,entry_time_ms,exit_time_ms,entry_bar,exit_bar,setup,regime,side,quantity,entry_price,exit_price,gross_pnl,fees,funding,net_pnl,exit_reason,holding_bars\n";
+        out << "group,trade_id,entry_time_ms,exit_time_ms,entry_bar,exit_bar,setup,regime,side,quantity,risk_multiplier,entry_price,exit_price,gross_pnl,fees,funding,net_pnl,exit_reason,holding_bars\n";
         out << std::setprecision(12);
         for (std::size_t i = 0; i < result.ledger.size(); ++i) {
             const auto& t = result.ledger[i];
@@ -50,7 +50,7 @@ class OfflineBtcusdtBacktestRunner {
             out << group << ',' << i + 1 << ',' << bars.candles[t.entryBar].openTimeMs << ','
                 << bars.candles[t.exitBar].closeTimeMs << ',' << t.entryBar << ',' << t.exitBar << ','
                 << setupName(t.setup) << ',' << regimeName(t.regime) << ',' << sideName(t.side) << ','
-                << t.quantity << ',' << t.entryPrice << ',' << t.exitPrice << ',' << t.grossPnl << ','
+                << t.quantity << ',' << t.riskMultiplier << ',' << t.entryPrice << ',' << t.exitPrice << ',' << t.grossPnl << ','
                 << t.fees << ',' << t.funding << ',' << t.netPnl << ',' << t.exitReason << ','
                 << (t.exitBar - t.entryBar + 1) << '\n';
         }
@@ -261,9 +261,9 @@ public:
             return 13;
         }
 
-        if (!writeLedger(path("group1_baseline_trades.csv"), "baseline", baseline.portfolio, m15) ||
-            !writeLedger(path("group2_matrix_only_trades.csv"), "matrix_only", matrixOnly.portfolio, m15) ||
-            !writeLedger(path("group3_matrix_sentiment_trades.csv"), "matrix_sentiment", matrixSentiment.portfolio, m15)) {
+        if (!writeLedger((std::filesystem::path("reports") / "group1_baseline_trades.csv").string(), "baseline", baseline.portfolio, m15) ||
+            !writeLedger((std::filesystem::path("reports") / "group2_matrix_only_trades.csv").string(), "matrix_only", matrixOnly.portfolio, m15) ||
+            !writeLedger((std::filesystem::path("reports") / "group3_matrix_sentiment_trades.csv").string(), "matrix_sentiment", matrixSentiment.portfolio, m15)) {
             std::cerr << "[FAIL] unable to write trade ledgers\n";
             return 14;
         }
