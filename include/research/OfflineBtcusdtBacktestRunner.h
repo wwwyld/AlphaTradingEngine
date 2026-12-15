@@ -181,6 +181,41 @@ class OfflineBtcusdtBacktestRunner {
         return static_cast<bool>(out);
     }
 
+
+    static bool writeWalkForwardTradeLedger(const std::string& file, const char* group,
+                                            const RegimeWalkForwardResult& result,
+                                            const market::KlineSeries& bars) {
+        std::ofstream out(file);
+        if (!out) return false;
+        out << "group,fold,test_start_ms,test_end_ms,entry_time_ms,exit_time_ms,setup,regime,side,quantity,gross_pnl,fees,funding,net_pnl,exit_reason,sentiment_score,sentiment_available,sentiment_band,trend_strength,volatility_band,selected_candidate\\n";
+        out << std::setprecision(12);
+        for (std::size_t f = 0; f < result.ledger.size(); ++f) {
+            const auto& fold = result.ledger[f];
+            if (fold.testStart >= bars.candles.size() || fold.testEnd == 0 ||
+                fold.testEnd > bars.candles.size()) return false;
+            const auto testStartMs = bars.candles[fold.testStart].openTimeMs;
+            const auto testEndMs = bars.candles[fold.testEnd - 1].closeTimeMs;
+            for (const auto& trade : fold.testLedger) {
+                if (trade.entryBar >= bars.candles.size() ||
+                    trade.exitBar >= bars.candles.size()) return false;
+                out << group << ',' << f + 1 << ',' << testStartMs << ',' << testEndMs << ','
+                    << bars.candles[trade.entryBar].openTimeMs << ','
+                    << bars.candles[trade.exitBar].closeTimeMs << ','
+                    << setupName(trade.setup) << ',' << regimeName(trade.regime) << ','
+                    << sideName(trade.side) << ',' << trade.quantity << ','
+                    << trade.grossPnl << ',' << trade.fees << ',' << trade.funding << ','
+                    << trade.netPnl << ',' << trade.exitReason << ','
+                    << trade.decision.sentimentScore << ','
+                    << (trade.decision.sentimentAvailable ? 1 : 0) << ','
+                    << trade.decision.sentimentBand << ','
+                    << trade.decision.trendStrength << ','
+                    << trade.decision.volatilityBand << ','
+                    << fold.selectedCandidate << '\\n';
+            }
+        }
+        return static_cast<bool>(out);
+    }
+
     static bool writeLedger(const std::string& file, const char* group,
                             const RegimeBacktestResult& result, const market::KlineSeries& bars) {
         std::ofstream out(file);
@@ -719,6 +754,16 @@ public:
                 "group11", greedDowntrendPullbackWalkForward, m15)) {
             std::cerr << "[FAIL] unable to write walk-forward fold ledgers\\n";
             return 16;
+        }
+
+        if (!writeWalkForwardTradeLedger(
+                (std::filesystem::path("reports") / "group7_walk_forward_trades.csv").string(),
+                "group7", noRangeMeanReversionWalkForward, m15) ||
+            !writeWalkForwardTradeLedger(
+                (std::filesystem::path("reports") / "group11_walk_forward_trades.csv").string(),
+                "group11", greedDowntrendPullbackWalkForward, m15)) {
+            std::cerr << "[FAIL] unable to write OOS trade ledgers\\n";
+            return 17;
         }
         std::cout << "trade_ledger_group1_rows: " << baseline.portfolio.ledger.size() << "\n"
                   << "trade_ledger_group2_rows: " << matrixOnly.portfolio.ledger.size() << "\n"
