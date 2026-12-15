@@ -38,6 +38,24 @@ std::string FuturesAPI::getMarkPriceRaw(const std::string& symbol) const {
     return HttpClient::get("https://fapi.binance.com/fapi/v1/premiumIndex?symbol=" + symbol);
 }
 
+std::string FuturesAPI::getFundingRateHistoryRaw(const std::string& symbol,
+                                                        std::int64_t startTimeMs,
+                                                        std::int64_t endTimeMs,
+                                                        int limit) const {
+    if (symbol.empty() || limit < 1 || limit > 1000 ||
+        startTimeMs < 0 || endTimeMs < 0 ||
+        (startTimeMs > 0 && endTimeMs > 0 && startTimeMs > endTimeMs)) return {};
+    for (const unsigned char ch : symbol) {
+        if (!std::isalnum(ch)) return {};
+    }
+
+    std::string url = "https://fapi.binance.com/fapi/v1/fundingRate?symbol=" + symbol;
+    if (startTimeMs > 0) url += "&startTime=" + std::to_string(startTimeMs);
+    if (endTimeMs > 0) url += "&endTime=" + std::to_string(endTimeMs);
+    url += "&limit=" + std::to_string(limit);
+    return HttpClient::get(url);
+}
+
 std::optional<double> FuturesAPI::parseMarkPrice(const std::string& raw) {
     auto value = SimpleJson::extractString(raw, "markPrice");
     if (!value) {
