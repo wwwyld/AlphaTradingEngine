@@ -177,6 +177,15 @@ public:
             // before checking intrabar exits.
             settleFundingThrough(bar.openTimeMs);
 
+            // A regime decision made at the previous candle close is actionable
+            // only at this candle's open. Unknown is fail-closed: drain the old
+            // position and do not carry it into an unclassified market.
+            if (position.open && i > 0 &&
+                (regimes[i - 1] == market::Regime::Unknown ||
+                 regimes[i - 1] != position.regime)) {
+                closePosition(i, bar.open, false, false);
+            }
+
             if (position.open) {
                 const double unrealized = position.qty * (position.side == TradeSide::Long
                     ? bar.close - position.entry : position.entry - bar.close);
