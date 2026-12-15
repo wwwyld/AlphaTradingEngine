@@ -305,6 +305,29 @@ public:
             return 21;
         }
 
+        // Cost sensitivity on the group-7 signal/routing configuration.
+        // Funding is unchanged; taker fees and slippage are stressed together.
+        auto costStress15Config = noRangeMeanReversionConfig;
+        costStress15Config.portfolio.takerFeeRate *= 1.5;
+        costStress15Config.portfolio.slippageBps *= 1.5;
+        const auto costStress15 = RegimeStrategyBacktest{}.run(
+            m15, h1, h4, funding, costStress15Config);
+        if (!costStress15.valid) {
+            std::cerr << "[FAIL] 1.5x cost stress rejected data: "
+                      << costStress15.error << "\n";
+            return 23;
+        }
+        auto costStress2Config = noRangeMeanReversionConfig;
+        costStress2Config.portfolio.takerFeeRate *= 2.0;
+        costStress2Config.portfolio.slippageBps *= 2.0;
+        const auto costStress2 = RegimeStrategyBacktest{}.run(
+            m15, h1, h4, funding, costStress2Config);
+        if (!costStress2.valid) {
+            std::cerr << "[FAIL] 2x cost stress rejected data: "
+                      << costStress2.error << "\n";
+            return 24;
+        }
+
         RegimeWalkForwardConfig baselineWalkConfig;
         baselineWalkConfig.base.useDecisionMatrix = false;
         const auto baselineWalkForward = RegimeWalkForwardBacktest{}.run(
@@ -373,13 +396,34 @@ public:
             return 22;
         }
 
+        RegimeWalkForwardConfig costStress15WalkConfig;
+        costStress15WalkConfig.base = costStress15Config;
+        const auto costStress15WalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, costStress15WalkConfig);
+        if (!costStress15WalkForward.valid) {
+            std::cerr << "[FAIL] 1.5x cost stress walk-forward OOS failed: "
+                      << costStress15WalkForward.error << "\n";
+            return 25;
+        }
+        RegimeWalkForwardConfig costStress2WalkConfig;
+        costStress2WalkConfig.base = costStress2Config;
+        const auto costStress2WalkForward = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, costStress2WalkConfig);
+        if (!costStress2WalkForward.valid) {
+            std::cerr << "[FAIL] 2x cost stress walk-forward OOS failed: "
+                      << costStress2WalkForward.error << "\n";
+            return 26;
+        }
+
         if (!writeLedger((std::filesystem::path("reports") / "group1_baseline_trades.csv").string(), "baseline", baseline.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group2_matrix_only_trades.csv").string(), "matrix_only", matrixOnly.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group3_matrix_sentiment_trades.csv").string(), "matrix_sentiment", matrixSentiment.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group4_confirmed_pullback_trades.csv").string(), "confirmed_pullback", confirmedPullback.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group5_no_downtrend_breakout_trades.csv").string(), "no_downtrend_breakout", noDowntrendBreakout.portfolio, m15) ||
             !writeLedger((std::filesystem::path("reports") / "group6_no_uptrend_pullback_trades.csv").string(), "no_uptrend_pullback", noUptrendPullback.portfolio, m15) ||
-            !writeLedger((std::filesystem::path("reports") / "group7_no_range_mean_reversion_trades.csv").string(), "no_range_mean_reversion", noRangeMeanReversion.portfolio, m15)) {
+            !writeLedger((std::filesystem::path("reports") / "group7_no_range_mean_reversion_trades.csv").string(), "no_range_mean_reversion", noRangeMeanReversion.portfolio, m15) ||
+            !writeLedger((std::filesystem::path("reports") / "group8_cost_stress_1p5_trades.csv").string(), "cost_stress_1p5", costStress15.portfolio, m15) ||
+            !writeLedger((std::filesystem::path("reports") / "group9_cost_stress_2x_trades.csv").string(), "cost_stress_2x", costStress2.portfolio, m15)) {
             std::cerr << "[FAIL] unable to write trade ledgers\n";
             return 14;
         }
@@ -458,6 +502,20 @@ public:
                   << "group7_no_range_mean_reversion_win_rate_pct: " << noRangeMeanReversion.portfolio.winRate * 100.0 << "\n"
                   << "group7_no_range_mean_reversion_fees_usdt: " << noRangeMeanReversion.portfolio.totalFees << "\n"
                   << "group7_no_range_mean_reversion_funding_usdt: " << noRangeMeanReversion.portfolio.totalFunding << "\n"
+                  << "group8_cost_stress_1p5_final_equity_usdt: " << costStress15.portfolio.finalEquity << "\n"
+                  << "group8_cost_stress_1p5_net_return_pct: " << costStress15.portfolio.totalReturn * 100.0 << "\n"
+                  << "group8_cost_stress_1p5_max_drawdown_pct: " << costStress15.portfolio.maxDrawdown * 100.0 << "\n"
+                  << "group8_cost_stress_1p5_trades: " << costStress15.portfolio.trades << "\n"
+                  << "group8_cost_stress_1p5_win_rate_pct: " << costStress15.portfolio.winRate * 100.0 << "\n"
+                  << "group8_cost_stress_1p5_fees_usdt: " << costStress15.portfolio.totalFees << "\n"
+                  << "group8_cost_stress_1p5_funding_usdt: " << costStress15.portfolio.totalFunding << "\n"
+                  << "group9_cost_stress_2x_final_equity_usdt: " << costStress2.portfolio.finalEquity << "\n"
+                  << "group9_cost_stress_2x_net_return_pct: " << costStress2.portfolio.totalReturn * 100.0 << "\n"
+                  << "group9_cost_stress_2x_max_drawdown_pct: " << costStress2.portfolio.maxDrawdown * 100.0 << "\n"
+                  << "group9_cost_stress_2x_trades: " << costStress2.portfolio.trades << "\n"
+                  << "group9_cost_stress_2x_win_rate_pct: " << costStress2.portfolio.winRate * 100.0 << "\n"
+                  << "group9_cost_stress_2x_fees_usdt: " << costStress2.portfolio.totalFees << "\n"
+                  << "group9_cost_stress_2x_funding_usdt: " << costStress2.portfolio.totalFunding << "\n"
                   << "wfo_folds: " << matrixSentimentWalkForward.folds << "\n"
                   << "group1_wfo_final_equity_usdt: " << baselineWalkForward.finalEquity << "\n"
                   << "group1_wfo_net_return_pct: " << baselineWalkForward.totalReturn * 100.0 << "\n"
@@ -501,6 +559,18 @@ public:
                   << "group7_wfo_trades: " << noRangeMeanReversionWalkForward.trades << "\n"
                   << "group7_wfo_fees_usdt: " << noRangeMeanReversionWalkForward.fees << "\n"
                   << "group7_wfo_funding_usdt: " << noRangeMeanReversionWalkForward.funding << "\n"
+                  << "group8_wfo_final_equity_usdt: " << costStress15WalkForward.finalEquity << "\n"
+                  << "group8_wfo_net_return_pct: " << costStress15WalkForward.totalReturn * 100.0 << "\n"
+                  << "group8_wfo_max_fold_drawdown_pct: " << costStress15WalkForward.maxFoldDrawdown * 100.0 << "\n"
+                  << "group8_wfo_trades: " << costStress15WalkForward.trades << "\n"
+                  << "group8_wfo_fees_usdt: " << costStress15WalkForward.fees << "\n"
+                  << "group8_wfo_funding_usdt: " << costStress15WalkForward.funding << "\n"
+                  << "group9_wfo_final_equity_usdt: " << costStress2WalkForward.finalEquity << "\n"
+                  << "group9_wfo_net_return_pct: " << costStress2WalkForward.totalReturn * 100.0 << "\n"
+                  << "group9_wfo_max_fold_drawdown_pct: " << costStress2WalkForward.maxFoldDrawdown * 100.0 << "\n"
+                  << "group9_wfo_trades: " << costStress2WalkForward.trades << "\n"
+                  << "group9_wfo_fees_usdt: " << costStress2WalkForward.fees << "\n"
+                  << "group9_wfo_funding_usdt: " << costStress2WalkForward.funding << "\n"
                   << "wfo_window: 6 months train / 1 month test, rolling OOS\n";
         return 0;
     }
