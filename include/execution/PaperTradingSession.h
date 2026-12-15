@@ -21,6 +21,8 @@ namespace execution {
 struct PaperSessionConfig {
     research::TrendPullbackBreakoutConfig strategy;
     research::RangeMeanReversionConfig rangeStrategy;
+    market::RegimeStateMachineConfig regimeStateMachine;
+    market::DecisionMatrixConfig decisionMatrix;
     risk::PositionSizingConfig sizing;
     PaperExecutionConfig execution;
 };
@@ -51,7 +53,8 @@ public:
         : account_(account), execution_(execution), config_(config),
           pullbackStrategy_(trendConfig(config.strategy, research::TrendEntryMode::PullbackOnly)),
           breakoutStrategy_(trendConfig(config.strategy, research::TrendEntryMode::BreakoutOnly)),
-          rangeStrategy_(config.rangeStrategy) {}
+          rangeStrategy_(config.rangeStrategy),
+          router_(config.regimeStateMachine, config.decisionMatrix) {}
 
     // Caller supplies a real, timestamped observation; no synthetic value is assumed.
     void updateMarketSentiment(const market::MarketSentiment& sentiment) {
