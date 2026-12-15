@@ -123,7 +123,8 @@ void Engine::runPaperMarketData()
         restoredPosition.averagePrice = checkpoint.averagePrice;
         restoredPosition.unrealizedPnL = checkpoint.unrealizedPnL;
         if (!accountManager.restoreState(restoredAccount, restoredPosition,
-                checkpoint.realizedPnL, checkpoint.unrealizedPnL, checkpoint.totalFees)) {
+                checkpoint.realizedPnL, checkpoint.unrealizedPnL, checkpoint.totalFees,
+                checkpoint.totalFundingCashImpact, checkpoint.lastProcessedFundingTimeMs)) {
             eventBus.publish({EventType::RISK, "BTCUSDT",
                               "PAPER_START_BLOCKED|reason=account_checkpoint_restore_rejected",
                               0.0, checkpoint.positionQty, startupTimestamp});
@@ -259,6 +260,8 @@ void Engine::runPaperMarketData()
         nextCheckpoint.realizedPnL = paperPnl.realizedPnL;
         nextCheckpoint.unrealizedPnL = paperPnl.unrealizedPnL;
         nextCheckpoint.totalFees = paperPnl.totalFees;
+        nextCheckpoint.totalFundingCashImpact = accountManager.totalFundingCashImpact();
+        nextCheckpoint.lastProcessedFundingTimeMs = accountManager.lastProcessedFundingTimeMs();
         nextCheckpoint.protectionActive = sessionState.protectionActive;
         nextCheckpoint.stopPrice = sessionState.stopPrice;
         nextCheckpoint.targetPrice = sessionState.targetPrice;
