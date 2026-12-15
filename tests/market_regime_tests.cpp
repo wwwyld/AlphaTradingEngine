@@ -92,6 +92,7 @@ int testRouterAutomaticallyRequestsHandoff() {
     if (!changed.changed ||
         router.handoff().pendingStrategy() != market::StrategyId::TrendLong) return 1;
     market::MarketSentiment neutral{50.0, 2000, true};
+    router.updateFeatures(matrixFeatures(0.004, 0.60, 0.002));
     market::HandoffContext context;
     context.openOrdersReconciled = true;
     auto decision = router.evaluate(neutral, 2000, context);
@@ -108,6 +109,7 @@ int testExtremeFearDoesNotCreateCountertrendLong() {
     if (!changed.changed || router.stateMachine().current() != market::Regime::Downtrend) return 1;
 
     market::MarketSentiment extremeFear{15.0, 2000, true};
+    router.updateFeatures(matrixFeatures(0.004, 0.60, 0.002));
     market::HandoffContext context;
     context.openOrdersReconciled = true;
     const auto decision = router.evaluate(extremeFear, 2000, context);
