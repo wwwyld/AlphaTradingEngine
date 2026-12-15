@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <vector>
 
 namespace market {
 
@@ -17,6 +18,18 @@ struct RegimeFeatures {
     double rangeEfficiency = 0.0;
     double structureDirection = 0.0;
     bool valid = false;
+};
+
+struct RegimeFeatureCache {
+    std::vector<double> emaFast;
+    std::vector<double> emaSlow;
+    std::vector<double> emaLong;
+    std::vector<double> emaLongSlope;
+
+    bool matches(std::size_t size) const {
+        return emaFast.size() == size && emaSlow.size() == size &&
+               emaLong.size() == size && emaLongSlope.size() == size;
+    }
 };
 
 struct RegimeClassifierConfig {
@@ -39,9 +52,40 @@ public:
         return extractAt(series, series.candles.size() - 1);
     }
 
+    // Precompute recursive EMA series once. Replaying many timestamps then
+    // becomes O(1) for EMA lookups instead of rescanning all prior candles.
+    RegimeFeatureCache prepare(const KlineSeries& series) const {
+        RegimeFeatureCache cache;
+        if (!series.isValid() || config_.fastPeriod == 0 ||
+            config_.slowPeriod <= config_.fastPeriod ||
+            config_.longPeriod <= config_.slowPeriod) return cache;
+        const std::size_t n = series.candles.size();
+        cache.emaFast.resize(n);
+        cache.emaSlow.resize(n);
+        cache.emaLong.resize(n);
+        cache.emaLongSlope.resize(n);
+        const double af = 2.0 / (static_cast<double>(config_.fastPeriod) + 1.0);
+        const double as = 2.0 / (static_cast<double>(config_.slowPeriod) + 1.0);
+        const double al = 2.0 / (static_cast<double>(config_.longPeriod) + 1.0);
+        cache.emaFast[0] = cache.emaSlow[0] = cache.emaLong[0] = series.candles[0].close;
+        for (std::size_t i = 1; i < n; ++i) {
+            const double close = series.candles[i].close;
+            cache.emaFast[i] = af * close + (1.0 - af) * cache.emaFast[i - 1];
+            cache.emaSlow[i] = as * close + (1.0 - as) * cache.emaSlow[i - 1];
+            cache.emaLong[i] = al * close + (1.0 - al) * cache.emaLong[i - 1];
+        }
+        for (std::size_t i = 0; i < n; ++i) {
+            const std::size_t oldIndex = i > 10 ? i - 10 : 0;
+            cache.emaLongSlope[i] = cache.emaLong[oldIndex] > 0.0
+                ? cache.emaLong[i] / cache.emaLong[oldIndex] - 1.0 : 0.0;
+        }
+        return cache;
+    }
+
     // Read a closed-candle prefix without constructing/copying a temporary
-    // KlineSeries. The caller must validate the source series once before replay.
-    RegimeFeatures extractAt(const KlineSeries& series, std::size_t last) const {
+    // KlineSeries. Supply a prepared cache for O(1) EMA lookup during replay.
+    RegimeFeatures extractAt(const KlineSeries& series, std::size_t last,
+                             const RegimeFeatureCache* cache = nullptr) const {
         RegimeFeatures f;
         if (config_.fastPeriod == 0 ||
             config_.slowPeriod <= config_.fastPeriod ||
@@ -51,19 +95,26 @@ public:
             last + 1 < config_.longPeriod + config_.atrPeriod + 2)
             return f;
 
-        const auto emaAt = [&](std::size_t period, std::size_t end) {
-            const double alpha = 2.0 / (static_cast<double>(period) + 1.0);
-            double value = series.candles[0].close;
-            for (std::size_t i = 1; i <= end; ++i)
-                value = alpha * series.candles[i].close + (1.0 - alpha) * value;
-            return value;
-        };
-        f.emaFast = emaAt(config_.fastPeriod, last);
-        f.emaSlow = emaAt(config_.slowPeriod, last);
-        f.emaLong = emaAt(config_.longPeriod, last);
-        const std::size_t slopeStart = last > 10 ? last - 10 : 0;
-        const double oldLong = emaAt(config_.longPeriod, slopeStart);
-        f.emaLongSlope = oldLong > 0.0 ? (f.emaLong / oldLong - 1.0) : 0.0;
+        if (cache && cache->matches(series.candles.size())) {
+            f.emaFast = cache->emaFast[last];
+            f.emaSlow = cache->emaSlow[last];
+            f.emaLong = cache->emaLong[last];
+            f.emaLongSlope = cache->emaLongSlope[last];
+        } else {
+            const auto emaAt = [&](std::size_t period, std::size_t end) {
+                const double alpha = 2.0 / (static_cast<double>(period) + 1.0);
+                double value = series.candles[0].close;
+                for (std::size_t i = 1; i <= end; ++i)
+                    value = alpha * series.candles[i].close + (1.0 - alpha) * value;
+                return value;
+            };
+            f.emaFast = emaAt(config_.fastPeriod, last);
+            f.emaSlow = emaAt(config_.slowPeriod, last);
+            f.emaLong = emaAt(config_.longPeriod, last);
+            const std::size_t slopeStart = last > 10 ? last - 10 : 0;
+            const double oldLong = emaAt(config_.longPeriod, slopeStart);
+            f.emaLongSlope = oldLong > 0.0 ? (f.emaLong / oldLong - 1.0) : 0.0;
+        }
 
         double trSum = 0.0, directional = 0.0;
         const std::size_t start = last + 1 > config_.atrPeriod ? last + 1 - config_.atrPeriod : 1;
@@ -106,9 +157,11 @@ public:
     }
 
     RegimeScores scoreAt(const KlineSeries& h1, std::size_t h1Last,
-                         const KlineSeries& h4, std::size_t h4Last) const {
-        auto primary = score(extractAt(h1, h1Last));
-        const auto context = score(extractAt(h4, h4Last));
+                         const KlineSeries& h4, std::size_t h4Last,
+                         const RegimeFeatureCache* h1Cache = nullptr,
+                         const RegimeFeatureCache* h4Cache = nullptr) const {
+        auto primary = score(extractAt(h1, h1Last, h1Cache));
+        const auto context = score(extractAt(h4, h4Last, h4Cache));
         const Regime broad = context.strongest();
         const Regime local = primary.strongest();
         if ((broad == Regime::Uptrend && local == Regime::Downtrend) ||
