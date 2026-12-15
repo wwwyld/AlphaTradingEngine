@@ -1,5 +1,7 @@
 #include "research/RegimeStrategyBacktest.h"
 
+#include <algorithm>
+
 #include <cmath>
 #include <iostream>
 #include <vector>
