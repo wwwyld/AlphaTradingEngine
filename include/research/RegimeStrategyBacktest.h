@@ -27,6 +27,8 @@ struct RegimeStrategyBacktestConfig {
     bool disableDowntrendBreakout = false;
     // Research-only ablation: suppress Uptrend pullback continuation entries.
     bool disableUptrendPullback = false;
+    // Research-only ablation: suppress Range mean-reversion entries.
+    bool disableRangeMeanReversion = false;
     TrendPullbackBreakoutConfig trend;
     RangeMeanReversionConfig range;
     RegimeBacktestConfig portfolio;
@@ -213,7 +215,8 @@ public:
                 }
             } else if (regimes[i] == market::Regime::Range) {
                 if (matrixDecision.allowEntry &&
-                    matrixDecision.setup == market::MatrixSetup::RangeMeanReversion) {
+                    matrixDecision.setup == market::MatrixSetup::RangeMeanReversion &&
+                    !config.disableRangeMeanReversion) {
                     rangeSignals[i].riskMultiplier = matrixDecision.riskMultiplier;
                     if (rangeSignals[i].valid) setups[i] = BacktestSetup::RangeMeanReversion;
                 }
