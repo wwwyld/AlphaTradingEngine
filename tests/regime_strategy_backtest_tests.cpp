@@ -27,6 +27,10 @@ int main() {
     const auto h4 = makeSeries("4h", 4LL * 60 * 60 * 1000, 10);
 
     research::RegimeStrategyBacktestConfig config;
+    if (config.trend.rewardRisk != 2.5) {
+        std::cerr << "default trend reward/risk must match the 2.5 system target\\n";
+        return 5;
+    }
     config.classifier.fastPeriod = 2;
     config.classifier.slowPeriod = 3;
     config.classifier.longPeriod = 4;
