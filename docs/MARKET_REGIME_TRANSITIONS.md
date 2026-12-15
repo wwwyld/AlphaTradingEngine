@@ -301,3 +301,17 @@ Group 11 is a clear improvement over Group 7 in this walk-forward sample, but it
 
 
 The fold-level OOS report now also retains the underlying trade-level ledger for Group 7 and Group 11, including fold number, trade timestamps, setup, side, sentiment, regime-strength bands and all realized PnL/cost components. This is needed to attribute unusually profitable or loss-making OOS windows to actual trades rather than relying only on fold aggregates. [run-matrix-backtest]
+
+
+### Trade-level attribution of the 30 OOS folds
+
+The new trade-level OOS ledgers contain 209 Group-11 trades and 222 Group-7 trades. Group-11 OOS PnL decomposes as follows:
+
+| OOS setup | Trades | Net PnL |
+|---|---:|---:|
+| Downtrend pullback shorts | 172 | +1,443.63 USDT |
+| Uptrend breakout longs | 37 | +72.30 USDT |
+
+The uptrend breakout branch is close to flat (37 trades, approximately 1.05 PF); nearly all OOS net profit comes from downtrend pullback shorts. Within those shorts, fear sentiment contributed +992.05 USDT across 56 trades, neutral +605.54 USDT across 78 trades, while extreme fear lost -153.96 USDT across 38 trades. These are descriptive subgroups, not yet validated new entry filters.
+
+The Group-11 greed filter changes the portfolio path: compared with Group 7, 31 Group-7 trades do not appear in Group 11, while 6 alternative trades appear in Group 11. The shared 271 trades also have a small aggregate PnL difference from equity-dependent sizing. Therefore, the improvement must not be described as simply removing 25 losing trades. Avoid further sentiment-band tuning until this interaction is tested on independent data.
