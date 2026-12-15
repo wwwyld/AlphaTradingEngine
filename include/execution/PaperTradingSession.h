@@ -7,6 +7,7 @@
 #include "market/MarketSentiment.h"
 #include "market/RegimeClassifier.h"
 #include "research/SignalAdapter.h"
+#include "research/NetRiskReward.h"
 #include "research/TrendPullbackBreakoutStrategy.h"
 
 #include <cmath>
@@ -35,6 +36,7 @@ struct PaperSessionResult {
     double quantity = 0.0;
     double fillPrice = 0.0;
     double fee = 0.0;
+    double netRRExFunding = 0.0;
     std::string reason;
 };
 
@@ -148,6 +150,22 @@ public:
             result.reason = "strategy signal rejected by risk sizing";
             return result;
         }
+
+        research::NetRiskRewardInput costInput;
+        costInput.quantity = signal->qty;
+        costInput.entryPrice = markPrice;
+        costInput.stopPrice = signal->stopPrice;
+        costInput.targetPrice = signal->targetPrice;
+        costInput.takerFeeRate = config_.execution.takerFeeRate;
+        costInput.slippageBps = config_.execution.slippageBps;
+        // Funding is deliberately not guessed: this diagnostic excludes funding
+        // until a defensible holding-period estimate is available.
+        const auto netCost = research::calculateNetRiskReward(costInput);
+        if (!netCost.valid) {
+            result.reason = std::string("entry rejected after fee/slippage net-RR check: ") + netCost.reason;
+            return result;
+        }
+        result.netRRExFunding = netCost.netRR;
 
         const auto fill = broker_.execute(execution_, account_, *signal, markPrice, timestamp, config_.execution);
         if (!fill.approved) {
