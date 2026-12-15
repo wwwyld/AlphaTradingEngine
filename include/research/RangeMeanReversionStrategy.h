@@ -17,7 +17,7 @@ struct RangeMeanReversionConfig {
     std::size_t atrPeriod = 14;
     std::size_t stopLookback = 8;
     double atrStopBuffer = 0.25;
-    double minimumRewardRisk = 1.0;
+    double minimumRewardRisk = 2.5;
 };
 
 class RangeMeanReversionStrategy {
