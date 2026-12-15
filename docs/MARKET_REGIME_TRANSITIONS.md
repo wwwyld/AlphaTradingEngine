@@ -17,7 +17,7 @@ BTCUSDT only. C++17. PAPER only. The first production-shaped regime model uses t
 The classifier uses EMA alignment and slope, price path efficiency / structure, and ATR-normalized movement. The first implementation is deterministic and interpretable. Its scores are research heuristics, not calibrated probabilities or validated thresholds. ADX/Bollinger features and walk-forward calibration remain follow-up work.
 
 ## Sentiment
-A separate 0-100 fear/greed input is modeled independently from price regime. Bands: 0-20 extreme fear, 20-40 fear, 40-60 neutral, 60-80 greed, 80-100 extreme greed. The current model returns a risk multiplier; the PAPER sizing path still needs explicit integration before these multipliers can be treated as applied position sizing.
+A separate 0-100 fear/greed input is modeled independently from price regime. Bands use inclusive integer ranges: 0-19 extreme fear, 20-39 fear, 40-59 neutral, 60-79 greed, 80-100 extreme greed. The current model returns a risk multiplier; the PAPER sizing path still needs explicit integration before these multipliers can be treated as applied position sizing.
 
 - Extreme fear (0-19): suggested risk multiplier 0.65. It is not a buy signal and must never trigger an automatic long or reverse a short.
 - Fear (20-39): suggested risk multiplier 0.85.
