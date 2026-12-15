@@ -17,7 +17,8 @@ int main()
         saved.initialEquity = 100.0;
         saved.cash = 36.0; saved.equity = 101.25; saved.margin = 65.25; saved.available = 36.0;
         saved.positionQty = 0.001; saved.averagePrice = 65000.0;
-        saved.realizedPnL = 1.75; saved.unrealizedPnL = 0.25; saved.totalFees = 0.5;\n        saved.totalFundingCashImpact = -0.25; saved.lastProcessedFundingTimeMs = 1710000000000LL;
+        saved.realizedPnL = 1.75; saved.unrealizedPnL = 0.25; saved.totalFees = 0.5;
+        saved.totalFundingCashImpact = -0.25; saved.lastProcessedFundingTimeMs = 1710000000000LL;
         saved.protectionActive = true; saved.stopPrice = 64000.0; saved.targetPrice = 67000.0;
         saved.lastEntrySignalTime = 123456; saved.lastMarkTime = 123999; saved.lastMarkPrice = 65250.0;
         std::string error;
@@ -26,7 +27,8 @@ int main()
         if (!store.load(loaded, error)) { std::cerr << "first load: " << error << '\n'; return 11; }
         if (loaded.positionQty != saved.positionQty || loaded.stopPrice != saved.stopPrice ||
             loaded.lastEntrySignalTime != saved.lastEntrySignalTime || loaded.totalFees != saved.totalFees ||
-            loaded.lastMarkPrice != saved.lastMarkPrice || loaded.totalFundingCashImpact != saved.totalFundingCashImpact ||\n            loaded.lastProcessedFundingTimeMs != saved.lastProcessedFundingTimeMs) {
+            loaded.lastMarkPrice != saved.lastMarkPrice || loaded.totalFundingCashImpact != saved.totalFundingCashImpact ||
+            loaded.lastProcessedFundingTimeMs != saved.lastProcessedFundingTimeMs) {
             std::cerr << "round-trip field mismatch\\n"; return 12;
         }
         // A second checkpoint must atomically replace the first one.
