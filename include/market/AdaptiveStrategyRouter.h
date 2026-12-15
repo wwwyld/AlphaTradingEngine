@@ -31,11 +31,10 @@ public:
         d.sentiment = assessSentiment(sentiment, nowMs);
         const auto permission = handoff_.evaluate(context);
         d.newEntriesAllowed = permission.canOpenNewPosition &&
-                              d.strategy != StrategyId::None &&
-                              d.sentiment.valid;
+                              d.strategy != StrategyId::None;
         d.transitionPending = permission.pendingStrategy != StrategyId::None;
-        d.reason = !d.sentiment.valid ? "sentiment_unavailable_or_stale"
-                 : context.riskHalted ? "risk_halted"
+        d.reason = context.riskHalted ? "risk_halted"
+                 : !d.sentiment.valid ? "sentiment_unavailable_neutral_fallback"
                  : d.transitionPending ? "strategy_handoff_pending"
                  : d.newEntriesAllowed ? "ready" : "no_active_strategy";
         return d;
