@@ -5,7 +5,7 @@
 #include <iostream>
 
 namespace {
-market::RegimeScores scores(market::Regime regime, double confidence) {
+market::RegimeFeatures matrixFeatures(double atr, double efficiency, double slope) {\n    market::RegimeFeatures f;\n    f.valid = true; f.atrPercent = atr; f.rangeEfficiency = efficiency;\n    f.emaLongSlope = slope; f.emaFast = 101.0; f.emaSlow = 100.0;\n    return f;\n}\nmarket::RegimeScores scores(market::Regime regime, double confidence) {
     market::RegimeScores s;
     for (std::size_t i = 0; i < market::kKnownRegimes.size(); ++i)
         if (market::kKnownRegimes[i] == regime) s.values[i] = confidence;
@@ -145,6 +145,42 @@ int testSentimentFreshnessAndBands() {
     if (a.valid || a.band != market::SentimentBand::Unavailable) return 3;
     return 0;
 }
+
+int testMultidimensionalDecisionMatrix() {
+    market::MarketDecisionMatrix matrix;
+    const market::SentimentAssessment neutral{};
+    const auto strongTrendHighVol = matrix.evaluate(
+        market::Regime::Uptrend, matrixFeatures(0.010, 0.70, 0.004), neutral);
+    if (!strongTrendHighVol.allowEntry ||
+        strongTrendHighVol.setup != market::MatrixSetup::TrendContinuation ||
+        strongTrendHighVol.volatility != market::VolatilityBand::High ||
+        strongTrendHighVol.trendStrength != market::TrendStrength::Strong ||
+        std::abs(strongTrendHighVol.riskMultiplier - 0.65) > 1e-9) return 1;
+    const auto weakTrendHighVol = matrix.evaluate(
+        market::Regime::Downtrend, matrixFeatures(0.010, 0.10, 0.0002), neutral);
+    if (weakTrendHighVol.allowEntry ||
+        weakTrendHighVol.setup != market::MatrixSetup::NoTrade) return 2;
+    const auto rangeNormalVol = matrix.evaluate(
+        market::Regime::Range, matrixFeatures(0.004, 0.15, 0.0002), neutral);
+    if (!rangeNormalVol.allowEntry ||
+        rangeNormalVol.setup != market::MatrixSetup::RangeMeanReversion ||
+        std::abs(rangeNormalVol.riskMultiplier - 1.0) > 1e-9) return 3;
+    const auto rangeHighVol = matrix.evaluate(
+        market::Regime::Range, matrixFeatures(0.010, 0.15, 0.0002), neutral);
+    if (rangeHighVol.allowEntry) return 4;
+    market::SentimentAssessment fear;
+    fear.valid = true; fear.band = market::SentimentBand::ExtremeFear;
+    fear.riskMultiplier = 0.65;
+    const auto fearInDowntrend = matrix.evaluate(
+        market::Regime::Downtrend, matrixFeatures(0.004, 0.60, 0.002), fear);
+    if (!fearInDowntrend.allowEntry ||
+        fearInDowntrend.regime != market::Regime::Downtrend ||
+        std::abs(fearInDowntrend.riskMultiplier - 0.5525) > 1e-9) return 5;
+    const auto unknown = matrix.evaluate(
+        market::Regime::Unknown, matrixFeatures(0.004, 0.60, 0.002), neutral);
+    if (unknown.allowEntry) return 6;
+    return 0;
+}
 }
 int main() {
     if (int r = testThreeRegimeClassifier()) { std::cerr << "classifier " << r << "\n"; return 10+r; }
@@ -154,6 +190,7 @@ int main() {
     if (int r = testExtremeFearDoesNotCreateCountertrendLong()) { std::cerr << "extreme fear " << r << "\n"; return 38+r; }
     if (int r = testSentimentRiskMultiplierChangesPositionRisk()) { std::cerr << "sentiment sizing " << r << "\\n"; return 39+r; }
     if (int r = testSentimentFreshnessAndBands()) { std::cerr << "sentiment " << r << "\n"; return 40+r; }
+    if (int r = testMultidimensionalDecisionMatrix()) { std::cerr << "decision matrix " << r << "\n"; return 50+r; }
     std::cout << "three-regime adaptive routing tests passed\n";
     return 0;
 }
