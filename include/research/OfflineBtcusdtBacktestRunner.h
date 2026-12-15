@@ -42,7 +42,7 @@ class OfflineBtcusdtBacktestRunner {
                             const RegimeBacktestResult& result, const market::KlineSeries& bars) {
         std::ofstream out(file);
         if (!out) return false;
-        out << "group,trade_id,entry_time_ms,exit_time_ms,entry_bar,exit_bar,setup,regime,side,quantity,risk_multiplier,entry_price,exit_price,gross_pnl,fees,funding,net_pnl,exit_reason,holding_bars,decision_available,matrix_enabled,ema_fast,ema_slow,ema_long,ema_long_slope,adx_proxy,atr_percent,range_efficiency,structure_direction,sentiment_score,sentiment_available,trend_strength,volatility_band,sentiment_band,matrix_setup,matrix_reason,initial_stop_price,initial_target_price,initial_reward_risk\n";
+        out << "group,trade_id,entry_time_ms,exit_time_ms,entry_bar,exit_bar,setup,regime,side,quantity,risk_multiplier,entry_price,exit_price,gross_pnl,fees,funding,net_pnl,exit_reason,holding_bars,decision_available,matrix_enabled,ema_fast,ema_slow,ema_long,ema_long_slope,adx_proxy,atr_percent,range_efficiency,structure_direction,sentiment_score,sentiment_available,trend_strength,volatility_band,sentiment_band,matrix_setup,matrix_reason,initial_stop_price,initial_target_price,initial_reward_risk,sentiment_observed_at_ms,strategy_signal_close,strategy_atr,trend_ema,h1_fast_ema,h1_slow_ema,h4_fast_ema,h4_slow_ema,prior_high,prior_low,swing_low,swing_high,breakout_distance_atr,rsi,bb_lower,bb_middle,bb_upper,previous_lower_band,previous_upper_band,stop_distance_atr,target_distance_atr,pullback_detected,breakout_confirmed,band_reentry\n";
         out << std::setprecision(12);
         for (std::size_t i = 0; i < result.ledger.size(); ++i) {
             const auto& t = result.ledger[i];
@@ -63,7 +63,21 @@ class OfflineBtcusdtBacktestRunner {
                 << t.decision.trendStrength << ',' << t.decision.volatilityBand << ','
                 << t.decision.sentimentBand << ',' << t.decision.matrixSetup << ','
                 << t.decision.matrixReason << ',' << t.decision.initialStopPrice << ','
-                << t.decision.initialTargetPrice << ',' << t.decision.initialRewardRisk << '\n';
+                << t.decision.initialTargetPrice << ',' << t.decision.initialRewardRisk << ','
+                << t.decision.sentimentObservedAtMs << ','
+                << t.decision.strategySignalClose << ',' << t.decision.strategyAtr << ','
+                << t.decision.trendEma << ',' << t.decision.h1FastEma << ','
+                << t.decision.h1SlowEma << ',' << t.decision.h4FastEma << ','
+                << t.decision.h4SlowEma << ',' << t.decision.priorHigh << ','
+                << t.decision.priorLow << ',' << t.decision.swingLow << ','
+                << t.decision.swingHigh << ',' << t.decision.breakoutDistanceAtr << ','
+                << t.decision.rsi << ',' << t.decision.bbLower << ','
+                << t.decision.bbMiddle << ',' << t.decision.bbUpper << ','
+                << t.decision.previousLowerBand << ',' << t.decision.previousUpperBand << ','
+                << t.decision.stopDistanceAtr << ',' << t.decision.targetDistanceAtr << ','
+                << (t.decision.pullbackDetected ? 1 : 0) << ','
+                << (t.decision.breakoutConfirmed ? 1 : 0) << ','
+                << (t.decision.bandReentry ? 1 : 0) << '\n';
         }
         return out.good();
     }
