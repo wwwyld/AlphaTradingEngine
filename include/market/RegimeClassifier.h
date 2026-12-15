@@ -1,0 +1,120 @@
+#pragma once
+#include "market/Candle.h"
+#include "market/MarketRegime.h"
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+
+namespace market {
+
+struct RegimeFeatures {
+    double emaFast = 0.0;
+    double emaSlow = 0.0;
+    double emaLong = 0.0;
+    double emaLongSlope = 0.0;
+    double adxProxy = 0.0;
+    double atrPercent = 0.0;
+    double rangeEfficiency = 0.0;
+    double structureDirection = 0.0;
+    bool valid = false;
+};
+
+struct RegimeClassifierConfig {
+    std::size_t fastPeriod = 20;
+    std::size_t slowPeriod = 50;
+    std::size_t longPeriod = 200;
+    std::size_t atrPeriod = 14;
+    std::size_t structureLookback = 20;
+    double trendSlopeThreshold = 0.001;
+    double trendSeparationThreshold = 0.001;
+    double rangeEfficiencyMax = 0.25;
+};
+
+class RegimeClassifier {
+public:
+    explicit RegimeClassifier(RegimeClassifierConfig config = {}) : config_(config) {}
+
+    RegimeFeatures extract(const KlineSeries& series) const {
+        RegimeFeatures f;
+        if (!series.isValid() || config_.fastPeriod == 0 ||
+            config_.slowPeriod <= config_.fastPeriod ||
+            config_.longPeriod <= config_.slowPeriod ||
+            config_.atrPeriod == 0 || config_.structureLookback < 2 ||
+            series.candles.size() < config_.longPeriod + config_.atrPeriod + 2)
+            return f;
+
+        const auto emaAt = [&](std::size_t period, std::size_t end) {
+            const double alpha = 2.0 / (static_cast<double>(period) + 1.0);
+            double value = series.candles[0].close;
+            for (std::size_t i = 1; i <= end; ++i)
+                value = alpha * series.candles[i].close + (1.0 - alpha) * value;
+            return value;
+        };
+        const std::size_t last = series.candles.size() - 1;
+        f.emaFast = emaAt(config_.fastPeriod, last);
+        f.emaSlow = emaAt(config_.slowPeriod, last);
+        f.emaLong = emaAt(config_.longPeriod, last);
+        const std::size_t slopeStart = last > 10 ? last - 10 : 0;
+        const double oldLong = emaAt(config_.longPeriod, slopeStart);
+        f.emaLongSlope = oldLong > 0.0 ? (f.emaLong / oldLong - 1.0) : 0.0;
+
+        double trSum = 0.0, directional = 0.0;
+        const std::size_t start = last + 1 > config_.atrPeriod ? last + 1 - config_.atrPeriod : 1;
+        for (std::size_t i = start; i <= last; ++i) {
+            const auto& c = series.candles[i];
+            const auto& prev = series.candles[i - 1];
+            const double tr = std::max({c.high - c.low, std::abs(c.high - prev.close),
+                                        std::abs(c.low - prev.close)});
+            trSum += tr;
+            directional += std::abs(c.close - prev.close);
+        }
+        const double atr = trSum / static_cast<double>(config_.atrPeriod);
+        f.atrPercent = atr / series.candles[last].close;
+        f.adxProxy = trSum > 0.0 ? std::min(1.0, directional / trSum) : 0.0;
+
+        const std::size_t lookbackStart = last + 1 > config_.structureLookback
+            ? last + 1 - config_.structureLookback : 0;
+        double highest = series.candles[lookbackStart].high;
+        double lowest = series.candles[lookbackStart].low;
+        for (std::size_t i = lookbackStart + 1; i <= last; ++i) {
+            highest = std::max(highest, series.candles[i].high);
+            lowest = std::min(lowest, series.candles[i].low);
+        }
+        const double netMove = std::abs(series.candles[last].close -
+                                        series.candles[lookbackStart].close);
+        const double path = directional;
+        f.rangeEfficiency = path > 0.0 ? netMove / path : 0.0;
+        f.structureDirection = series.candles[last].close >=
+            series.candles[lookbackStart].close ? 1.0 : -1.0;
+        f.valid = std::isfinite(f.atrPercent) && std::isfinite(f.emaLongSlope) &&
+                  highest >= lowest;
+        return f;
+    }
+
+    RegimeScores score(const RegimeFeatures& f) const {
+        RegimeScores s;
+        if (!f.valid) return s;
+        const double emaSpread = f.emaSlow > 0.0
+            ? (f.emaFast - f.emaSlow) / f.emaSlow : 0.0;
+        const double up = clamp01(0.5 + 120.0 * std::max(0.0, f.emaLongSlope) +
+                                  80.0 * std::max(0.0, emaSpread) +
+                                  0.20 * std::max(0.0, f.structureDirection) * f.rangeEfficiency);
+        const double down = clamp01(0.5 + 120.0 * std::max(0.0, -f.emaLongSlope) +
+                                    80.0 * std::max(0.0, -emaSpread) +
+                                    0.20 * std::max(0.0, -f.structureDirection) * f.rangeEfficiency);
+        const double trendStrength = std::max(std::abs(f.emaLongSlope),
+                                               std::abs(emaSpread));
+        const double range = clamp01(1.0 - 180.0 * trendStrength -
+                                     0.35 * f.rangeEfficiency);
+        s.values[0] = up;
+        s.values[1] = down;
+        s.values[2] = range;
+        return s;
+    }
+
+private:
+    static double clamp01(double x) { return std::max(0.0, std::min(1.0, x)); }
+    RegimeClassifierConfig config_;
+};
+
+} // namespace market
