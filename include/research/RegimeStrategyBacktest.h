@@ -1,5 +1,6 @@
 #pragma once
 
+#include "market/MarketDecisionMatrix.h"
 #include "market/RegimeClassifier.h"
 #include "market/RegimeStateMachine.h"
 #include "research/RangeMeanReversionStrategy.h"
@@ -69,6 +70,8 @@ public:
         std::vector<market::Regime> regimes(m15.candles.size(), market::Regime::Unknown);
         market::RegimeStateMachine stateMachine(config.stateMachine);
         market::RegimeClassifier classifier(config.classifier);
+        market::MarketDecisionMatrix decisionMatrix;
+        market::RegimeFeatures latestFeatures;
 
         std::size_t h1Index = 0;
         std::size_t h4Index = 0;
@@ -87,11 +90,31 @@ public:
                 market::KlineSeries h4Prefix{h4.symbol, h4.interval, {}};
                 h1Prefix.candles.assign(h1.candles.begin(), h1.candles.begin() + h1Index);
                 h4Prefix.candles.assign(h4.candles.begin(), h4.candles.begin() + h4Index);
+                latestFeatures = classifier.extract(h1Prefix);
                 const auto scores = classifier.score(h1Prefix, h4Prefix);
                 stateMachine.update(scores, h1.candles[closedH1].closeTimeMs, true);
                 lastUpdatedH1 = closedH1;
             }
             regimes[i] = stateMachine.current();
+            const auto matrixDecision = decisionMatrix.evaluate(
+                regimes[i], latestFeatures, market::SentimentAssessment{});
+            if (regimes[i] == market::Regime::Range) {
+                if (matrixDecision.allowEntry &&
+                    matrixDecision.setup == market::MatrixSetup::RangeMeanReversion)
+                    rangeSignals[i].riskMultiplier = matrixDecision.riskMultiplier;
+                else rangeSignals[i] = BacktestSignal{};
+                trendSignals[i] = BacktestSignal{};
+            } else if (regimes[i] == market::Regime::Uptrend ||
+                       regimes[i] == market::Regime::Downtrend) {
+                if (matrixDecision.allowEntry &&
+                    matrixDecision.setup == market::MatrixSetup::TrendContinuation)
+                    trendSignals[i].riskMultiplier = matrixDecision.riskMultiplier;
+                else trendSignals[i] = BacktestSignal{};
+                rangeSignals[i] = BacktestSignal{};
+            } else {
+                trendSignals[i] = BacktestSignal{};
+                rangeSignals[i] = BacktestSignal{};
+            }
             switch (regimes[i]) {
             case market::Regime::Uptrend: ++out.uptrendBars; break;
             case market::Regime::Downtrend: ++out.downtrendBars; break;
