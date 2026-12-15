@@ -129,9 +129,13 @@ public:
             result.reason = std::string("regime router blocked new entry: ") + route.reason;
             return result;
         }
-        const auto candidates = route.strategy == market::StrategyId::Range
-            ? rangeStrategy_.generate(m15, h1, h4)
-            : strategy_.generate(m15, h1, h4);
+        std::vector<research::BacktestSignal> candidates;
+        if (route.matrix.setup == market::MatrixSetup::RangeMeanReversion)
+            candidates = rangeStrategy_.generate(m15, h1, h4);
+        else if (route.matrix.setup == market::MatrixSetup::TrendBreakout)
+            candidates = breakoutStrategy_.generate(m15, h1, h4);
+        else if (route.matrix.setup == market::MatrixSetup::TrendPullback)
+            candidates = pullbackStrategy_.generate(m15, h1, h4);
         if (candidates.empty() || !candidates.back().valid) {
             result.reason = "no closed-candle strategy signal";
             return result;
@@ -205,6 +209,12 @@ public:
     }
 
 private:
+    static research::TrendPullbackBreakoutConfig trendConfig(
+        research::TrendPullbackBreakoutConfig config, research::TrendEntryMode mode) {
+        config.entryMode = mode;
+        return config;
+    }
+
     static std::int64_t parseTimestampMs(const std::string& timestamp) {
         try {
             std::size_t parsed = 0;
