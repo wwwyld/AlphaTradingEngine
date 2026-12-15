@@ -104,14 +104,44 @@ std::vector<BacktestSignal> RangeMeanReversionStrategy::generate(
             const double stop = swingLow - config_.atrStopBuffer * currentAtr;
             const double risk = current.close - stop;
             const double reward = currentMean - current.close;
-            if (risk > 0.0 && reward / risk >= config_.minimumRewardRisk)
-                signals[i] = {TradeSide::Long, stop, currentMean, true};
+            if (risk > 0.0 && reward / risk >= config_.minimumRewardRisk) {
+                auto& signal = signals[i];
+                signal = {TradeSide::Long, stop, currentMean, true};
+                signal.signalClose = current.close;
+                signal.strategyAtr = currentAtr;
+                signal.rsi = currentRsi;
+                signal.bbLower = lower;
+                signal.bbMiddle = currentMean;
+                signal.bbUpper = upper;
+                signal.previousLowerBand = priorLower;
+                signal.previousUpperBand = priorUpper;
+                signal.swingLow = swingLow;
+                signal.swingHigh = swingHigh;
+                signal.bandReentry = lowerReentry;
+                signal.stopDistanceAtr = risk / currentAtr;
+                signal.targetDistanceAtr = reward / currentAtr;
+            }
         } else if (upperReentry && currentRsi >= config_.shortRsiMin && current.close > currentMean) {
             const double stop = swingHigh + config_.atrStopBuffer * currentAtr;
             const double risk = stop - current.close;
             const double reward = current.close - currentMean;
-            if (risk > 0.0 && reward / risk >= config_.minimumRewardRisk)
-                signals[i] = {TradeSide::Short, stop, currentMean, true};
+            if (risk > 0.0 && reward / risk >= config_.minimumRewardRisk) {
+                auto& signal = signals[i];
+                signal = {TradeSide::Short, stop, currentMean, true};
+                signal.signalClose = current.close;
+                signal.strategyAtr = currentAtr;
+                signal.rsi = currentRsi;
+                signal.bbLower = lower;
+                signal.bbMiddle = currentMean;
+                signal.bbUpper = upper;
+                signal.previousLowerBand = priorLower;
+                signal.previousUpperBand = priorUpper;
+                signal.swingLow = swingLow;
+                signal.swingHigh = swingHigh;
+                signal.bandReentry = upperReentry;
+                signal.stopDistanceAtr = risk / currentAtr;
+                signal.targetDistanceAtr = reward / currentAtr;
+            }
         }
     }
     return signals;
