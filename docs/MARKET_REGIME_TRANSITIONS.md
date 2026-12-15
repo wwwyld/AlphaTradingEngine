@@ -142,3 +142,20 @@ All 84 trades were classified as strong trend / high volatility, and the 1h and 
 Breakout-distance bins are descriptive only: 20 trades at <=0.1 ATR lost 300.52 USDT; 13 at 0.1-0.25 ATR lost 373.99; 19 at 0.25-0.5 ATR lost 131.29; 24 at 0.5-1 ATR lost 616.81; and 8 above 1 ATR made 21.49. The final bin is too small to justify a threshold. No distance filter is adopted from this result.
 
 A new research-only group-5 ablation is added: preserve the same matrix, sentiment series, candles, funding, costs, sizing and walk-forward procedure, but suppress only Downtrend breakout entries. It is an experiment, not a production rule. The full-history and rolling OOS results must be compared with group 4 and the original baseline. Do not promote the filter unless OOS results improve without relying on a small number of trades.
+
+
+### Group-5 result: suppress Downtrend breakout (same base as group 4)
+
+The first run exposed a comparison-control error: group 5 had inherited the ordinary matrix+sentiment configuration instead of group 4's confirmed-pullback setting. That run is invalid for the intended one-factor comparison and must not be used. The runner was corrected so group 5 now starts from `confirmedPullbackConfig`, then changes only `disableDowntrendBreakout=true`. The corrected commit passed C++ CI and the offline backtest / walk-forward workflow.
+
+Corrected full-history results:
+- Group 4: final equity 5,874.58 USDT, return -41.2542%, max drawdown 46.7374%, 698 trades, fees 3,818.09 USDT.
+- Group 5: final equity 6,900.66 USDT, return -30.9934%, max drawdown 37.6049%, 634 trades, fees 4,118.66 USDT.
+- Group 5 improves full-history net PnL by about 1,026 USDT and reduces drawdown by 9.13 percentage points versus group 4, while removing 64 trades. Fees are higher because the equity path and position sizes change; fewer trades do not guarantee lower aggregate fees.
+
+Corrected 30-fold rolling walk-forward results:
+- Group 4: final equity 7,165.57 USDT, return -28.3443%, max fold drawdown 9.80498%, 518 trades.
+- Group 5: final equity 8,228.12 USDT, return -17.7188%, max fold drawdown 9.88690%, 468 trades.
+- OOS return improves by about 10.63 percentage points. Maximum fold drawdown is marginally worse by 0.08 percentage points, so risk improvement is not uniform across every metric.
+
+Group 5 remains unprofitable both in-sample and OOS. It is the strongest tested variant so far, not a validated profitable strategy and not approved for PAPER promotion. The remaining dominant loss clusters are Uptrend pullback and Range mean reversion; the Downtrend pullback and Uptrend breakout branches were positive in this corrected group-5 ledger. Continue with one isolated module at a time, preserving group 5 as the current benchmark.
