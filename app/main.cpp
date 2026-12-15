@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -51,13 +52,45 @@ int runHistoricalBacktest(std::int64_t startTimeMs, std::int64_t requestedEndTim
     }
 
     exchange::HistoricalKlineDownloader downloader(api);
-    const auto m15 = downloader.downloadClosed("BTCUSDT", "15m", startTimeMs, cutoff);
-    const auto h1 = downloader.downloadClosed("BTCUSDT", "1h", startTimeMs, cutoff);
-    const auto h4 = downloader.downloadClosed("BTCUSDT", "4h", startTimeMs, cutoff);
+    const auto cachePath = [&](const std::string& interval) {
+        return (std::filesystem::path(cacheDirectory) /
+            ("BTCUSDT_" + interval + "_" + std::to_string(startTimeMs) +
+             "_" + std::to_string(cutoff) + ".csv")).string();
+    };
+    const auto loadOrDownload = [&](const std::string& interval) {
+        exchange::HistoricalKlineDownloadResult result;
+        result.series.symbol = "BTCUSDT";
+        result.series.interval = interval;
+        market::KlineSeries cached;
+        const auto path = cachePath(interval);
+        if (std::filesystem::exists(path) &&
+            exchange::KlineCsvCache::load(path, cached) &&
+            cached.symbol == "BTCUSDT" && cached.interval == interval &&
+            !cached.candles.empty() &&
+            cached.candles.front().openTimeMs >= startTimeMs &&
+            cached.candles.back().closeTimeMs < cutoff) {
+            result.valid = true;
+            result.series = std::move(cached);
+            return result;
+        }
+        result = downloader.downloadClosed("BTCUSDT", interval, startTimeMs, cutoff);
+        if (result.valid) {
+            std::string error;
+            if (!exchange::KlineCsvCache::save(path, result.series, &error)) {
+                result.valid = false;
+                result.error = "cache_write_failed: " + error;
+            }
+        }
+        return result;
+    };
+
+    const auto m15 = loadOrDownload("15m");
+    const auto h1 = loadOrDownload("1h");
+    const auto h4 = loadOrDownload("4h");
     for (const auto* item : {&m15, &h1, &h4}) {
         if (!item->valid) {
             std::cerr << "[FAIL] historical " << item->series.interval
-                      << " download: " << item->error << "\n";
+                      << " data: " << item->error << "\\n";
             return 3;
         }
     }
@@ -69,23 +102,8 @@ int runHistoricalBacktest(std::int64_t startTimeMs, std::int64_t requestedEndTim
         h4.series.candles.size() < minimumContextBars) {
         std::cerr << "[FAIL] insufficient higher-timeframe warm-up; need at least "
                   << minimumContextBars << " closed candles on both 1h and 4h. "
-                  << "Extend --start-ms further into the past.\n";
+                  << "Extend --start-ms further into the past.\\n";
         return 4;
-    }
-
-    const auto cachePath = [&](const std::string& interval) {
-        return (std::filesystem::path(cacheDirectory) /
-            ("BTCUSDT_" + interval + "_" + std::to_string(startTimeMs) +
-             "_" + std::to_string(cutoff) + ".csv")).string();
-    };
-    std::string cacheError;
-    for (const auto* item : {&m15, &h1, &h4}) {
-        if (!exchange::KlineCsvCache::save(cachePath(item->series.interval),
-                                           item->series, &cacheError)) {
-            std::cerr << "[FAIL] cannot save " << item->series.interval
-                      << " cache: " << cacheError << "\n";
-            return 5;
-        }
     }
 
     std::vector<research::FundingEvent> funding;
