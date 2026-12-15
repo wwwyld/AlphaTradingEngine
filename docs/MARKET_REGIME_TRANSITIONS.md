@@ -118,3 +118,16 @@ Regression tests assert that trend and range signals populate their strategy-nat
 
 
 Audit diagnostics validation trigger: `[run-matrix-backtest]` reruns the full offline BTCUSDT three-group and walk-forward comparison with the expanded ledger schema.
+
+
+## Trade-ledger review: first diagnostic findings
+
+The latest expanded ledger was checked for CSV shape, signal/entry timestamps and strategy-native fields. The three original ledgers contain 691 / 1,070 / 1,070 rows and 63 columns each. All 902 available sentiment observations in the matrix+sentiment ledger were timestamped no later than the corresponding entry; unavailable observations remain explicitly marked unavailable.
+
+The matrix+sentiment ledger shows a large difference between pullback entries that do and do not also close beyond the prior swing boundary. In uptrend, 437 unconfirmed pullback entries lost about 4,541 USDT in aggregate, while 40 entries that also closed beyond the prior high gained about 627 USDT. In downtrend, 350 unconfirmed entries lost about 703 USDT, while 32 entries that also closed below the prior low gained about 814 USDT. This is an observational split, not proof of causality: the breakout flag is an additional signal-candle condition, not a required condition in the existing PullbackOnly entry mode.
+
+The range setup also remains weak: 90 trades lost about 943 USDT net. Sixty of these exited at stop loss and thirteen at take profit; stop-loss exits were generally fast. This suggests the range entry/stop geometry and regime persistence deserve a separate review rather than simply widening stops.
+
+### Isolated pullback-confirmation ablation
+
+A fourth, research-only comparison group has been added without changing the default matrix behavior. It keeps the same market data, matrix, sentiment series, fees, slippage, funding and risk constraints, but requires a pullback signal to also close beyond the prior swing high/low. It exports a separate trade ledger and receives its own walk-forward OOS evaluation. The flag is disabled by default; this ablation is not eligible for PAPER promotion unless it improves net OOS results without unacceptable drawdown and cost sensitivity. The existing three-group results remain unchanged and directly comparable.
