@@ -1,6 +1,7 @@
 #pragma once
 #include "market/MarketRegime.h"
 #include "market/MarketSentiment.h"
+#include "market/RegimeClassifier.h"
 #include "market/RegimeStateMachine.h"
 #include "market/StrategyHandoff.h"
 namespace market {
@@ -20,7 +21,15 @@ public:
         : stateMachine_(config) {}
     RegimeUpdate updateRegime(const RegimeScores& scores, std::int64_t closed1hTimeMs,
                               bool closedBar = true) {
-        return stateMachine_.update(scores, closed1hTimeMs, closedBar);
+        auto update = stateMachine_.update(scores, closed1hTimeMs, closedBar);
+        if (update.changed) handoff_.request(update.current);
+        return update;
+    }
+    RegimeUpdate updateFromCandles(const RegimeClassifier& classifier,
+                                   const KlineSeries& h1, const KlineSeries& h4,
+                                   std::int64_t closed1hTimeMs, bool closedBar = true) {
+        if (!h1.isValid() || !h4.isValid()) return RegimeUpdate{};
+        return updateRegime(classifier.score(h1, h4), closed1hTimeMs, closedBar);
     }
     void requestHandoff(Regime regime) { handoff_.request(regime); }
     RouterDecision evaluate(const MarketSentiment& sentiment, std::int64_t nowMs,
