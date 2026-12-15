@@ -422,6 +422,107 @@ int testFundingCashBooking() {
     return 0;
 }
 
+
+int testPaperRestartRestoresAccountExecutionProtectionAndFundingGuard() {
+    const std::string executionPath = "test_paper_restart_execution.csv";
+    const std::string checkpointPath = "test_paper_restart_checkpoint.csv";
+    std::remove(executionPath.c_str());
+    std::remove(checkpointPath.c_str());
+
+    constexpr std::int64_t fundingTime = 1710000000000LL;
+    constexpr double markPrice = 50100.0;
+    execution::PaperAccountCheckpoint checkpoint;
+    {
+        account::AccountManager account(10000.0);
+        Execution journal(executionPath);
+        execution::PaperExecutionConfig executionConfig;
+        executionConfig.takerFeeRate = 0.0005;
+        executionConfig.slippageBps = 2.0;
+        Signal entry{"BTCUSDT", SignalAction::BUY, 1.0, 0.01, "restart-test"};
+        const auto fill = execution::PaperBroker{}.execute(
+            journal, account, entry, 50000.0, "1710000000000", executionConfig);
+        if (!fill.approved || !closeTo(journal.positionQty(), 0.01) ||
+            !closeTo(account.positions().get("BTCUSDT")->quantity, 0.01)) return 1;
+
+        account.markToMarket("BTCUSDT", markPrice);
+        const auto settlement = account.settleFunding(0.01, markPrice, 0.0001, fundingTime);
+        if (!settlement.applied || !closeTo(settlement.cashDelta, -0.0501)) return 2;
+
+        checkpoint.initialEquity = 10000.0;
+        checkpoint.cash = account.account().cash;
+        checkpoint.equity = account.account().equity;
+        checkpoint.margin = account.account().margin;
+        checkpoint.available = account.account().available;
+        const auto* position = account.positions().get("BTCUSDT");
+        checkpoint.positionQty = position->quantity;
+        checkpoint.averagePrice = position->averagePrice;
+        checkpoint.realizedPnL = account.pnl().realizedPnL;
+        checkpoint.unrealizedPnL = account.pnl().unrealizedPnL;
+        checkpoint.totalFees = account.pnl().totalFees;
+        checkpoint.totalFundingCashImpact = account.totalFundingCashImpact();
+        checkpoint.lastProcessedFundingTimeMs = account.lastProcessedFundingTimeMs();
+        checkpoint.protectionActive = true;
+        checkpoint.stopPrice = 49000.0;
+        checkpoint.targetPrice = 52500.0;
+        checkpoint.lastEntrySignalTime = fundingTime;
+        checkpoint.lastMarkTime = fundingTime + 1000;
+        checkpoint.lastMarkPrice = markPrice;
+
+        execution::PaperAccountStateStore store(checkpointPath);
+        std::string error;
+        if (!store.save(checkpoint, error)) return 3;
+    }
+
+    {
+        execution::PaperAccountStateStore store(checkpointPath);
+        execution::PaperAccountCheckpoint restored;
+        std::string error;
+        if (!store.load(restored, error)) return 4;
+
+        Execution restoredJournal(executionPath);
+        if (!restoredJournal.openOrders().empty() ||
+            !closeTo(restoredJournal.positionQty(), restored.positionQty) ||
+            !closeTo(restoredJournal.avgEntryPrice(), restored.averagePrice)) return 5;
+
+        account::Account restoredAccountManager(10000.0);
+        account::Account restoredAccount;
+        restoredAccount.cash = restored.cash;
+        restoredAccount.equity = restored.equity;
+        restoredAccount.margin = restored.margin;
+        restoredAccount.available = restored.available;
+        account::Position restoredPosition;
+        restoredPosition.symbol = restored.symbol;
+        restoredPosition.quantity = restored.positionQty;
+        restoredPosition.averagePrice = restored.averagePrice;
+        restoredPosition.unrealizedPnL = restored.unrealizedPnL;
+        if (!restoredAccountManager.restoreState(
+                restoredAccount, restoredPosition, restored.realizedPnL,
+                restored.unrealizedPnL, restored.totalFees,
+                restored.totalFundingCashImpact, restored.lastProcessedFundingTimeMs)) return 6;
+
+        const auto duplicate = restoredAccountManager.settleFunding(
+            restored.positionQty, restored.lastMarkPrice, 0.0001, fundingTime);
+        if (duplicate.applied ||
+            !closeTo(restoredAccountManager.account().cash, restored.cash) ||
+            restoredAccountManager.lastProcessedFundingTimeMs() != fundingTime) return 7;
+
+        execution::PaperTradingSession session(restoredAccountManager, restoredJournal);
+        execution::PaperSessionCheckpointState sessionState{
+            restored.protectionActive, restored.stopPrice, restored.targetPrice,
+            restored.lastEntrySignalTime};
+        if (!session.restoreCheckpointState(sessionState, restored.positionQty)) return 8;
+        const auto roundTrip = session.checkpointState();
+        if (!roundTrip.protectionActive ||
+            !closeTo(roundTrip.stopPrice, restored.stopPrice) ||
+            !closeTo(roundTrip.targetPrice, restored.targetPrice) ||
+            roundTrip.lastEntrySignalTime != restored.lastEntrySignalTime) return 9;
+    }
+
+    std::remove(executionPath.c_str());
+    std::remove(checkpointPath.c_str());
+    return 0;
+}
+
 }
 
 int main() {
@@ -476,6 +577,12 @@ int main() {
     if (sessionRestoreResult != 0) {
         std::cerr << "paper session restore test failed: " << sessionRestoreResult << '\n';
         return 90 + sessionRestoreResult;
+    }
+
+    const int restartResult = testPaperRestartRestoresAccountExecutionProtectionAndFundingGuard();
+    if (restartResult != 0) {
+        std::cerr << "paper restart recovery test failed: " << restartResult << '\\n';
+        return 130 + restartResult;
     }
 
     const int fundingCashResult = testFundingCashBooking();
