@@ -14,6 +14,7 @@ int main()
         std::remove(checkpointPath.c_str());
         execution::PaperAccountStateStore store(checkpointPath);
         execution::PaperAccountCheckpoint saved;
+        saved.initialEquity = 100.0;
         saved.cash = 36.0; saved.equity = 101.25; saved.margin = 65.25; saved.available = 36.0;
         saved.positionQty = 0.001; saved.averagePrice = 65000.0;
         saved.realizedPnL = 1.5; saved.unrealizedPnL = 0.25; saved.totalFees = 0.5;
