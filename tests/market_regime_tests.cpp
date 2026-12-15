@@ -38,7 +38,9 @@ int testInitialConfirmationAndCooldown() {
 }
 
 int testHysteresisAndInvalidInput() {
-    market::RegimeStateMachine machine;
+    market::RegimeStateMachineConfig config;
+    config.cooldownBars = 0;
+    market::RegimeStateMachine machine(config);
     machine.update(scores(market::Regime::Markup, 0.90), 1000);
     machine.update(scores(market::Regime::Markup, 0.91), 2000);
 
