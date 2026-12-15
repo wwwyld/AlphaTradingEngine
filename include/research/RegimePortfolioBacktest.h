@@ -244,7 +244,7 @@ public:
             const double riskPerUnit = std::abs(entry - stopFill) +
                 (entry + stopFill) * config.takerFeeRate;
             if (riskPerUnit <= 0.0) continue;
-            const double riskBudget = equity * config.riskFraction;
+            const double riskBudget = equity * config.riskFraction * signal.riskMultiplier;
             const double riskQty = riskBudget / riskPerUnit;
             const double leverageQty = equity * config.maxLeverage / entry;
             const double qty = std::min(riskQty, leverageQty);
