@@ -16,7 +16,7 @@ market::KlineSeries synthetic(bool up, bool range) {
     double p = 50000.0;
     for (int i = 0; i < 260; ++i) {
         const double previous = p;
-        if (range) p = 50000.0 + (i % 20 < 10 ? 1.0 : -1.0) * (100.0 + (i % 10) * 4.0);
+        if (range) p = 50000.0 + 150.0 * std::sin(static_cast<double>(i) * 0.3141592653589793);
         else p += up ? 12.0 : -12.0;
         market::Candle c;
         c.openTimeMs = static_cast<std::int64_t>(i) * 3600000;
@@ -58,6 +58,7 @@ int testHandoffAndRiskHalt() {
     if (h.evaluate({}).activeStrategy != market::StrategyId::TrendLong) return 1;
     h.request(market::Regime::Downtrend);
     market::HandoffContext c;
+    c.positionFlat = false;
     auto p = h.evaluate(c);
     if (p.canOpenNewPosition || p.status != market::HandoffStatus::DrainingOldStrategy) return 2;
     c.existingPositionProtected = true; c.openOrdersReconciled = true; c.positionFlat = false;
