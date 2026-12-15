@@ -396,17 +396,29 @@ int testAccountManagerFundingSettlement() {
 
 int testFundingCashBooking() {
     account::AccountManager manager(10000.0);
-    if (!manager.applyFundingCashDelta(-5.0)) return 1;
+    const auto debit = manager.settleFunding(0.01, 50000.0, 0.01, 1000);
+    if (!debit.applied || !closeTo(debit.cashDelta, -5.0)) return 1;
     if (!closeTo(manager.account().cash, 9995.0) ||
         !closeTo(manager.account().equity, 9995.0) ||
         !closeTo(manager.account().available, 9995.0) ||
         !closeTo(manager.totalFundingCashImpact(), -5.0)) return 2;
-    if (!manager.applyFundingCashDelta(2.0)) return 3;
+    const auto credit = manager.settleFunding(-0.01, 50000.0, 0.004, 2000);
+    if (!credit.applied || !closeTo(credit.cashDelta, 2.0)) return 3;
     if (!closeTo(manager.account().cash, 9997.0) ||
         !closeTo(manager.totalFundingCashImpact(), -3.0)) return 4;
-    if (manager.applyFundingCashDelta(-20000.0)) return 5;
-    if (!closeTo(manager.account().cash, 9997.0)) return 6;
-    if (manager.applyFundingCashDelta(std::numeric_limits<double>::quiet_NaN())) return 7;
+
+    account::AccountManager insolvent(10000.0);
+    const auto rejected = insolvent.settleFunding(1.0, 50000.0, 0.3, 1000);
+    if (rejected.applied || insolvent.lastProcessedFundingTimeMs() != 0 ||
+        !closeTo(insolvent.account().cash, 10000.0)) return 5;
+    const auto invalid = insolvent.settleFunding(0.01, 50000.0,
+        std::numeric_limits<double>::quiet_NaN(), 1000);
+    if (invalid.applied || insolvent.lastProcessedFundingTimeMs() != 0) return 6;
+
+    account::AccountManager flat(10000.0);
+    const auto noPosition = flat.settleFunding(0.0, 50000.0, 0.01, 1000);
+    if (!noPosition.applied || !closeTo(noPosition.cashDelta, 0.0) ||
+        flat.lastProcessedFundingTimeMs() != 1000 || !closeTo(flat.account().cash, 10000.0)) return 7;
     return 0;
 }
 
