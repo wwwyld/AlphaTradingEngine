@@ -97,3 +97,5 @@ The matrix validation workflow now regenerates `daily_sentiment_factors.csv` fro
 The factor preparation excludes trailing UTC days newer than the latest archived funding observation (the current partial month). Missing funding on any earlier day is still a hard failure; no factor values are imputed.
 
 The 30d downside-deviation factor is the root mean square of negative daily returns over the full 30-day window, with non-negative days contributing zero; it is not the standard deviation conditional only on down days.
+
+The offline runner's sentiment CSV reader validates the exact schema and normalizes CRLF line endings before parsing.
