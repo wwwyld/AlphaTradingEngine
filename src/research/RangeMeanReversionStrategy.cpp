@@ -76,8 +76,8 @@ std::vector<BacktestSignal> RangeMeanReversionStrategy::generate(
         // Bands use only candles closed before the signal candle.
         const double priorMean = mean(candles, i - config_.bandPeriod - 1, i - 1);
         const double priorStd = deviation(candles, i - config_.bandPeriod - 1, i - 1, priorMean);
-        const double currentMean = mean(candles, i - config_.bandPeriod, i);
-        const double currentStd = deviation(candles, i - config_.bandPeriod, i, currentMean);
+        const double currentMean = mean(candles, i - config_.bandPeriod + 1, i + 1);
+        const double currentStd = deviation(candles, i - config_.bandPeriod + 1, i + 1, currentMean);
         const double priorLower = priorMean - config_.bandDeviation * priorStd;
         const double priorUpper = priorMean + config_.bandDeviation * priorStd;
         const double lower = currentMean - config_.bandDeviation * currentStd;
