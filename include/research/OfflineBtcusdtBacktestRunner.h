@@ -187,7 +187,7 @@ class OfflineBtcusdtBacktestRunner {
                                             const market::KlineSeries& bars) {
         std::ofstream out(file);
         if (!out) return false;
-        out << "group,fold,test_start_ms,test_end_ms,entry_time_ms,exit_time_ms,setup,regime,side,quantity,gross_pnl,fees,funding,net_pnl,exit_reason,sentiment_score,sentiment_available,sentiment_band,trend_strength,volatility_band,selected_candidate,mae_price,mfe_price,mae_r,mfe_r,regime_changes_while_open,regime_path,exit_bar_range_ambiguous\\n";
+        out << "group,fold,test_start_ms,test_end_ms,entry_time_ms,exit_time_ms,setup,regime,side,quantity,gross_pnl,fees,funding,net_pnl,exit_reason,sentiment_score,sentiment_available,sentiment_band,trend_strength,volatility_band,selected_candidate,mae_price,mfe_price,mae_r,mfe_r,regime_changes_while_open,regime_path,exit_bar_range_ambiguous\n";
         out << std::setprecision(12);
         for (std::size_t f = 0; f < result.ledger.size(); ++f) {
             const auto& fold = result.ledger[f];
@@ -195,11 +195,11 @@ class OfflineBtcusdtBacktestRunner {
                 fold.testEnd > bars.candles.size()) return false;
             const auto testStartMs = bars.candles[fold.testStart].openTimeMs;
             const auto testEndMs = bars.candles[fold.testEnd - 1].closeTimeMs;
-            if (fold.testRegimes.size() != bars.candles.size()) return false;
             for (const auto& trade : fold.testLedger) {
                 if (trade.entryBar >= bars.candles.size() ||
                     trade.exitBar >= bars.candles.size() ||
-                    trade.entryBar > trade.exitBar) return false;
+                    trade.entryBar > trade.exitBar ||
+                    trade.exitBar >= fold.testRegimes.size()) return false;
 
                 // MAE/MFE use the OHLC envelope from entry through exit. For a
                 // regime-transition exit at the bar open, exclude that exit bar
@@ -262,7 +262,7 @@ class OfflineBtcusdtBacktestRunner {
                     << fold.selectedCandidate << ','
                     << mae << ',' << mfe << ',' << maeR << ',' << mfeR << ','
                     << regimeChanges << ',' << regimePath << ','
-                    << (exitBarAmbiguous ? 1 : 0) << '\\n';
+                    << (exitBarAmbiguous ? 1 : 0) << '\n';
             }
         }
         return static_cast<bool>(out);
