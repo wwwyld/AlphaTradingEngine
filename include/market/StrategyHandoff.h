@@ -48,7 +48,7 @@ public:
             p.status = HandoffStatus::Stable;
             return p;
         }
-        if (!context.existingPositionProtected) {
+        if (!context.positionFlat && !context.existingPositionProtected) {
             p.status = HandoffStatus::DrainingOldStrategy; return p;
         }
         if (!context.openOrdersReconciled) {
