@@ -159,3 +159,12 @@ Corrected 30-fold rolling walk-forward results:
 - OOS return improves by about 10.63 percentage points. Maximum fold drawdown is marginally worse by 0.08 percentage points, so risk improvement is not uniform across every metric.
 
 Group 5 remains unprofitable both in-sample and OOS. It is the strongest tested variant so far, not a validated profitable strategy and not approved for PAPER promotion. The remaining dominant loss clusters are Uptrend pullback and Range mean reversion; the Downtrend pullback and Uptrend breakout branches were positive in this corrected group-5 ledger. Continue with one isolated module at a time, preserving group 5 as the current benchmark.
+
+
+## Group-5 ledger review: Uptrend pullback loss cluster
+
+The corrected group-5 ledger contains 262 Uptrend / TrendPullback / Long trades with net PnL -2,498.96 USDT (gross -504.74, fees 1,800.83, funding -193.40; win rate 29.0%). The corresponding Downtrend / TrendPullback / Short branch has 238 trades and net PnL +418.28 USDT (gross +1,706.32, fees 1,397.20, funding +109.16; win rate 33.2%). Both branches use the same pullback-plus-prior-range-break confirmation. This is a material direction/regime asymmetry, not proof of a universal long-side defect.
+
+Within Uptrend pullbacks, 172 stop-loss exits lost 11,310.8 USDT, while 71 take-profit exits made 9,038.4 USDT; 19 regime-transition exits lost 226.6 USDT. Trend-strength buckets were weak 23 trades / +605.92 USDT, moderate 162 / -2,246.97, strong 77 / -857.91. These subgroup results are descriptive and need OOS validation; do not tune a strength threshold from these full-history splits.
+
+Group 6 is added as a single-factor research ablation from group 5: suppress only Uptrend pullback entries, leaving Downtrend pullbacks, Uptrend breakouts, Range entries, matrix, sentiment, costs and risk unchanged. It will be evaluated on the same full-history and 30-fold walk-forward process. No strategy promotion is implied.
