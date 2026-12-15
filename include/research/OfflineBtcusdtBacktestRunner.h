@@ -155,7 +155,7 @@ class OfflineBtcusdtBacktestRunner {
                                        const market::KlineSeries& bars) {
         std::ofstream out(file);
         if (!out) return false;
-        out << "group,fold,train_start_ms,train_end_ms,test_start_ms,test_end_ms,selected_candidate,train_return_pct,train_max_drawdown_pct,test_start_equity_usdt,test_end_equity_usdt,test_return_pct,test_max_drawdown_pct,test_trades,test_fees_usdt,test_funding_usdt\\n";
+        out << "group,fold,train_start_ms,train_end_ms,test_start_ms,test_end_ms,selected_candidate,train_return_pct,train_max_drawdown_pct,test_start_equity_usdt,test_end_equity_usdt,test_return_pct,test_max_drawdown_pct,test_trades,test_fees_usdt,test_funding_usdt\n";
         out << std::setprecision(12);
         for (std::size_t i = 0; i < result.ledger.size(); ++i) {
             const auto& fold = result.ledger[i];
@@ -176,7 +176,7 @@ class OfflineBtcusdtBacktestRunner {
                 << fold.testReturn * 100.0 << ','
                 << fold.testMaxDrawdown * 100.0 << ','
                 << fold.testTrades << ',' << fold.testFees << ','
-                << fold.testFunding << '\\n';
+                << fold.testFunding << '\n';
         }
         return static_cast<bool>(out);
     }
