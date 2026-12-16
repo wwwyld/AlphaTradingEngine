@@ -74,7 +74,13 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup g0;
     SharedRegimeGridTournamentGroup g1;
     SharedRegimeGridTournamentGroup g2;
-    SharedRegimeGridTournamentGroup gridOnly;
+    SharedRegimeGridTournamentGroup matrixGridTuned;
+    SharedRegimeGridTournamentGroup sentimentGridTuned;
+    std::string selectedGridCandidate;
+    bool gridCandidatePassedTrainingGate = false;
+    std::size_t trainingGridTrades = 0;
+    double trainingGridNetPnl = 0.0;
+    double trainingGridProfitFactor = 0.0;
 };
 
 // Paired G0/G1/G2 replay. Strategy signals are generated once per group from
@@ -215,6 +221,57 @@ class SharedRegimeGridTournamentBacktest {
         return out;
     }
 
+    struct GridCandidate {
+        std::string name;
+        DynamicRangeBoundsConfig bounds;
+        RangeGridPlanConfig grid;
+    };
+
+    struct GridCandidateScore {
+        GridCandidate candidate;
+        std::size_t trades = 0;
+        double netPnl = 0.0;
+        double winningNet = 0.0;
+        double losingNet = 0.0;
+        double profitFactor = 0.0;
+        bool passed = false;
+    };
+
+    static GridCandidateScore scoreGridCandidate(
+        const GridCandidate& candidate,
+        const market::KlineSeries& minuteTraining,
+        const market::KlineSeries& m15Training,
+        const market::KlineSeries& h1Training,
+        const std::vector<market::Regime>& regimes,
+        const std::vector<BacktestSignal>& trendSignals,
+        const std::vector<FundingEvent>& fundingTraining,
+        SharedRegimeGridPortfolioBacktestConfig config) {
+        GridCandidateScore score;
+        score.candidate = candidate;
+        config.bounds = candidate.bounds;
+        config.grid = candidate.grid;
+        const auto replay = SharedRegimeGridPortfolioBacktest{}.runPrepared(
+            minuteTraining, m15Training, h1Training, regimes, trendSignals,
+            fundingTraining, config);
+        if (!replay.valid) return score;
+        for (const auto& trade : replay.portfolio.execution.trades) {
+            if (trade.sleeve != SharedPortfolioSleeve::Grid) continue;
+            ++score.trades;
+            score.netPnl += trade.netPnl;
+            if (trade.netPnl > 0.0) score.winningNet += trade.netPnl;
+            else if (trade.netPnl < 0.0) score.losingNet += -trade.netPnl;
+        }
+        score.profitFactor = score.losingNet > 0.0
+            ? score.winningNet / score.losingNet
+            : (score.winningNet > 0.0
+                ? std::numeric_limits<double>::infinity() : 0.0);
+        // A candidate is eligible for OOS promotion only if its training
+        // ledger contains enough observations and is net-profitable after costs.
+        score.passed = score.trades >= 5 && score.netPnl > 0.0 &&
+                       score.profitFactor > 1.0;
+        return score;
+    }
+
 public:
     SharedRegimeGridTournamentResult run(
         const market::KlineSeries& minuteBars,
@@ -318,15 +375,87 @@ public:
         const auto g2Signals = generate(true, true);
         if (!g0Signals.valid || !g1Signals.valid || !g2Signals.valid)
             return fail("one_or_more_group_signal_generators_failed");
-        auto gridOnlySignals = g0Signals;
-        // Isolate the range grid from trend orders while preserving the exact
-        // same causal regime timeline, H1 bounds, funding and execution costs.
-        gridOnlySignals.trendSignals.assign(
-            gridOnlySignals.trendSignals.size(), BacktestSignal{});
-
         auto executionConfig = config.base;
         executionConfig.estimatedGridFundingCostRate = out.estimatedGridFundingCostRate;
         executionConfig.execution.initialEquity = config.base.execution.initialEquity;
+
+        // Tune only on the pre-OOS training window. The selected grid settings
+        // are then frozen and evaluated inside the complete trend+grid matrix.
+        const auto trainingEndTime = m15.candles[config.trainBars - 1].closeTimeMs;
+        const auto m15Training = prefix(m15, trainingEndTime);
+        const auto h1Training = prefix(h1, trainingEndTime);
+        const auto minuteTraining = minuteSlice(
+            minuteBars, minuteBars.candles.front().openTimeMs, trainingEndTime);
+        std::vector<market::Regime> trainingRegimes(
+            g1Signals.regimes.begin(),
+            g1Signals.regimes.begin() + static_cast<std::ptrdiff_t>(config.trainBars));
+        std::vector<BacktestSignal> trainingTrendSignals(
+            g1Signals.trendSignals.begin(),
+            g1Signals.trendSignals.begin() + static_cast<std::ptrdiff_t>(config.trainBars));
+        std::vector<FundingEvent> fundingTraining;
+        for (const auto& event : funding)
+            if (event.timestampMs <= trainingEndTime) fundingTraining.push_back(event);
+        if (m15Training.candles.size() != config.trainBars ||
+            trainingRegimes.size() != config.trainBars ||
+            trainingTrendSignals.size() != config.trainBars ||
+            minuteTraining.candles.empty() || h1Training.candles.empty())
+            return fail("grid_tuning_training_window_alignment_failed");
+
+        std::vector<GridCandidate> candidates;
+        GridCandidate baseline{"baseline", config.base.bounds, config.base.grid};
+        candidates.push_back(baseline);
+        auto sixLevel = baseline;
+        sixLevel.name = "six_intervals";
+        sixLevel.grid.intervals = 6;
+        candidates.push_back(sixLevel);
+        auto longerBounds = baseline;
+        longerBounds.name = "longer_72h_bounds";
+        longerBounds.bounds.lookbackBars = 72;
+        longerBounds.bounds.minimumHeightAtr = 2.5;
+        longerBounds.grid.stopBufferAtr = 0.5;
+        candidates.push_back(longerBounds);
+        auto tighterBounds = baseline;
+        tighterBounds.name = "shorter_36h_bounds";
+        tighterBounds.bounds.lookbackBars = 36;
+        tighterBounds.bounds.minimumHeightAtr = 2.0;
+        tighterBounds.grid.intervals = 6;
+        tighterBounds.grid.stopBufferAtr = 0.5;
+        candidates.push_back(tighterBounds);
+
+        GridCandidateScore selected;
+        bool havePassingCandidate = false;
+        for (const auto& candidate : candidates) {
+            const auto score = scoreGridCandidate(
+                candidate, minuteTraining, m15Training, h1Training,
+                trainingRegimes, trainingTrendSignals, fundingTraining,
+                executionConfig);
+            if (score.passed &&
+                (!havePassingCandidate ||
+                 score.netPnl > selected.netPnl ||
+                 (score.netPnl == selected.netPnl &&
+                  score.profitFactor > selected.profitFactor))) {
+                selected = score;
+                havePassingCandidate = true;
+            }
+        }
+        if (!havePassingCandidate) {
+            selected.candidate = baseline;
+            selected = scoreGridCandidate(
+                baseline, minuteTraining, m15Training, h1Training,
+                trainingRegimes, trainingTrendSignals, fundingTraining,
+                executionConfig);
+        }
+        out.selectedGridCandidate = havePassingCandidate
+            ? selected.candidate.name : "baseline_no_training_candidate_passed";
+        out.gridCandidatePassedTrainingGate = havePassingCandidate;
+        out.trainingGridTrades = selected.trades;
+        out.trainingGridNetPnl = selected.netPnl;
+        out.trainingGridProfitFactor = selected.profitFactor;
+
+        auto tunedExecutionConfig = executionConfig;
+        tunedExecutionConfig.bounds = selected.candidate.bounds;
+        tunedExecutionConfig.grid = selected.candidate.grid;
+
         out.g0 = runGroup("G0_no_matrix", minuteOos, m15Prefix, h1Prefix,
             fundingOos, g0Signals, m15Prefix.candles, config.trainBars, config.testBars,
             folds, executionConfig);
@@ -336,16 +465,24 @@ public:
         out.g2 = runGroup("G2_matrix_plus_sentiment", minuteOos, m15Prefix, h1Prefix,
             fundingOos, g2Signals, m15Prefix.candles, config.trainBars, config.testBars,
             folds, executionConfig);
-        out.gridOnly = runGroup("G3_grid_only", minuteOos, m15Prefix, h1Prefix,
-            fundingOos, gridOnlySignals, m15Prefix.candles, config.trainBars, config.testBars,
-            folds, executionConfig);
-        if (!out.g0.valid || !out.g1.valid || !out.g2.valid || !out.gridOnly.valid) {
+        out.matrixGridTuned = runGroup("G4_matrix_grid_tuned", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, g1Signals, m15Prefix.candles,
+            config.trainBars, config.testBars, folds, tunedExecutionConfig);
+        out.sentimentGridTuned = runGroup("G5_matrix_sentiment_grid_tuned",
+            minuteOos, m15Prefix, h1Prefix, fundingOos, g2Signals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            tunedExecutionConfig);
+        if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
+            !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
             if (!out.g1.valid) out.error += ";G1=" + out.g1.error;
             if (!out.g2.valid) out.error += ";G2=" + out.g2.error;
-            if (!out.gridOnly.valid) out.error += ";G3=" + out.gridOnly.error;
+            if (!out.matrixGridTuned.valid)
+                out.error += ";G4=" + out.matrixGridTuned.error;
+            if (!out.sentimentGridTuned.valid)
+                out.error += ";G5=" + out.sentimentGridTuned.error;
             return out;
         }
 
