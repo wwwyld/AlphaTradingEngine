@@ -401,6 +401,25 @@ int testDynamicPlanScheduleUsesOnlyClosedH1AndUpdatesAtBoundaries() {
 }
 
 
+int testDynamicSimulatorRejectsInvalidPlanGeometry() {
+    const auto bars = makeMinuteSeries({
+        minute(0, 102.0, 103.0, 101.0, 102.0)
+    });
+    research::RangeGridPlan invalid;
+    invalid.eligible = true;
+    invalid.levels.push_back({true, 100.0, 110.0, 101.0, 0.1});
+    research::RangeGridScheduledPlan update;
+    update.executionBarIndex = 0;
+    update.executionTimeMs = bars.candles[0].openTimeMs;
+    update.rangeActive = true;
+    update.plan = invalid;
+    research::DynamicRangeGridSimulator simulator;
+    const auto result = simulator.run(bars, {update});
+    if (result.valid || result.error != "invalid_dynamic_grid_plan_level")
+        return 1;
+    return 0;
+}
+
 int testDynamicSimulatorPreservesInventoryAndFundingAcrossPlanRevisions() {
     auto bars = makeMinuteSeries({
         minute(0, 105.0, 106.0, 104.0, 105.0),
@@ -500,6 +519,10 @@ int main() {
     }
     if (const int rc = testDynamicPlanScheduleUsesOnlyClosedH1AndUpdatesAtBoundaries()) {
         std::cerr << "testDynamicPlanScheduleUsesOnlyClosedH1AndUpdatesAtBoundaries failed: " << rc << "\\n";
+        return 1;
+    }
+    if (const int rc = testDynamicSimulatorRejectsInvalidPlanGeometry()) {
+        std::cerr << "testDynamicSimulatorRejectsInvalidPlanGeometry failed: " << rc << "\\n";
         return 1;
     }
     if (const int rc = testDynamicSimulatorPreservesInventoryAndFundingAcrossPlanRevisions()) {
