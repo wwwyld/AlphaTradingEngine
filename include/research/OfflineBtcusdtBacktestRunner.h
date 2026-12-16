@@ -817,10 +817,21 @@ public:
             return 30;
         }
 
+        const auto lockedCandidates = [](const RegimeWalkForwardResult& baseline) {
+            std::vector<std::size_t> selected;
+            selected.reserve(baseline.ledger.size());
+            for (const auto& fold : baseline.ledger)
+                selected.push_back(fold.selectedCandidate);
+            return selected;
+        };
+        const auto group7LockedCandidates = lockedCandidates(noRangeMeanReversionWalkForward);
+        const auto group11LockedCandidates = lockedCandidates(greedDowntrendPullbackWalkForward);
+
         // Exit-delay ablation: compare baseline with fixed 1h/2h delays.
         // Run both Group-7 and Group-11 under identical rolling OOS windows.
         RegimeWalkForwardConfig group7Delay1hConfig;
         group7Delay1hConfig.base = noRangeMeanReversionConfig;
+        group7Delay1hConfig.fixedCandidateByFold = group7LockedCandidates;
         group7Delay1hConfig.base.portfolio.transitionExitDelayBars = 4;
         const auto group7Delay1h = RegimeWalkForwardBacktest{}.run(
             m15, h1, h4, funding, group7Delay1hConfig);
@@ -831,6 +842,7 @@ public:
         }
         RegimeWalkForwardConfig group7Delay2hConfig;
         group7Delay2hConfig.base = noRangeMeanReversionConfig;
+        group7Delay2hConfig.fixedCandidateByFold = group7LockedCandidates;
         group7Delay2hConfig.base.portfolio.transitionExitDelayBars = 8;
         const auto group7Delay2h = RegimeWalkForwardBacktest{}.run(
             m15, h1, h4, funding, group7Delay2hConfig);
@@ -841,6 +853,7 @@ public:
         }
         RegimeWalkForwardConfig group11Delay1hConfig;
         group11Delay1hConfig.base = greedDowntrendPullbackConfig;
+        group11Delay1hConfig.fixedCandidateByFold = group11LockedCandidates;
         group11Delay1hConfig.base.portfolio.transitionExitDelayBars = 4;
         const auto group11Delay1h = RegimeWalkForwardBacktest{}.run(
             m15, h1, h4, funding, group11Delay1hConfig);
@@ -851,6 +864,7 @@ public:
         }
         RegimeWalkForwardConfig group11Delay2hConfig;
         group11Delay2hConfig.base = greedDowntrendPullbackConfig;
+        group11Delay2hConfig.fixedCandidateByFold = group11LockedCandidates;
         group11Delay2hConfig.base.portfolio.transitionExitDelayBars = 8;
         const auto group11Delay2h = RegimeWalkForwardBacktest{}.run(
             m15, h1, h4, funding, group11Delay2hConfig);
