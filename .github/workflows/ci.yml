@@ -149,6 +149,10 @@ jobs:
             data/historical/binance_um/BTCUSDT/G9_matrix_breakout_only_folds.csv
             data/historical/binance_um/BTCUSDT/G10_matrix_combined_only_trades.csv
             data/historical/binance_um/BTCUSDT/G10_matrix_combined_only_folds.csv
+            data/historical/binance_um/BTCUSDT/G11_long_pullback_short_breakout_trades.csv
+            data/historical/binance_um/BTCUSDT/G11_long_pullback_short_breakout_folds.csv
+            data/historical/binance_um/BTCUSDT/G12_long_breakout_short_pullback_trades.csv
+            data/historical/binance_um/BTCUSDT/G12_long_breakout_short_pullback_folds.csv
             data/historical/binance_um/BTCUSDT/daily_sentiment_factors.csv
           if-no-files-found: warn
           retention-days: 30
