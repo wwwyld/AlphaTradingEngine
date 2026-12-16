@@ -37,7 +37,7 @@ int main() {
          research::SharedPortfolioOrderKind::Limit, 50.0, 100.0, 98.0, 105.0, true}
     };
     std::vector<research::SharedPortfolioRegimePoint> regimes{
-        {0, market::Regime::Uptrend}, {1, market::Regime::Range},
+        {0, market::Regime::Range}, {1, market::Regime::Range},
         {3, market::Regime::Uptrend}
     };
     const auto result = research::SharedTrendGridPortfolioExecution{}.run(
