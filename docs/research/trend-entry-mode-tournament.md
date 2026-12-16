@@ -70,3 +70,18 @@ The shared execution trade ledger now exports:
 MAE/MFE are calculated from 1-minute candle highs/lows. For the entry minute, the candle range may include price movement before the actual fill; treat these two metrics as bar-level estimates, not tick-accurate path reconstruction. Stop-gap loss is zero for non-stop exits and excludes execution slippage, which is separately recorded and already reflected in realized PnL.
 
 A deterministic execution regression test covers a 20-unit long with a 97 stop from a 100 fill: modeled initial risk is 60 USDT, and a gap exit at 95 records 40 USDT of stop-gap loss separately from the realized trade PnL.
+
+## Entry-signal attribution follow-up
+
+The shared portfolio adapter now copies the strategy's closed-candle signal features onto each trend entry order. The execution engine preserves those immutable values through position lifetime and writes them into the final trade record. The G8-G12 trade CSVs export:
+
+- signal close and 15m ATR;
+- 15m trend EMA;
+- H1/H4 fast and slow EMA values;
+- prior high/low and swing high/low;
+- breakout distance, stop distance and target distance in ATR units;
+- pullback-detected and breakout-confirmed flags.
+
+The feature values describe the signal candle, not the later 1m fill candle. They are not recomputed from exit-time data. Dynamic-grid trades have zero/default signal features because these fields describe trend-strategy signals; attribution must filter sleeve=trend before interpreting them. The group column identifies G8-G12 and therefore the assigned entry mode; side identifies long/short. The combination of group, side, signal features, MAE/MFE, exit reason, and fold date supports post-trade stratification without disabling either direction.
+
+The next analysis should compare feature distributions and outcome rates by group, side, fold, and exit reason. It must report sample counts and avoid claiming causation from a single historical window. Any candidate filter must be evaluated as a separate C++ controlled experiment with both long and short entries retained.
