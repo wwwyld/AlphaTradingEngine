@@ -257,7 +257,8 @@ public:
             for (std::size_t k = 0; k < pending.size(); ++k) {
                 if (!pending[k]) continue;
                 if (lastExitBar[k] != n &&
-                    i <= lastExitBar[k] + config.rearmCooldownBars) continue;
+                    (i <= lastExitBar[k] ||
+                     i - lastExitBar[k] <= config.rearmCooldownBars)) continue;
                 const auto& level = plan.levels[k];
                 const bool touched = level.isLong
                     ? (bar.open <= level.entry || bar.low <= level.entry)
