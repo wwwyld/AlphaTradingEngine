@@ -110,9 +110,21 @@ public:
 
         for (std::size_t i = 0; i < orders.size(); ++i) {
             const auto& o = orders[i];
+            const bool validSleeve =
+                o.sleeve == SharedPortfolioSleeve::Trend ||
+                o.sleeve == SharedPortfolioSleeve::DynamicGrid;
+            const bool validSide =
+                o.side == SharedPortfolioSide::Long ||
+                o.side == SharedPortfolioSide::Short;
+            const bool validKind =
+                o.kind == SharedPortfolioOrderKind::MarketAtOpen ||
+                o.kind == SharedPortfolioOrderKind::Limit;
             if (o.orderId == 0 || o.activationBar >= n ||
+                !validSleeve || !validSide || !validKind ||
                 !finitePositive(o.requestedQuantity) ||
                 !finitePositive(o.stopPrice) ||
+                !std::isfinite(o.targetPrice) || o.targetPrice < 0.0 ||
+                !std::isfinite(o.limitPrice) || o.limitPrice < 0.0 ||
                 (o.kind == SharedPortfolioOrderKind::Limit && !finitePositive(o.limitPrice)) ||
                 (i && (o.activationBar < orders[i - 1].activationBar ||
                        (o.activationBar == orders[i - 1].activationBar &&
@@ -134,7 +146,12 @@ public:
                     return fail("duplicate_shared_order_id");
         }
         for (std::size_t i = 0; i < regimes.size(); ++i) {
+            const auto regime = regimes[i].regime;
             if (regimes[i].executionBar >= n ||
+                (regime != market::Regime::Unknown &&
+                 regime != market::Regime::Uptrend &&
+                 regime != market::Regime::Downtrend &&
+                 regime != market::Regime::Range) ||
                 (i && regimes[i].executionBar <= regimes[i - 1].executionBar))
                 return fail("invalid_shared_regime_schedule");
         }
