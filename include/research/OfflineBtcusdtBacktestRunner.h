@@ -429,17 +429,19 @@ public:
         const auto path = [&](const char* name) {
             return (std::filesystem::path(directory) / name).string();
         };
-        market::KlineSeries m15, h1, h4;
+        market::KlineSeries m1, m15, h1, h4;
         std::string error;
-        if (!exchange::KlineCsvCache::load(path("BTCUSDT_15m.csv"), m15, &error) ||
+        if (!exchange::KlineCsvCache::load(path("BTCUSDT_1m.csv"), m1, &error) ||
+            !exchange::KlineCsvCache::load(path("BTCUSDT_15m.csv"), m15, &error) ||
             !exchange::KlineCsvCache::load(path("BTCUSDT_1h.csv"), h1, &error) ||
             !exchange::KlineCsvCache::load(path("BTCUSDT_4h.csv"), h4, &error)) {
             std::cerr << "[FAIL] local kline cache: " << error << "\n";
             return 3;
         }
-        if (m15.symbol != "BTCUSDT" || h1.symbol != "BTCUSDT" ||
+        if (m1.symbol != "BTCUSDT" || m1.interval != "1m" ||
+            m15.symbol != "BTCUSDT" || h1.symbol != "BTCUSDT" ||
             h4.symbol != "BTCUSDT") {
-            std::cerr << "[FAIL] local cache symbol mismatch\n";
+            std::cerr << "[FAIL] local cache symbol/interval mismatch\n";
             return 3;
         }
 
@@ -559,11 +561,19 @@ public:
                     return candle.closeTimeMs < startMs || candle.closeTimeMs > cutoff;
                 }), series.candles.end());
         };
-        trim(m15); trim(h1); trim(h4);
-        if (m15.candles.size() < 2 || h1.candles.size() < 216 ||
-            h4.candles.size() < 216) {
-            std::cerr << "[FAIL] insufficient local bars or indicator warm-up\n";
+        trim(m1); trim(m15); trim(h1); trim(h4);
+        if (m1.candles.empty() || m15.candles.size() < 2 ||
+            h1.candles.size() < 216 || h4.candles.size() < 216 ||
+            m1.candles.front().openTimeMs > m15.candles.front().openTimeMs ||
+            m1.candles.back().closeTimeMs < m15.candles.back().closeTimeMs) {
+            std::cerr << "[FAIL] insufficient local bars or 1m execution coverage\n";
             return 5;
+        }
+        for (std::size_t i = 1; i < m1.candles.size(); ++i) {
+            if (m1.candles[i].openTimeMs - m1.candles[i - 1].openTimeMs != 60000) {
+                std::cerr << "[FAIL] local 1m execution cache has a gap or duplicate\n";
+                return 5;
+            }
         }
         std::vector<FundingEvent> funding;
         for (const auto& event : allFunding)
