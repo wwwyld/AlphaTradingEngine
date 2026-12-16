@@ -75,7 +75,7 @@ const money=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximum
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const date=ms=>new Date(ms).toISOString().replace('T',' ').slice(0,16)+' UTC';
 const el=id=>document.getElementById(id), chartBox=el('chart');
-const chart=LightweightCharts.createChart(chartBox,{width:chartBox.clientWidth,height:570,layout:{background:{color:'#111c2e'},textColor:'#b9c8dc'},grid:{vertLines:{color:'#1d2b40'},horzLines:{color:'#1d2b40'}},timeScale:{timeVisible:true,borderColor:'#2b3d55',handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}});
+const chart=LightweightCharts.createChart(chartBox,{width:chartBox.clientWidth,height:570,layout:{background:{color:'#111c2e'},textColor:'#b9c8dc'},grid:{vertLines:{color:'#1d2b40'},horzLines:{color:'#1d2b40'}},timeScale:{timeVisible:true,borderColor:'#2b3d55'},rightPriceScale:{borderColor:'#2b3d55'},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}});
 const series=chart.addCandlestickSeries({upColor:'#20c997',downColor:'#ff647c',borderUpColor:'#20c997',borderDownColor:'#ff647c',wickUpColor:'#20c997',wickDownColor:'#ff647c'});
 let currentInterval='15m',CANDLES=CANDLESETS[currentInterval]||Object.values(CANDLESETS)[0];series.setData(CANDLES);
 let active=null,lines=[];
