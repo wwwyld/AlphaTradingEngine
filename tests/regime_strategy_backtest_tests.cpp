@@ -137,6 +137,24 @@ int main() {
         }
     }
 
+    // Entry-mode tournament variants must preserve the exact regime stream.
+    // Only the trend signal generator changes; the matrix allowEntry/risk gates remain.
+    for (const auto mode : {research::TrendEntryMode::PullbackOnly,
+                            research::TrendEntryMode::BreakoutOnly,
+                            research::TrendEntryMode::Combined}) {
+        auto variantConfig = config;
+        variantConfig.signalsOnly = true;
+        variantConfig.forceTrendEntryModeOverride = true;
+        variantConfig.trend.entryMode = mode;
+        const auto variant = research::RegimeStrategyBacktest{}.run(
+            m15, h1, h4, {}, variantConfig);
+        if (!variant.valid || variant.regimes != result.regimes ||
+            variant.trendSignals.size() != result.trendSignals.size()) {
+            std::cerr << "entry-mode override changed regimes or failed signal generation\\n";
+            return 16;
+        }
+    }
+
     auto baselineConfig = config;
     baselineConfig.useDecisionMatrix = false;
     const auto baseline = research::RegimeStrategyBacktest{}.run(
