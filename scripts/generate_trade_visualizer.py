@@ -17,7 +17,8 @@ def read_candles(path):
         interval=market.split(",",1)[1]
         for n,line in enumerate(f,3):
             if not line.strip(): continue
-            v=line.rstrip("\r\n").split(",")
+            v=line.rstrip("\r
+").split(",")
             if len(v)<7: raise ValueError(f"Invalid candle row {n}")
             c={"time":int(v[0])//1000,"open":float(v[2]),"high":float(v[3]),"low":float(v[4]),"close":float(v[5]),"volume":float(v[6])}
             if not all(math.isfinite(c[k]) for k in ("open","high","low","close","volume")): raise ValueError(f"Non-finite candle row {n}")
@@ -75,13 +76,15 @@ const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'
 const date=ms=>new Date(ms).toISOString().replace('T',' ').slice(0,16)+' UTC';
 const el=id=>document.getElementById(id), chartBox=el('chart');
 const chart=LightweightCharts.createChart(chartBox,{width:chartBox.clientWidth,height:570,layout:{background:{color:'#111c2e'},textColor:'#b9c8dc'},grid:{vertLines:{color:'#1d2b40'},horzLines:{color:'#1d2b40'}},timeScale:{timeVisible:true,borderColor:'#2b3d55',handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true}});
-const series=chart.addCandlestickSeries({upColor:'#20c997',downColor:'#ff647c',borderUpColor:'#20c997',borderDownColor:'#ff647c',wickUpColor:'#20c997',wickDownColor:'#ff647c'});\nlet currentInterval='15m',CANDLES=CANDLESETS[currentInterval]||Object.values(CANDLESETS)[0];series.setData(CANDLES);
+const series=chart.addCandlestickSeries({upColor:'#20c997',downColor:'#ff647c',borderUpColor:'#20c997',borderDownColor:'#ff647c',wickUpColor:'#20c997',wickDownColor:'#ff647c'});
+let currentInterval='15m',CANDLES=CANDLESETS[currentInterval]||Object.values(CANDLESETS)[0];series.setData(CANDLES);
 let active=null,lines=[];
 function clearLines(){lines.forEach(x=>series.removePriceLine(x));lines=[]}
 function line(price,title,color){if(Number.isFinite(price)&&price>0)lines.push(series.createPriceLine({price,title,color,lineWidth:1,lineStyle:2,axisLabelVisible:true}))}
 function setRange(t,entryOnly){const a=t.entry_time_ms/1000,b=t.exit_time_ms/1000,pad=entryOnly?43200:Math.max(43200,Math.min((b-a)*.15,259200));chart.timeScale().setVisibleRange({from:Math.max(CANDLES[0].time,a-pad),to:Math.min(CANDLES[CANDLES.length-1].time,b+pad)})}
 function selectTrade(t){active=t;clearLines();line(t.entry_price,'ENTRY',t.side==='long'?'#20c997':'#ff647c');line(t.exit_price,'EXIT',t.net_pnl_usdt>=0?'#20c997':'#ff647c');line(t.initial_stop_price,'INITIAL STOP','#ffb454');
-const markerTime=ms=>{const target=Math.floor(ms/1000);let lo=0,hi=CANDLES.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(CANDLES[mid].time<target)lo=mid+1;else hi=mid;}if(lo>0&&Math.abs(CANDLES[lo-1].time-target)<Math.abs(CANDLES[lo].time-target))lo--;return CANDLES[lo].time;};\nseries.setMarkers([{time:markerTime(t.entry_time_ms),position:t.side==='long'?'belowBar':'aboveBar',color:t.side==='long'?'#20c997':'#ff647c',shape:t.side==='long'?'arrowUp':'arrowDown',text:'入场 '+t.side.toUpperCase()},{time:markerTime(t.exit_time_ms),position:t.side==='long'?'aboveBar':'belowBar',color:t.net_pnl_usdt>=0?'#20c997':'#ff647c',shape:'circle',text:'平仓 '+t.exit_reason}]);
+const markerTime=ms=>{const target=Math.floor(ms/1000);let lo=0,hi=CANDLES.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(CANDLES[mid].time<target)lo=mid+1;else hi=mid;}if(lo>0&&Math.abs(CANDLES[lo-1].time-target)<Math.abs(CANDLES[lo].time-target))lo--;return CANDLES[lo].time;};
+series.setMarkers([{time:markerTime(t.entry_time_ms),position:t.side==='long'?'belowBar':'aboveBar',color:t.side==='long'?'#20c997':'#ff647c',shape:t.side==='long'?'arrowUp':'arrowDown',text:'入场 '+t.side.toUpperCase()},{time:markerTime(t.exit_time_ms),position:t.side==='long'?'aboveBar':'belowBar',color:t.net_pnl_usdt>=0?'#20c997':'#ff647c',shape:'circle',text:'平仓 '+t.exit_reason}]);
 setRange(t,false);el('status').textContent=t.group+' · #'+t.position_id+' · '+t.exit_reason;
 document.querySelectorAll('.trade').forEach(x=>x.classList.toggle('active',x.dataset.key===t.position_id+'|'+t.group));
 const fields=[['模块',t.sleeve],['方向',t.side],['入场时间',date(t.entry_time_ms)],['平仓时间',date(t.exit_time_ms)],['入场价格',money(t.entry_price)],['平仓价格',money(t.exit_price)],['初始止损',t.initial_stop_price?money(t.initial_stop_price):'—'],['净盈亏',money(t.net_pnl_usdt)+' USDT'],['退出原因',t.exit_reason],['回测组',t.group]];
@@ -93,7 +96,10 @@ document.querySelectorAll('.trade').forEach(x=>x.addEventListener('click',()=>{c
 const total=TRADES.reduce((a,t)=>a+t.net_pnl_usdt,0),wins=TRADES.filter(t=>t.net_pnl_usdt>0).length;
 el('count').textContent=TRADES.length.toLocaleString();el('pnl').textContent=money(total);el('pnl').className=total>=0?'positive':'negative';el('win').textContent=TRADES.length?(100*wins/TRADES.length).toFixed(2)+'%':'—';el('avg').textContent=TRADES.length?money(total/TRADES.length):'—';el('datasetInfo').textContent=Object.entries(CANDLESETS).map(([k,v])=>k+':'+v.length).join(' · ')+' 根K线数据 · '+TRADES.length.toLocaleString()+' 笔交割单';
 ['q','sleeve','side','result'].forEach(id=>el(id).addEventListener('input',render));el('tradeRange').onclick=()=>active&&setRange(active,false);el('entryRange').onclick=()=>active&&setRange(active,true);el('fit').onclick=()=>chart.timeScale().fitContent();
-const intervals=['5m','15m','30m','1h','4h','1d'];\nfunction switchInterval(tf){if(!CANDLESETS[tf])return;currentInterval=tf;CANDLES=CANDLESETS[tf];series.setData(CANDLES);clearLines();document.querySelectorAll('[data-tf]').forEach(b=>b.style.background=b.dataset.tf===tf?'#28527d':'#1b3453');if(active)selectTrade(active);else chart.timeScale().fitContent();el('status').textContent='当前周期 '+tf;}\nconst tfBox=el('timeframes');tfBox.innerHTML=intervals.filter(tf=>CANDLESETS[tf]).map(tf=>'<button data-tf="'+tf+'">'+tf+'</button>').join('');tfBox.querySelectorAll('[data-tf]').forEach(b=>b.addEventListener('click',()=>switchInterval(b.dataset.tf)));\nrender();switchInterval('15m');if(TRADES.length)selectTrade(TRADES[0]);window.addEventListener('resize',()=>chart.applyOptions({width:chartBox.clientWidth}));
+const intervals=['5m','15m','30m','1h','4h','1d'];
+function switchInterval(tf){if(!CANDLESETS[tf])return;currentInterval=tf;CANDLES=CANDLESETS[tf];series.setData(CANDLES);clearLines();document.querySelectorAll('[data-tf]').forEach(b=>b.style.background=b.dataset.tf===tf?'#28527d':'#1b3453');if(active)selectTrade(active);else chart.timeScale().fitContent();el('status').textContent='当前周期 '+tf;}
+const tfBox=el('timeframes');tfBox.innerHTML=intervals.filter(tf=>CANDLESETS[tf]).map(tf=>'<button data-tf="'+tf+'">'+tf+'</button>').join('');tfBox.querySelectorAll('[data-tf]').forEach(b=>b.addEventListener('click',()=>switchInterval(b.dataset.tf)));
+render();switchInterval('15m');if(TRADES.length)selectTrade(TRADES[0]);window.addEventListener('resize',()=>chart.applyOptions({width:chartBox.clientWidth}));
 </script></body></html>"""
 
 def main():
