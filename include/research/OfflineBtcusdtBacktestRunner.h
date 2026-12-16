@@ -4,6 +4,7 @@
 #include "market/SentimentIndex.h"
 #include "research/RegimeStrategyBacktest.h"
 #include "research/RegimeWalkForwardBacktest.h"
+#include "research/DynamicRangeGridWalkForwardBacktest.h"
 
 #include <algorithm>
 #include <cmath>
@@ -423,6 +424,59 @@ class OfflineBtcusdtBacktestRunner {
         }
         return out.good();
     }
+
+    static const char* dynamicGridEventName(RangeGridEventType type) {
+        switch (type) {
+        case RangeGridEventType::OrderPlaced: return "order_placed";
+        case RangeGridEventType::OrderFilled: return "order_filled";
+        case RangeGridEventType::OrderCancelled: return "order_cancelled";
+        case RangeGridEventType::OrderRejected: return "order_rejected";
+        case RangeGridEventType::OrderBlocked: return "order_blocked";
+        case RangeGridEventType::OrderRearmed: return "order_rearmed";
+        case RangeGridEventType::StopLoss: return "stop_loss";
+        case RangeGridEventType::TakeProfit: return "take_profit";
+        case RangeGridEventType::RegimeUnwind: return "regime_unwind";
+        case RangeGridEventType::EndOfDataUnwind: return "end_of_data_unwind";
+        case RangeGridEventType::FundingPayment: return "funding_payment";
+        }
+        return "unknown";
+    }
+
+    static bool writeDynamicGridWalkForwardLedger(
+        const std::string& file, const char* group,
+        const DynamicRangeGridWalkForwardResult& result,
+        const market::KlineSeries& minuteBars,
+        const market::KlineSeries& m15) {
+        std::ofstream out(file);
+        if (!out) return false;
+        out << "group,fold,test_start_ms,test_end_ms,start_equity_usdt,end_equity_usdt,return_pct,fees_usdt,funding_usdt,fills,cancelled_orders,rejected_orders,stop_exits,target_exits,regime_unwinds,event_type,event_time_ms,minute_bar_index,side,price,quantity,fee_usdt,funding_usdt_event,net_pnl_usdt,reason\n";
+        out << std::setprecision(12);
+        for (std::size_t i = 0; i < result.ledger.size(); ++i) {
+            const auto& fold = result.ledger[i];
+            if (fold.testStart >= fold.testEnd || fold.testEnd > m15.candles.size())
+                return false;
+            const auto startMs = m15.candles[fold.testStart].openTimeMs;
+            const auto endMs = m15.candles[fold.testEnd - 1].closeTimeMs;
+            if (fold.startEquity <= 0.0 || !std::isfinite(fold.endEquity))
+                return false;
+            for (const auto& event : fold.ledger) {
+                if (event.barIndex >= minuteBars.candles.size() ||
+                    event.timestampMs != minuteBars.candles[event.barIndex].openTimeMs)
+                    return false;
+                out << group << ',' << i + 1 << ',' << startMs << ',' << endMs << ','
+                    << fold.startEquity << ',' << fold.endEquity << ','
+                    << fold.netReturn * 100.0 << ',' << fold.fees << ',' << fold.funding << ','
+                    << fold.fills << ',' << fold.cancelledOrders << ',' << fold.rejectedOrders << ','
+                    << fold.stopExits << ',' << fold.targetExits << ',' << fold.regimeUnwinds << ','
+                    << dynamicGridEventName(event.type) << ',' << event.timestampMs << ','
+                    << event.barIndex << ',' << (event.isLong ? "long" : "short") << ','
+                    << event.price << ',' << event.quantity << ',' << event.fee << ','
+                    << event.funding << ',' << event.netPnl << ',' << event.reason << '\n';
+            }
+        }
+        return static_cast<bool>(out);
+    }
+
 public:
     static int run(std::int64_t startMs, std::int64_t requestedEndMs,
                    const std::string& directory) {
@@ -856,6 +910,29 @@ public:
             return 30;
         }
 
+
+        // Independent dynamic-grid OOS ablation. It reuses each trend WFO's
+        // frozen OOS regime path but does not combine grid and trend positions.
+        DynamicRangeGridWalkForwardConfig dynamicGridConfig;
+        dynamicGridConfig.simulation.initialEquity = 10000.0;
+        dynamicGridConfig.simulation.maxLeverage = 1.0;
+        dynamicGridConfig.simulation.maxAggregateRiskFraction = 0.01;
+        dynamicGridConfig.plan.minimumNetRewardRisk = 2.5;
+        const auto group7DynamicGrid = DynamicRangeGridWalkForwardBacktest{}.run(
+            m1, m15, h1, funding, noRangeMeanReversionWalkForward, dynamicGridConfig);
+        if (!group7DynamicGrid.valid) {
+            std::cerr << "[FAIL] Group-7 dynamic-grid OOS failed: "
+                      << group7DynamicGrid.error << "\n";
+            return 58;
+        }
+        const auto group11DynamicGrid = DynamicRangeGridWalkForwardBacktest{}.run(
+            m1, m15, h1, funding, greedDowntrendPullbackWalkForward, dynamicGridConfig);
+        if (!group11DynamicGrid.valid) {
+            std::cerr << "[FAIL] Group-11 dynamic-grid OOS failed: "
+                      << group11DynamicGrid.error << "\n";
+            return 59;
+        }
+
         const auto lockedCandidates = [](const RegimeWalkForwardResult& baseline) {
             std::vector<std::size_t> selected;
             selected.reserve(baseline.ledger.size());
@@ -1120,6 +1197,16 @@ public:
             std::cerr << "[FAIL] unable to write walk-forward fold ledgers\\n";
             return 16;
         }
+        
+        if (!writeDynamicGridWalkForwardLedger(
+                (std::filesystem::path("reports") / "group7_dynamic_grid_walk_forward.csv").string(),
+                "group7_dynamic_grid_only", group7DynamicGrid, m1, m15) ||
+            !writeDynamicGridWalkForwardLedger(
+                (std::filesystem::path("reports") / "group11_dynamic_grid_walk_forward.csv").string(),
+                "group11_dynamic_grid_only", group11DynamicGrid, m1, m15)) {
+            std::cerr << "[FAIL] unable to write dynamic-grid OOS ledgers\\n";
+            return 60;
+        }
 
         if (!writeWalkForwardLedger(
                 (std::filesystem::path("reports") / "group7_delay1h_walk_forward_folds.csv").string(),
@@ -1270,6 +1357,19 @@ public:
         printDelaySummary("group11_down_to_range_2h", group11DownToRange2h);
         printDelaySummary("group7_down_to_range_efficiency_gate", group7DownToRangeEfficiencyGate);
         printDelaySummary("group11_down_to_range_efficiency_gate", group11DownToRangeEfficiencyGate);
+        const auto printGridSummary = [](const char* name,
+                                         const DynamicRangeGridWalkForwardResult& result) {
+            std::cout << name << "_grid_only_folds: " << result.folds
+                      << " fills: " << result.fills
+                      << " return_pct: " << result.totalReturn * 100.0
+                      << " fees_usdt: " << result.fees
+                      << " funding_usdt: " << result.funding
+                      << " stop_exits: " << result.stopExits
+                      << " target_exits: " << result.targetExits
+                      << " regime_unwinds: " << result.regimeUnwinds << "\\n";
+        };
+        printGridSummary("group7", group7DynamicGrid);
+        printGridSummary("group11", group11DynamicGrid);
 
         std::cout << "trade_ledger_group1_rows: " << baseline.portfolio.ledger.size() << "\n"
                   << "trade_ledger_group2_rows: " << matrixOnly.portfolio.ledger.size() << "\n"
