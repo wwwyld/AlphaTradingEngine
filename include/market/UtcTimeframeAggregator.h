@@ -2,6 +2,7 @@
 
 #include "market/Candle.h"
 
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -171,7 +172,9 @@ private:
     }
     static bool validCandle(const Candle& c) {
         return c.closeTimeMs >= c.openTimeMs &&
-            c.open > 0 && c.high > 0 && c.low > 0 && c.close > 0 &&
+            std::isfinite(c.open) && std::isfinite(c.high) &&
+            std::isfinite(c.low) && std::isfinite(c.close) &&
+            std::isfinite(c.volume) && c.open > 0 && c.high > 0 && c.low > 0 && c.close > 0 &&
             c.volume >= 0 && c.high >= c.low && c.high >= c.open &&
             c.high >= c.close && c.low <= c.open && c.low <= c.close;
     }
