@@ -2,6 +2,19 @@
 
 ## Purpose
 
+## Funding timestamp granularity
+
+Binance funding settlement timestamps in the normalized archive can be a few
+milliseconds after the corresponding 1m candle open (the current archive has
+3,288 events, with 1,177 timestamps not exactly divisible by 60,000 ms; the
+largest offset is 26 ms). The minute-resolution simulator requires event times
+to match a 1m candle open exactly. The offline loader therefore maps each
+settlement timestamp to the containing 1m candle open, and rejects the row
+unless the recorded mark-price source timestamp equals that candle open.
+Funding is applied at that minute's opening processing point, before new entries
+on that minute. This is an explicit 1m-resolution approximation, not tick-level
+settlement timing.
+
 ## Validation execution
 
 The offline matrix workflow is gated by the `[run-matrix-backtest]` commit-message marker. A skipped workflow is not a passing backtest. Any change affecting experiment behavior or trade-ledger diagnostics must be followed by a marked push so the complete local-history build, sentiment preparation, and walk-forward matrix run execute against that exact commit.
