@@ -3,6 +3,7 @@
 #include "research/SharedRegimeGridPortfolioBacktest.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -83,6 +84,11 @@ struct SharedRegimeGridTournamentResult {
     double trainingGridProfitFactor = 0.0;
     std::size_t trainingGridCandidateCount = 0;
     bool trainingGridScoredIndependently = false;
+    std::size_t selectedGridLookbackBars = 0;
+    double selectedGridMinimumHeightAtr = 0.0;
+    double selectedGridStopBufferAtr = 0.0;
+    std::size_t selectedGridIntervals = 0;
+    double trainingGridMaxDrawdown = 0.0;
 };
 
 // Paired G0/G1/G2 replay. Strategy signals are generated once per group from
@@ -236,6 +242,8 @@ class SharedRegimeGridTournamentBacktest {
         double winningNet = 0.0;
         double losingNet = 0.0;
         double profitFactor = 0.0;
+        double maxDrawdown = 0.0;
+        std::array<double, 3> segmentNetPnl{{0.0, 0.0, 0.0}};
         bool passed = false;
     };
 
@@ -258,10 +266,21 @@ class SharedRegimeGridTournamentBacktest {
             minuteTraining, m15Training, h1Training, regimes, noTrendSignals,
             fundingTraining, config);
         if (!replay.valid) return score;
+        score.maxDrawdown = replay.portfolio.execution.maxDrawdown;
+        const std::size_t firstBoundary = m15Training.candles.size() / 3;
+        const std::size_t secondBoundary = (m15Training.candles.size() * 2) / 3;
+        const auto firstBoundaryTime = m15Training.candles[firstBoundary].openTimeMs;
+        const auto secondBoundaryTime = m15Training.candles[secondBoundary].openTimeMs;
         for (const auto& trade : replay.portfolio.execution.trades) {
             if (trade.sleeve != SharedPortfolioSleeve::DynamicGrid) continue;
             ++score.trades;
             score.netPnl += trade.netPnl;
+            if (trade.exitBar < minuteTraining.candles.size()) {
+                const auto exitTime = minuteTraining.candles[trade.exitBar].openTimeMs;
+                const std::size_t segment = exitTime < firstBoundaryTime ? 0U
+                    : (exitTime < secondBoundaryTime ? 1U : 2U);
+                score.segmentNetPnl[segment] += trade.netPnl;
+            }
             if (trade.netPnl > 0.0) score.winningNet += trade.netPnl;
             else if (trade.netPnl < 0.0) score.losingNet += -trade.netPnl;
         }
@@ -271,8 +290,13 @@ class SharedRegimeGridTournamentBacktest {
                 ? std::numeric_limits<double>::infinity() : 0.0);
         // A candidate is eligible for OOS promotion only if its training
         // ledger contains enough observations and is net-profitable after costs.
-        score.passed = score.trades >= 5 && score.netPnl > 0.0 &&
-                       score.profitFactor > 1.0;
+        const auto profitableSegments = static_cast<std::size_t>(
+            (score.segmentNetPnl[0] > 0.0) +
+            (score.segmentNetPnl[1] > 0.0) +
+            (score.segmentNetPnl[2] > 0.0));
+        score.passed = score.trades >= 30 && score.netPnl > 0.0 &&
+                       score.profitFactor > 1.1 && profitableSegments >= 2 &&
+                       score.maxDrawdown < 0.15;
         return score;
     }
 
@@ -440,8 +464,14 @@ public:
                 executionConfig);
             if (score.passed &&
                 (!havePassingCandidate ||
-                 score.netPnl > selected.netPnl ||
-                 (score.netPnl == selected.netPnl &&
+                 (score.netPnl - config.base.execution.initialEquity *
+                      score.maxDrawdown * 0.5) >
+                  (selected.netPnl - config.base.execution.initialEquity *
+                      selected.maxDrawdown * 0.5) ||
+                 ((score.netPnl - config.base.execution.initialEquity *
+                       score.maxDrawdown * 0.5) ==
+                  (selected.netPnl - config.base.execution.initialEquity *
+                       selected.maxDrawdown * 0.5) &&
                   score.profitFactor > selected.profitFactor))) {
                 selected = score;
                 havePassingCandidate = true;
@@ -462,6 +492,11 @@ public:
         out.trainingGridProfitFactor = selected.profitFactor;
         out.trainingGridCandidateCount = candidates.size();
         out.trainingGridScoredIndependently = true;
+        out.selectedGridLookbackBars = selected.candidate.bounds.lookbackBars;
+        out.selectedGridMinimumHeightAtr = selected.candidate.bounds.minimumHeightAtr;
+        out.selectedGridStopBufferAtr = selected.candidate.grid.stopBufferAtr;
+        out.selectedGridIntervals = selected.candidate.grid.intervals;
+        out.trainingGridMaxDrawdown = selected.maxDrawdown;
 
         auto tunedExecutionConfig = executionConfig;
         tunedExecutionConfig.bounds = selected.candidate.bounds;
