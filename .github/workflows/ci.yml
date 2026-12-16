@@ -42,7 +42,9 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure
       - name: Test trade visualizer
-        run: python3 -m unittest discover -s tests -p 'test_trade_visualizer.py' -v
+        run: |
+          python3 -m py_compile scripts/generate_trade_visualizer.py scripts/prepare_btcusdt_history.py
+          python3 -m unittest discover -s tests -p 'test_trade_visualizer.py' -v
 
   historical-backtest-once:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[run-historical-backtest]')
