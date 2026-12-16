@@ -44,6 +44,33 @@ public:
         const market::KlineSeries& h4,
         const std::vector<FundingEvent>& fundingEvents,
         SharedRegimeGridPortfolioBacktestConfig config = {}) const {
+        SharedRegimeGridPortfolioBacktestResult failed;
+        auto strategyConfig = config.strategy;
+        strategyConfig.signalsOnly = true;
+        auto generated = RegimeStrategyBacktest{}.run(
+            m15, h1, h4, fundingEvents, strategyConfig);
+        if (!generated.valid) {
+            failed.error = generated.error.empty()
+                ? "causal_strategy_generation_failed" : generated.error;
+            failed.strategy = std::move(generated);
+            return failed;
+        }
+        auto out = runPrepared(minuteBars, m15, h1, generated.regimes,
+                               generated.trendSignals, fundingEvents, config);
+        out.strategy = std::move(generated);
+        return out;
+    }
+
+    // Reuses already-generated causal signals across OOS folds. The minute
+    // series may be a test-only slice while M15/H1 retain their warm-up prefix.
+    SharedRegimeGridPortfolioBacktestResult runPrepared(
+        const market::KlineSeries& minuteBars,
+        const market::KlineSeries& m15,
+        const market::KlineSeries& h1,
+        const std::vector<market::Regime>& regimes15,
+        const std::vector<BacktestSignal>& trendSignals,
+        const std::vector<FundingEvent>& fundingEvents,
+        SharedRegimeGridPortfolioBacktestConfig config = {}) const {
         SharedRegimeGridPortfolioBacktestResult out;
         const auto fail = [&](const char* message) {
             out.valid = false;
@@ -51,39 +78,28 @@ public:
             return out;
         };
         if (!minuteBars.isValid() || !m15.isValid() || !h1.isValid() ||
-            !h4.isValid() || minuteBars.interval != "1m" ||
-            m15.interval != "15m" || h1.interval != "1h" ||
-            h4.interval != "4h" || minuteBars.symbol != m15.symbol ||
-            minuteBars.symbol != h1.symbol || minuteBars.symbol != h4.symbol ||
+            minuteBars.interval != "1m" || m15.interval != "15m" ||
+            h1.interval != "1h" || minuteBars.symbol != m15.symbol ||
+            minuteBars.symbol != h1.symbol ||
+            regimes15.size() != m15.candles.size() ||
+            trendSignals.size() != m15.candles.size() ||
             !std::isfinite(config.estimatedGridFundingCostRate) ||
             config.estimatedGridFundingCostRate < 0.0)
             return fail("invalid_or_mismatched_shared_regime_grid_input");
 
-        auto strategyConfig = config.strategy;
-        strategyConfig.signalsOnly = true;
-        out.strategy = RegimeStrategyBacktest{}.run(
-            m15, h1, h4, fundingEvents, strategyConfig);
-        if (!out.strategy.valid)
-            return fail(out.strategy.error.empty()
-                ? "causal_strategy_generation_failed"
-                : out.strategy.error.c_str());
-
         std::vector<BacktestSignal> uptrendSignals(m15.candles.size());
         std::vector<BacktestSignal> downtrendSignals(m15.candles.size());
-        if (out.strategy.regimes.size() != m15.candles.size() ||
-            out.strategy.trendSignals.size() != m15.candles.size())
-            return fail("causal_strategy_output_size_mismatch");
         for (std::size_t i = 0; i < m15.candles.size(); ++i) {
-            if (out.strategy.regimes[i] == market::Regime::Uptrend)
-                uptrendSignals[i] = out.strategy.trendSignals[i];
-            else if (out.strategy.regimes[i] == market::Regime::Downtrend)
-                downtrendSignals[i] = out.strategy.trendSignals[i];
+            if (regimes15[i] == market::Regime::Uptrend)
+                uptrendSignals[i] = trendSignals[i];
+            else if (regimes15[i] == market::Regime::Downtrend)
+                downtrendSignals[i] = trendSignals[i];
         }
 
         std::vector<RangeGridExecutionContext> timeline;
         std::string error;
         if (!buildRangeGridExecutionTimeline(
-                minuteBars, m15, h1, out.strategy.regimes, timeline, &error))
+                minuteBars, m15, h1, regimes15, timeline, &error))
             return fail(error.c_str());
 
         RangeGridCostModel costs;
@@ -116,9 +132,8 @@ public:
             });
 
         out.portfolio = SharedTrendGridPortfolioBacktest{}.run(
-            minuteBars, m15, out.strategy.regimes,
-            uptrendSignals, downtrendSignals, schedule,
-            sharedFunding, config.execution);
+            minuteBars, m15, regimes15, uptrendSignals, downtrendSignals,
+            schedule, sharedFunding, config.execution);
         if (!out.portfolio.valid)
             return fail(out.portfolio.error.empty()
                 ? "shared_portfolio_execution_failed"
