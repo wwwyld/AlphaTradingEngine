@@ -125,7 +125,7 @@ std::vector<BacktestSignal> RangeMeanReversionStrategy::generate(
                 signal.stopDistanceAtr = risk / currentAtr;
                 signal.targetDistanceAtr = reward / currentAtr;
             }
-        } else if (upperReentry && currentRsi >= config_.shortRsiMin && current.close > currentMean) {
+        } else if (upperReentry && bearishConfirmation && currentRsi >= config_.shortRsiMin && current.close > currentMean) {
             const double stop = swingHigh + config_.atrStopBuffer * currentAtr;
             const double risk = stop - current.close;
             const double reward = current.close - currentMean;
