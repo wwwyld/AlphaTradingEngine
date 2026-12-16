@@ -175,6 +175,7 @@ inline RangeGridLevelAssessment assessRangeGridLevel(
 struct RangeGridPlanConfig {
     std::size_t intervals = 8;
     double stopBufferAtr = 0.25;
+    double minimumHeightAtr = 2.0;
     double quantityPerLevel = 0.001;
     double minimumNetRewardRisk = 2.5;
     std::size_t minimumEligibleLevels = 2;
@@ -193,6 +194,9 @@ inline RangeGridPlan buildRangeGridPlan(
     const RangeGridCostModel& costs) {
     RangeGridPlan plan;
     if (!bounds.valid || bounds.height <= 0.0 || bounds.atr <= 0.0 ||
+        !std::isfinite(bounds.heightAtr) ||
+        !std::isfinite(config.minimumHeightAtr) || config.minimumHeightAtr < 0.0 ||
+        bounds.heightAtr < config.minimumHeightAtr ||
         config.intervals < 2 || !std::isfinite(config.stopBufferAtr) ||
         config.stopBufferAtr <= 0.0 ||
         !std::isfinite(config.quantityPerLevel) || config.quantityPerLevel <= 0.0 ||
