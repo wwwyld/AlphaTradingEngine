@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 ROOT = "data/historical/binance_um/BTCUSDT/1m"
 OUT = "data/historical/binance_um/BTCUSDT"
-INTERVALS = {"1m": 60_000, "15m": 15 * 60_000, "1h": 60 * 60_000, "4h": 4 * 60 * 60_000}
+INTERVALS = {"1m": 60_000, "5m": 5 * 60_000, "15m": 15 * 60_000, "30m": 30 * 60_000, "1h": 60 * 60_000, "4h": 4 * 60 * 60_000, "1d": 24 * 60 * 60_000}
 archives = sorted(glob.glob(ROOT + "/BTCUSDT-1m-*.zip"))
 if not archives:
     raise SystemExit("No BTCUSDT 1m archives found")

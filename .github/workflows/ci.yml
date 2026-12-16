@@ -10,12 +10,14 @@ on:
       - research/trend-direction-repair
       - research/trend-entry-mode-tournament
       - research/trend-trade-signal-attribution
+      - feat/backtest-trade-visualizer
   pull_request:
     branches:
       - main
       - feat/market-regime-transition-v1
       - feat/shared-trend-grid-portfolio-contract
       - research/trend-entry-mode-tournament
+      - research/trend-trade-signal-attribution
 
 jobs:
   build-and-test:
@@ -39,6 +41,11 @@ jobs:
         run: cmake --build build --parallel 2
       - name: Test
         run: ctest --test-dir build --output-on-failure
+      - name: Test trade visualizer
+        run: |
+          echo "Validating multi-timeframe trade viewer parser fix"
+          python3 -m py_compile scripts/generate_trade_visualizer.py scripts/prepare_btcusdt_history.py
+          python3 -m unittest discover -s tests -p 'test_trade_visualizer.py' -v
 
   historical-backtest-once:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[run-historical-backtest]')
@@ -124,6 +131,21 @@ jobs:
             --start-ms=1701388800000 \
             --cache-dir=data/historical/binance_um/BTCUSDT \
             2>&1 | tee reports/shared-portfolio-tournament.txt
+      - name: Generate interactive trade viewers
+        run: |
+          set -euo pipefail
+          CANDLES=data/historical/binance_um/BTCUSDT/BTCUSDT_15m.csv
+          test -s "$CANDLES"
+          mkdir -p reports/trade-viewers
+          found=0
+          for ledger in data/historical/binance_um/BTCUSDT/*_trades.csv; do
+            [ -s "$ledger" ] || continue
+            group="$(basename "$ledger" _trades.csv)"
+            python3 scripts/generate_trade_visualizer.py --candles "$CANDLES" --trades "$ledger" --output "reports/trade-viewers/${group}.html"
+            found=1
+          done
+          test "$found" -eq 1
+
       - name: Upload shared tournament reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -131,6 +153,7 @@ jobs:
           name: shared-portfolio-tournament
           path: |
             reports/shared-portfolio-tournament.txt
+            reports/trade-viewers/*.html
             data/historical/binance_um/BTCUSDT/G0_no_matrix_trades.csv
             data/historical/binance_um/BTCUSDT/G0_no_matrix_folds.csv
             data/historical/binance_um/BTCUSDT/G1_matrix_trades.csv
@@ -158,3 +181,77 @@ jobs:
             data/historical/binance_um/BTCUSDT/daily_sentiment_factors.csv
           if-no-files-found: warn
           retention-days: 30
+
+  g1-trade-visualizer:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[generate-g1-visualizer]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download existing G1 three-year artifact (no backtest rerun)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/yuanlongdong/AlphaTradingEngine/actions/artifacts/17049276818/zip \
+            -o /tmp/g1-three-year.zip
+          unzip -q /tmp/g1-three-year.zip -d /tmp/g1-three-year
+          test -s /tmp/g1-three-year/data/historical/binance_um/BTCUSDT/G1_matrix_trades.csv
+
+      - name: Build multi-timeframe candles from committed 1m archives
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_btcusdt_history.py
+          for interval in 5m 15m 30m 1h 4h 1d; do
+            test -s "data/historical/binance_um/BTCUSDT/BTCUSDT_${interval}.csv"
+          done
+
+      - name: Generate G1 multi-timeframe viewer (reuse existing ledger)
+        run: |
+          set -euo pipefail
+          mkdir -p reports/trade-viewers
+          python3 scripts/generate_trade_visualizer.py \
+            --candles data/historical/binance_um/BTCUSDT/BTCUSDT_5m.csv \
+            --candles data/historical/binance_um/BTCUSDT/BTCUSDT_15m.csv \
+            --candles data/historical/binance_um/BTCUSDT/BTCUSDT_30m.csv \
+            --candles data/historical/binance_um/BTCUSDT/BTCUSDT_1h.csv \
+            --candles data/historical/binance_um/BTCUSDT/BTCUSDT_4h.csv \
+            --candles data/historical/binance_um/BTCUSDT/BTCUSDT_1d.csv \
+            --trades /tmp/g1-three-year/data/historical/binance_um/BTCUSDT/G1_matrix_trades.csv \
+            --output reports/trade-viewers/G1_matrix.html
+
+      - name: Prepare browser-hosted report
+        run: |
+          set -euo pipefail
+          mkdir -p reports/pages
+          cp reports/trade-viewers/G1_matrix.html reports/pages/index.html
+
+      - name: Upload G1 interactive HTML report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: G1-interactive-trade-visualizer
+          path: reports/trade-viewers/G1_matrix.html
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload browser page
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: reports/pages
+          # A rerun creates a new artifact instead of leaving duplicate github-pages names.
+          name: github-pages-${{ github.run_attempt }}
+
+      - name: Deploy browser page
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
