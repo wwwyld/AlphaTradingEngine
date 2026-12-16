@@ -21,7 +21,7 @@ int main() {
     order.kind = research::SharedPortfolioOrderKind::MarketAtOpen;
     order.requestedQuantity = 1.0;
     order.stopPrice = 95.0;
-    order.targetPrice = 110.0;
+    order.targetPrice = 103.0;
 
     research::SharedPortfolioExecutionConfig config;
     config.initialEquity = 10000.0;
