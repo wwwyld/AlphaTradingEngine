@@ -63,6 +63,7 @@ int main() {
         traded.execution.trades.front().exitReason != "take_profit" ||
         traded.execution.trades.front().netPnl <= 0.0 ||
         traded.execution.totalFees <= 0.0 ||
+        traded.execution.totalSlippage <= 0.0 ||
         traded.execution.finalEquity <= config.initialEquity)
         return 3;
 
@@ -94,6 +95,7 @@ int main() {
         gridded.execution.trades.front().exitReason != "take_profit" ||
         gridded.execution.totalFunding >= 0.0 ||
         gridded.execution.totalFees <= 0.0 ||
+        gridded.execution.totalSlippage <= 0.0 ||
         gridded.execution.trades.front().netPnl <= 0.0)
         return 4;
 
