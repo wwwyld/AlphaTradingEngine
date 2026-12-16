@@ -240,7 +240,22 @@ int testSimulatorRejectsFundingOutsideReplayWindow() {
         {0, 100.0, 0.0001}
     };
     const auto result = simulator.run(bars, plan, {true, true}, funding);
-    if (result.valid || result.error != "invalid_or_out_of_window_funding_event")
+    if (result.valid || result.error != "invalid_or_unaligned_funding_event")
+        return 1;
+    return 0;
+}
+
+int testSimulatorRejectsFundingInsideMinuteBar() {
+    research::RangeGridSimulator simulator;
+    const auto plan = oneLongPlan(0.1);
+    const auto bars = makeMinuteSeries({
+        minute(10, 102.0, 103.0, 101.0, 102.0),
+        minute(11, 101.0, 103.0, 99.0, 101.0)});
+    const std::vector<research::RangeGridFundingEvent> funding = {
+        {630000, 100.0, 0.0001}
+    };
+    const auto result = simulator.run(bars, plan, {true, true}, funding);
+    if (result.valid || result.error != "invalid_or_unaligned_funding_event")
         return 1;
     return 0;
 }
@@ -279,6 +294,10 @@ int main() {
     }
     if (const int rc = testSimulatorRejectsFundingOutsideReplayWindow()) {
         std::cerr << "testSimulatorRejectsFundingOutsideReplayWindow failed: " << rc << "\n";
+        return 1;
+    }
+    if (const int rc = testSimulatorRejectsFundingInsideMinuteBar()) {
+        std::cerr << "testSimulatorRejectsFundingInsideMinuteBar failed: " << rc << "\n";
         return 1;
     }
     std::cout << "dynamic_range_grid_tests: PASS\n";
