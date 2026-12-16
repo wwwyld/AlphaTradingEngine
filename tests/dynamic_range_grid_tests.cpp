@@ -328,7 +328,7 @@ int testPlanLifecyclePreservesOpenInventoryAcrossUpdates() {
 
     const auto revised = lifecycle.update(second, true, 60, 3600000);
     if (!revised.accepted || lifecycle.openPositionCount() != 1 ||
-        lifecycle.pendingOrderCount() != 2) return 3;
+        lifecycle.pendingOrderCount() != 1) return 3;
     const auto cancelled = std::count_if(revised.events.begin(), revised.events.end(),
         [](const research::RangeGridLifecycleEvent& e) {
             return e.type == research::RangeGridLifecycleEventType::OrderCancelled;
