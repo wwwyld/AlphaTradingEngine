@@ -87,3 +87,44 @@ The feature values describe the signal candle, not the later 1m fill candle. The
 The next analysis should compare feature distributions and outcome rates by group, side, fold, and exit reason. It must report sample counts and avoid claiming causation from a single historical window. Any candidate filter must be evaluated as a separate C++ controlled experiment with both long and short entries retained.
 
 The signal-attribution schema change is validated through the same local-history G8-G12 matrix workflow; the run must rebuild from this branch and export the expanded trade ledgers before any feature/outcome conclusions are accepted.
+
+
+## First signal-attribution findings (G8-G12 artifact, 2026-12-16)
+
+The PR #27 offline matrix completed successfully and exported all five G8-G12 trade ledgers with the signal-feature columns. Attribution filtered to `sleeve=trend`; grid trades were excluded. The combined five-group ledgers contain 3,175 trend trades.
+
+### G9 side-level outcome
+
+| Metric | Long | Short |
+|---|---:|---:|
+| Trades | 246 | 243 |
+| Net PnL (USDT) | -2,750.60 | +1,111.76 |
+| Win rate | 28.86% | 33.74% |
+| Net profit factor | 0.807 | 1.091 |
+| Mean MFE of winners | 2.57R | 2.50R |
+| Mean MFE of losers | 0.64R | 0.71R |
+
+Most losing trades did not develop enough favorable excursion before exit. This is consistent with weak entry follow-through, but does not by itself identify the causal signal defect.
+
+### Exploratory H4 trend-strength stratification
+
+For each side independently, trades were divided into three equal-count buckets by absolute H4 fast/slow EMA spread divided by the signal ATR. G9 results:
+
+| Side | H4 strength bucket | Trades | Win rate | Net PnL (USDT) |
+|---|---|---:|---:|---:|
+| Long | Weak | 82 | 36.6% | +720.22 |
+| Long | Middle | 82 | 26.8% | -1,280.32 |
+| Long | Strong | 82 | 23.2% | -2,190.50 |
+| Short | Weak | 81 | 30.9% | -419.76 |
+| Short | Middle | 81 | 29.6% | -209.53 |
+| Short | Strong | 81 | 40.7% | +1,741.05 |
+
+This is a post-hoc exploratory split of the inspected OOS window. The bucket boundaries were not selected on a separate training sample, and these results must not be treated as an unbiased estimate of a deployable filter. They motivate a candidate hypothesis only: long entries may be more vulnerable when H4 trend strength is already extreme, while short entries may benefit from stronger H4 downside structure. Any follow-up must test this with causal, fold-local thresholds or a properly untouched holdout, retaining both directions and the same shared-account execution/cost/risk rules.
+
+### Interpretation cautions
+
+- H1 and H4 directional EMA alignment was present in 100% of G9 long and short trend trades. It is therefore not a useful discriminator inside this already-gated sample.
+- In G9, `breakout_confirmed` is true for every trend trade, while `pullback_detected` is also true for 78.3% of longs and 74.5% of shorts. These flags describe detected signal conditions and are not mutually exclusive labels for the selected entry mode.
+- H4 strength tertiles are descriptive only. Do not hard-code the observed cut points or switch off either direction.
+- The signal fields are captured from the closed 15m signal candle. MAE/MFE remain 1m bar-level approximations, not tick-accurate paths.
+- G9 remains the best of G8-G12 by portfolio return, but it is still unprofitable overall (-16.74% return, 32.87% max drawdown, PF 0.937). No strategy is approved for deployment.
