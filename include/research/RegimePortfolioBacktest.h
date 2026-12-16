@@ -26,6 +26,9 @@ struct RegimeBacktestConfig {
     double maxLeverage = 1.0;
     double takerFeeRate = 0.0005;
     double slippageBps = 2.0;
+    // Research-only: delay exits after valid-to-valid regime changes by N 15m bars.
+    // Unknown remains fail-closed and exits immediately. Default preserves baseline.
+    std::size_t transitionExitDelayBars = 0;
 };
 
 enum class BacktestSetup { Unknown, TrendCombined, TrendPullback, TrendBreakout, RangeMeanReversion };
@@ -164,6 +167,8 @@ public:
             BacktestSetup setup = BacktestSetup::Unknown;
             double riskMultiplier = 1.0;
             TradeDecisionSnapshot decision;
+            bool transitionExitPending = false;
+            std::size_t transitionExitBar = 0;
         } position;
 
         const double slip = config.slippageBps / 10000.0;
@@ -241,12 +246,25 @@ public:
             // before checking intrabar exits.
             settleFundingThrough(bar.openTimeMs);
 
-            // A regime decision made at the previous candle close is actionable
-            // only at this candle's open. Unknown is fail-closed: drain the old
-            // position and do not carry it into an unclassified market.
+            // Regime decisions from the previous close are actionable at this
+            // candle open. Unknown always exits immediately. For a valid-to-valid
+            // switch, an optional research delay keeps the old position open for
+            // at most N 15m bars; the scheduled exit is still at a bar open.
             if (position.open && i > 0 &&
-                (regimes[i - 1] == market::Regime::Unknown ||
-                 regimes[i - 1] != position.regime)) {
+                regimes[i - 1] == market::Regime::Unknown) {
+                closePosition(i, bar.open, "regime_transition", false, false);
+            } else if (position.open && i > 0 &&
+                       regimes[i - 1] != position.regime &&
+                       !position.transitionExitPending) {
+                if (config.transitionExitDelayBars == 0) {
+                    closePosition(i, bar.open, "regime_transition", false, false);
+                } else {
+                    position.transitionExitPending = true;
+                    position.transitionExitBar = i + config.transitionExitDelayBars;
+                }
+            }
+            if (position.open && position.transitionExitPending &&
+                i >= position.transitionExitBar) {
                 closePosition(i, bar.open, "regime_transition", false, false);
             }
 
