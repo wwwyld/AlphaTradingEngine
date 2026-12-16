@@ -169,12 +169,15 @@ public:
                 [](const market::Candle& candle, std::int64_t timestamp) {
                     return candle.openTimeMs < timestamp;
                 });
-            if (it == minuteBars.candles.end() ||
-                it->openTimeMs != funding[i].timestampMs ||
+            // Funding settles at its exchange timestamp. If that timestamp
+            // falls inside a 1m candle, apply it at the next executable bar
+            // open; requiring exact minute alignment would reject valid events.
+            if (funding[i].timestampMs < minuteBars.candles.front().openTimeMs ||
+                it == minuteBars.candles.end() ||
                 !finitePositive(funding[i].markPrice) ||
                 !std::isfinite(funding[i].fundingRate) ||
                 (i && funding[i].timestampMs <= funding[i - 1].timestampMs))
-                return fail("invalid_or_unaligned_shared_funding_schedule");
+                return fail("invalid_or_unexecutable_shared_funding_schedule");
         }
 
         struct Position {
