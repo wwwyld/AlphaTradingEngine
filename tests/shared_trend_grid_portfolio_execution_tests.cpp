@@ -41,7 +41,7 @@ int main() {
         {3, market::Regime::Uptrend}
     };
     const auto result = research::SharedTrendGridPortfolioExecution{}.run(
-        bars(), orders, regimes, {}, cfg);
+        bars(), orders, regimes, {{180000, 100.0, 0.001}}, cfg);
     if (!result.valid || result.acceptedEntries != 2 ||
         result.trades.size() != 2 || result.finalEquity <= 0.0) {
         std::cerr << "shared 1m execution must accept both sleeves under one budget: "
@@ -53,6 +53,7 @@ int main() {
             return t.sleeve == research::SharedPortfolioSleeve::DynamicGrid;
         });
     if (gridIt == result.trades.end() || !near(gridIt->quantity, 20.0) ||
+        !near(gridIt->funding, -2.0) || !near(result.totalFunding, -4.0) ||
         result.ledger.empty()) return 2;
 
     // A range-only resting limit is cancelled on the first non-Range regime.
