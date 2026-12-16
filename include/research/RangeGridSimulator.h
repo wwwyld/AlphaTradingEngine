@@ -18,7 +18,7 @@ struct RangeGridFundingEvent {
 };
 
 enum class RangeGridEventType {
-    OrderPlaced, OrderFilled, OrderCancelled, OrderRejected,
+    OrderPlaced, OrderFilled, OrderCancelled, OrderRejected, OrderRearmed,
     StopLoss, TakeProfit, RegimeUnwind, EndOfDataUnwind, FundingPayment
 };
 
@@ -43,6 +43,8 @@ struct RangeGridSimulationConfig {
     double maxLeverage = 1.0;
     double maxAggregateRiskFraction = 0.01;
     std::size_t maxOpenLevels = 4;
+    bool rearmAfterTakeProfit = false;
+    std::size_t rearmCooldownBars = 1;
 };
 
 struct RangeGridSimulationResult {
@@ -119,6 +121,8 @@ public:
             std::int64_t entryTimeMs = 0;
         };
         std::vector<bool> pending(plan.levels.size(), true);
+        std::vector<std::size_t> lastExitBar(plan.levels.size(), n);
+        bool rangeLifecycleTerminated = false;
         std::vector<Position> positions;
         positions.reserve(config.maxOpenLevels);
         const double slip = config.slippageBps / 10000.0;
@@ -179,6 +183,14 @@ public:
                 eventTime, p.isLong,
                 exit, p.quantity, exitFee, p.funding, net, reason);
             p.open = false;
+            if (type == RangeGridEventType::TakeProfit &&
+                config.rearmAfterTakeProfit && !rangeLifecycleTerminated) {
+                pending[p.levelIndex] = true;
+                lastExitBar[p.levelIndex] = barIndex;
+                addEvent(RangeGridEventType::OrderRearmed, p.levelIndex,
+                    barIndex, eventTime, p.isLong, p.entry, p.quantity,
+                    0.0, 0.0, 0.0, "take_profit_rearm_scheduled");
+            }
         };
 
         for (std::size_t i = 0; i < n; ++i) {
@@ -200,6 +212,7 @@ public:
             }
 
             if (!rangeActive[i]) {
+                rangeLifecycleTerminated = true;
                 for (std::size_t k = 0; k < pending.size(); ++k) {
                     if (!pending[k]) continue;
                     pending[k] = false;
@@ -214,6 +227,9 @@ public:
                         RangeGridEventType::RegimeUnwind, "range_regime_inactive");
                 continue;
             }
+            // A range episode is one-way: once invalidated, this frozen plan
+            // cannot be revived by a later true value in rangeActive.
+            if (rangeLifecycleTerminated) continue;
 
             // Existing inventory is checked before any new order can fill.
             for (auto& p : positions) {
@@ -240,6 +256,8 @@ public:
 
             for (std::size_t k = 0; k < pending.size(); ++k) {
                 if (!pending[k]) continue;
+                if (lastExitBar[k] != n &&
+                    i <= lastExitBar[k] + config.rearmCooldownBars) continue;
                 const auto& level = plan.levels[k];
                 const bool touched = level.isLong
                     ? (bar.open <= level.entry || bar.low <= level.entry)
