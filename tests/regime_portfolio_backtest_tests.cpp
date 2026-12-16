@@ -119,6 +119,30 @@ int main() {
         return 7;
     }
 
+    // Research delay: valid-to-valid regime changes retain the old position
+    // for exactly N full 15m bars, then exit at the next bar open.
+    auto delayedConfig = config;
+    delayedConfig.transitionExitDelayBars = 2;
+    const auto delayedTransition = research::RegimePortfolioBacktest{}.run(
+        transitionBars, transitionRegimes, up, down, range, {}, delayedConfig);
+    if (!delayedTransition.valid || delayedTransition.trades != 1 ||
+        delayedTransition.ledger.front().exitBar != 4 - 1 ||
+        delayedTransition.ledger.front().exitReason != "regime_transition") {
+        std::cerr << "two-bar delayed transition exit failed\\n";
+        return 10;
+    }
+
+    // Delay must never weaken the Unknown fail-closed rule.
+    auto delayedUnknownConfig = config;
+    delayedUnknownConfig.transitionExitDelayBars = 8;
+    const auto delayedUnknownExit = research::RegimePortfolioBacktest{}.run(
+        transitionBars, unknownRegimes, up, down, range, {}, delayedUnknownConfig);
+    if (!delayedUnknownExit.valid || delayedUnknownExit.trades != 1 ||
+        delayedUnknownExit.ledger.front().exitBar != 2) {
+        std::cerr << "unknown regime must bypass transition delay\\n";
+        return 11;
+    }
+
     // Unknown regime is fail-closed and drains an existing position at the
     // next open, with no new entry permitted in the unknown state.
     auto unknownRegimes = regimes;
