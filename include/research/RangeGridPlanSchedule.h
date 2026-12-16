@@ -48,9 +48,13 @@ inline bool buildRangeGridPlanSchedule(
     std::size_t previousH1Index = RangeGridExecutionContext::unavailableIndex;
     for (std::size_t i = 0; i < minuteBars.candles.size(); ++i) {
         const auto& context = timeline[i];
-        if (context.closedH1Index != RangeGridExecutionContext::unavailableIndex &&
-            context.closedH1Index >= h1.candles.size())
-            return fail("execution_timeline_h1_index_out_of_range");
+        if (context.closedH1Index != RangeGridExecutionContext::unavailableIndex) {
+            if (context.closedH1Index >= h1.candles.size())
+                return fail("execution_timeline_h1_index_out_of_range");
+            if (h1.candles[context.closedH1Index].closeTimeMs >=
+                minuteBars.candles[i].openTimeMs)
+                return fail("dynamic_grid_schedule_uses_unclosed_h1_candle");
+        }
 
         const bool h1Advanced = !havePrevious ||
             context.closedH1Index != previousH1Index;
