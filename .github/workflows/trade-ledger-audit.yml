@@ -1,0 +1,21 @@
+name: Trade Ledger Audit
+
+on:
+  push:
+    branches:
+      - research/trade-ledger-audit-efficiency
+  pull_request:
+    branches:
+      - research/trend-trade-signal-attribution
+
+jobs:
+  ledger-audit-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test ledger audit invariants
+        run: python3 tests/test_monthly_trade_ledger_audit.py -v
