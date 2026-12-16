@@ -100,12 +100,17 @@ public:
         }
         for (std::size_t i = 0; i < fundingEvents.size(); ++i) {
             const auto& e = fundingEvents[i];
-            if (e.timestampMs < minuteBars.candles.front().openTimeMs ||
-                e.timestampMs > minuteBars.candles.back().closeTimeMs ||
+            const auto candleIt = std::lower_bound(
+                minuteBars.candles.begin(), minuteBars.candles.end(), e.timestampMs,
+                [](const market::Candle& candle, std::int64_t timestamp) {
+                    return candle.openTimeMs < timestamp;
+                });
+            if (candleIt == minuteBars.candles.end() ||
+                candleIt->openTimeMs != e.timestampMs ||
                 !std::isfinite(e.markPrice) || e.markPrice <= 0.0 ||
                 !std::isfinite(e.fundingRate) ||
                 (i > 0 && e.timestampMs <= fundingEvents[i - 1].timestampMs)) {
-                out.error = "invalid_or_out_of_window_funding_event";
+                out.error = "invalid_or_unaligned_funding_event";
                 return out;
             }
         }
