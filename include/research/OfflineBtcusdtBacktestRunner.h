@@ -758,7 +758,7 @@ public:
                 return static_cast<bool>(foldsOut);
             };
             if (!writeGroup(tournament.g0) || !writeGroup(tournament.g1) ||
-                !writeGroup(tournament.g2)) {
+                !writeGroup(tournament.g2) || !writeGroup(tournament.gridOnly)) {
                 std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
                 return 31;
             }
@@ -789,10 +789,12 @@ public:
             printGroup(tournament.g0);
             printGroup(tournament.g1);
             printGroup(tournament.g2);
+            printGroup(tournament.gridOnly);
             std::cout << "trade_ledgers: " << directory
                       << "/G0_no_matrix_trades.csv, "
                       << directory << "/G1_matrix_trades.csv, "
-                      << directory << "/G2_matrix_plus_sentiment_trades.csv\n";
+                      << directory << "/G2_matrix_plus_sentiment_trades.csv, "
+                      << directory << "/G3_grid_only_trades.csv\n";
             return 0;
         }
 
