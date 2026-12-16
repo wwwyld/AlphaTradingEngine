@@ -110,7 +110,7 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build --parallel 2
-      - name: Run shared G0/G1/G2/G3 OOS tournament from local data only
+      - name: Run full matrix baseline and train-selected grid variants on local data only
         run: |
           set -euo pipefail
           mkdir -p reports
@@ -131,8 +131,10 @@ jobs:
             data/historical/binance_um/BTCUSDT/G1_matrix_folds.csv
             data/historical/binance_um/BTCUSDT/G2_matrix_plus_sentiment_trades.csv
             data/historical/binance_um/BTCUSDT/G2_matrix_plus_sentiment_folds.csv
-            data/historical/binance_um/BTCUSDT/G3_grid_only_trades.csv
-            data/historical/binance_um/BTCUSDT/G3_grid_only_folds.csv
+            data/historical/binance_um/BTCUSDT/G4_matrix_grid_tuned_trades.csv
+            data/historical/binance_um/BTCUSDT/G4_matrix_grid_tuned_folds.csv
+            data/historical/binance_um/BTCUSDT/G5_matrix_sentiment_grid_tuned_trades.csv
+            data/historical/binance_um/BTCUSDT/G5_matrix_sentiment_grid_tuned_folds.csv
             data/historical/binance_um/BTCUSDT/daily_sentiment_factors.csv
           if-no-files-found: warn
           retention-days: 30
