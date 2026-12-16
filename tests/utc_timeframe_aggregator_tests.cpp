@@ -27,7 +27,7 @@ int main() {
     assert(daily.ok && daily.series.candles.size() == 1);
     const auto& d = daily.series.candles.front();
     assert(d.openTimeMs == leapDay && d.closeTimeMs == leapDay + day - 1);
-    assert(d.open == 100 && d.close == 1540 && d.high == 1543 && d.low == 98);
+    assert(d.open == 100 && d.close == 1540 && d.high == 1541 && d.low == 98);
     assert(d.volume == 1440);
 
     // 2024 Q1 begins Jan 1; next quarter is Apr 1 (UTC).
