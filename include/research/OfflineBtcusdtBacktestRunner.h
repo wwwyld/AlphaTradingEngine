@@ -187,7 +187,7 @@ class OfflineBtcusdtBacktestRunner {
         const RegimeWalkForwardResult& result) {
         std::ofstream out(file);
         if (!out) return false;
-        out << "group,fold,h1_close_time_ms,previous_regime,strongest_regime,candidate_regime,current_regime,previous_score,strongest_score,consecutive_bars,cooldown_remaining,changed,reason\n";
+        out << "group,fold,h1_close_time_ms,previous_regime,strongest_regime,candidate_regime,current_regime,previous_score,strongest_score,uptrend_score,downtrend_score,range_score,h1_uptrend_score,h1_downtrend_score,h1_range_score,h4_uptrend_score,h4_downtrend_score,h4_range_score,h4_context,ema_long_slope,ema_spread,range_efficiency,atr_percent,adx_proxy,structure_direction,consecutive_bars,cooldown_remaining,changed,reason\n";
         out << std::setprecision(12);
         for (std::size_t foldIndex = 0; foldIndex < result.ledger.size(); ++foldIndex) {
             const auto& fold = result.ledger[foldIndex];
@@ -198,8 +198,15 @@ class OfflineBtcusdtBacktestRunner {
                     << regimeName(event.candidate) << ','
                     << regimeName(event.current) << ','
                     << event.previousScore << ',' << event.strongestScore << ','
-                    << event.consecutiveBars << ',' << event.cooldownRemaining << ','
-                    << (event.changed ? 1 : 0) << ',' << event.reason << '\n';
+                    << event.uptrendScore << ',' << event.downtrendScore << ',' << event.rangeScore << ','
+                    << event.h1UptrendScore << ',' << event.h1DowntrendScore << ',' << event.h1RangeScore << ','
+                    << event.h4UptrendScore << ',' << event.h4DowntrendScore << ',' << event.h4RangeScore << ','
+                    << regimeName(event.h4Context) << ',' << event.emaLongSlope << ','
+                    << event.emaSpread << ',' << event.rangeEfficiency << ','
+                    << event.atrPercent << ',' << event.adxProxy << ','
+                    << event.structureDirection << ',' << event.consecutiveBars << ','
+                    << event.cooldownRemaining << ',' << (event.changed ? 1 : 0) << ','
+                    << event.reason << '\n';
             }
         }
         return static_cast<bool>(out);
