@@ -105,8 +105,7 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
                 if (i - pendingLong.breakoutBar > config_.breakoutRetestMaxWaitBars ||
                     bar.close < pendingLong.level - tolerance) pendingLong = PendingRetest{};
                 else {
-                    if (i > pendingLong.breakoutBar && bar.low <= pendingLong.level + tolerance &&
-                        bar.low >= pendingLong.level - tolerance) pendingLong.touched = true;
+                    if (i > pendingLong.breakoutBar && bar.low <= pendingLong.level + tolerance) pendingLong.touched = true;
                     if (pendingLong.touched && bullish && i > pendingLong.breakoutBar &&
                         bar.close > m15.candles[i - 1].high) {
                         confirmedLong = true;
@@ -118,8 +117,7 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
                 if (i - pendingShort.breakoutBar > config_.breakoutRetestMaxWaitBars ||
                     bar.close > pendingShort.level + tolerance) pendingShort = PendingRetest{};
                 else {
-                    if (i > pendingShort.breakoutBar && bar.high >= pendingShort.level - tolerance &&
-                        bar.high <= pendingShort.level + tolerance) pendingShort.touched = true;
+                    if (i > pendingShort.breakoutBar && bar.high >= pendingShort.level - tolerance) pendingShort.touched = true;
                     if (pendingShort.touched && bearish && i > pendingShort.breakoutBar &&
                         bar.close < m15.candles[i - 1].low) {
                         confirmedShort = true;
