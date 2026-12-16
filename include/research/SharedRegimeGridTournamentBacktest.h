@@ -78,6 +78,8 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup g2;
     SharedRegimeGridTournamentGroup matrixGridTuned;
     SharedRegimeGridTournamentGroup sentimentGridTuned;
+    SharedRegimeGridTournamentGroup noLongEntries;
+    SharedRegimeGridTournamentGroup noShortEntries;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -522,8 +524,28 @@ public:
             minuteOos, m15Prefix, h1Prefix, fundingOos, g2Signals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             tunedExecutionConfig);
+
+        // Direction ablations: preserve the exact G1 regime stream, grid,
+        // execution costs and risk limits; remove only one trend direction.
+        auto noLongSignals = g1Signals;
+        auto noShortSignals = g1Signals;
+        for (std::size_t i = 0; i < g1Signals.regimes.size(); ++i) {
+            if (g1Signals.regimes[i] == market::Regime::Uptrend)
+                noLongSignals.trendSignals[i] = BacktestSignal{};
+            if (g1Signals.regimes[i] == market::Regime::Downtrend)
+                noShortSignals.trendSignals[i] = BacktestSignal{};
+        }
+        out.noLongEntries = runGroup("G6_matrix_no_longs", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, noLongSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            executionConfig);
+        out.noShortEntries = runGroup("G7_matrix_no_shorts", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, noShortSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            executionConfig);
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
-            !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid) {
+            !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
+            !out.noLongEntries.valid || !out.noShortEntries.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -533,6 +555,10 @@ public:
                 out.error += ";G4=" + out.matrixGridTuned.error;
             if (!out.sentimentGridTuned.valid)
                 out.error += ";G5=" + out.sentimentGridTuned.error;
+            if (!out.noLongEntries.valid)
+                out.error += ";G6=" + out.noLongEntries.error;
+            if (!out.noShortEntries.valid)
+                out.error += ";G7=" + out.noShortEntries.error;
             return out;
         }
 
