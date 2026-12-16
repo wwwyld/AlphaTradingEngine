@@ -15,3 +15,8 @@ This experiment adds G13 as a paired comparison against G1.
 Required comparison: net return, max drawdown, profit factor, trade count, win rate, fees, slippage, funding, trend/grid attribution, and fold-by-fold stability. Do not promote the feature based on aggregate return alone. If G13 fails to improve out-of-sample risk-adjusted results, keep the baseline.
 
 This is an experiment, not a profitability guarantee.
+
+
+## Reporting integrity follow-up
+
+The shared tournament artifact must include both `G13_matrix_trailing_profit_protection_trades.csv` and `G13_matrix_trailing_profit_protection_folds.csv`. Aggregate G13 metrics are not sufficient for diagnosis; review per-trade side, exit reason, holding duration, fees, slippage, and fold stability before changing the trailing parameters or promoting the feature.
