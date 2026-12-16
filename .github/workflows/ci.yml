@@ -6,10 +6,12 @@ on:
       - main
       - feat/market-regime-transition-v1
       - feat/shared-trend-grid-portfolio-contract
+      - research/isolated-grid-parameter-tournament
   pull_request:
     branches:
       - main
       - feat/market-regime-transition-v1
+      - feat/shared-trend-grid-portfolio-contract
 
 jobs:
   build-and-test:
