@@ -100,7 +100,11 @@ std::vector<BacktestSignal> RangeMeanReversionStrategy::generate(
         const bool lowerReentry = previous.close < priorLower && current.close > lower;
         const bool upperReentry = previous.close > priorUpper && current.close < upper;
 
-        if (lowerReentry && currentRsi <= config_.longRsiMax && current.close < currentMean) {
+        const bool bullishConfirmation = !config_.requireDirectionalCandleConfirmation ||
+                                         current.close > current.open;
+        const bool bearishConfirmation = !config_.requireDirectionalCandleConfirmation ||
+                                         current.close < current.open;
+        if (lowerReentry && bullishConfirmation && currentRsi <= config_.longRsiMax && current.close < currentMean) {
             const double stop = swingLow - config_.atrStopBuffer * currentAtr;
             const double risk = current.close - stop;
             const double reward = currentMean - current.close;
