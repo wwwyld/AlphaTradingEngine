@@ -161,7 +161,7 @@ awk -F, '
   }
 ' "${funding_daily_tmp}" "${daily_raw_tmp}" > "${sentiment_tmp}"
 
-factor_rows="$(awk 'END { print NR > 0 ? NR - 1 : 0 }' "${sentiment_tmp}")"
+factor_rows="$(awk 'END { if (NR > 0) print NR - 1; else print 0 }' "${sentiment_tmp}")"
 [[ "${factor_rows}" -gt 90 ]] || {
   echo "[FAIL] insufficient daily sentiment factor rows: ${factor_rows}" >&2
   exit 5
