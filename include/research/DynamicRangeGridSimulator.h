@@ -79,31 +79,6 @@ public:
         };
         RangeGridPlanLifecycle lifecycle;
         std::vector<Position> positions;
-        std::vector<std::uint64_t> orderIds;
-        double equity = config.initialEquity;
-        const double slip = config.slippageBps / 10000.0;
-        std::size_t scheduleIndex = 0, fundingIndex = 0;
-        bool rangeActive = false;
-
-        auto emit = [&](RangeGridEventType type, std::size_t bar, std::int64_t time,
-                        const RangeGridLevelCandidate& level, double price,
-                        double fee, double funding, double pnl, const char* reason) {
-            RangeGridLedgerEvent e;
-            e.type = type; e.barIndex = bar; e.timestampMs = time;
-            e.isLong = level.isLong; e.price = price; e.quantity = level.quantity;
-            e.fee = fee; e.funding = funding; e.netPnl = pnl; e.reason = reason;
-            const auto it = std::find_if(orderIds.begin(), orderIds.end(),
-                [&](std::uint64_t id) { return id == 0; });
-            (void)it;
-            e.levelIndex = static_cast<std::size_t>(std::distance(
-                orderIds.begin(), std::find(orderIds.begin(), orderIds.end(), 0)));
-            out.ledger.push_back(e);
-        };
-        auto levelFor = [&](std::uint64_t id) -> RangeGridLevelCandidate {
-            const auto it = std::find_if(lifecycle.orders().begin(), lifecycle.orders().end(),
-                [&](const RangeGridLifecycleOrder& o) { return o.id == id; });
-            return it == lifecycle.orders().end() ? RangeGridLevelCandidate{} : it->level;
-        };
         auto logLifecycle = [&](const RangeGridPlanLifecycle::UpdateResult& update,
                                 std::size_t bar) {
             for (const auto& event : update.events) {
@@ -172,6 +147,20 @@ public:
 
         for (std::size_t i = 0; i < n; ++i) {
             const auto& bar = minuteBars.candles[i];
+            while (fundingIndex < fundingEvents.size() &&
+                   fundingEvents[fundingIndex].timestampMs <= bar.openTimeMs) {
+                const auto& f = fundingEvents[fundingIndex++];
+                for (auto& p : positions) if (p.open && f.timestampMs >= p.entryTimeMs) {
+                    const double signedQty = p.isLong ? p.quantity : -p.quantity;
+                    const double payment = -signedQty * f.markPrice * f.fundingRate;
+                    p.funding += payment; equity += payment; out.totalFunding += payment;
+                    RangeGridLedgerEvent e; e.type = RangeGridEventType::FundingPayment;
+                    e.barIndex = i; e.timestampMs = f.timestampMs; e.isLong = p.isLong;
+                    e.price = f.markPrice; e.quantity = p.quantity; e.funding = payment;
+                    e.reason = "funding_settled"; out.ledger.push_back(e);
+                }
+            }
+
             // Apply plan revisions at the scheduled 1m open. Existing positions
             // retain their entry, stop and target; only resting orders reconcile.
             if (scheduleIndex < schedule.size() &&
@@ -192,19 +181,7 @@ public:
                 }
             }
 
-            while (fundingIndex < fundingEvents.size() &&
-                   fundingEvents[fundingIndex].timestampMs <= bar.openTimeMs) {
-                const auto& f = fundingEvents[fundingIndex++];
-                for (auto& p : positions) if (p.open && f.timestampMs >= p.entryTimeMs) {
-                    const double signedQty = p.isLong ? p.quantity : -p.quantity;
-                    const double payment = -signedQty * f.markPrice * f.fundingRate;
-                    p.funding += payment; equity += payment; out.totalFunding += payment;
-                    RangeGridLedgerEvent e; e.type = RangeGridEventType::FundingPayment;
-                    e.barIndex = i; e.timestampMs = f.timestampMs; e.isLong = p.isLong;
-                    e.price = f.markPrice; e.quantity = p.quantity; e.funding = payment;
-                    e.reason = "funding_settled"; out.ledger.push_back(e);
-                }
-            }
+
 
             if (!rangeActive) continue;
             for (auto& p : positions) if (p.open) {
@@ -260,7 +237,7 @@ public:
                     return fail("dynamic_grid_lifecycle_fill_mismatch");
                 positions.push_back(p); ++out.fills;
                 RangeGridLedgerEvent e; e.type = RangeGridEventType::OrderFilled;
-                e.barIndex = i; e.timestampMs = bar.openTimeMs; e.isLong = p.isLong;
+                e.barIndex = i; e.timestampMs = bar.openTimeMs;\n                e.levelIndex = static_cast<std::size_t>(p.orderId); e.isLong = p.isLong;
                 e.price = fill; e.quantity = p.quantity; e.fee = p.entryFee;
                 e.reason = "dynamic_limit_touch_with_adverse_slippage";
                 out.ledger.push_back(e);
