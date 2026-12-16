@@ -240,6 +240,14 @@ public:
             m15.candles.size() < config.trainBars + config.testBars)
             return fail("invalid_or_insufficient_tournament_input");
 
+        for (std::size_t i = 0; i < funding.size(); ++i) {
+            if (funding[i].timestampMs <= 0 ||
+                !std::isfinite(funding[i].markPrice) || funding[i].markPrice <= 0.0 ||
+                !std::isfinite(funding[i].fundingRate) ||
+                (i && funding[i].timestampMs <= funding[i - 1].timestampMs))
+                return fail("invalid_or_unordered_tournament_funding");
+        }
+
         const std::size_t folds = std::min(
             config.maxFolds,
             (m15.candles.size() - config.trainBars) / config.testBars);
