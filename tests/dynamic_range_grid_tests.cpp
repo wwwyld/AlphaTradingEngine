@@ -366,10 +366,10 @@ int testDynamicPlanScheduleUsesOnlyClosedH1AndUpdatesAtBoundaries() {
     auto h1 = makeSeries();
     h1.candles[48].high = 200.0;
     auto minutes = makeMinuteSeries({
-        minute(60, 100.0, 101.0, 99.0, 100.0),
-        minute(61, 100.0, 101.0, 99.0, 100.0),
-        minute(62, 100.0, 101.0, 99.0, 100.0),
-        minute(120, 100.0, 101.0, 99.0, 100.0)
+        minute(2820, 100.0, 101.0, 99.0, 100.0),
+        minute(2880, 100.0, 101.0, 99.0, 100.0),
+        minute(2881, 100.0, 101.0, 99.0, 100.0),
+        minute(2940, 100.0, 101.0, 99.0, 100.0)
     });
     std::vector<research::RangeGridExecutionContext> timeline(4);
     timeline[0].rangeActive = false;
@@ -393,6 +393,10 @@ int testDynamicPlanScheduleUsesOnlyClosedH1AndUpdatesAtBoundaries() {
     if (schedule[1].bounds.resistance >= 200.0) return 5;
     if (schedule[2].executionBarIndex != 3 || schedule[2].closedH1Index != 48 ||
         schedule[2].bounds.resistance != 200.0) return 6;
+    timeline[1].closedH1Index = 48;
+    if (research::buildRangeGridPlanSchedule(minutes, h1, timeline,
+            estimator, planConfig, costs, schedule, &error) ||
+        error != "dynamic_grid_schedule_uses_unclosed_h1_candle") return 7;
     return 0;
 }
 
