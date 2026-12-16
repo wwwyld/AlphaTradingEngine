@@ -449,7 +449,7 @@ class OfflineBtcusdtBacktestRunner {
         const market::KlineSeries& m15) {
         std::ofstream out(file);
         if (!out) return false;
-        out << "group,fold,test_start_ms,test_end_ms,start_equity_usdt,end_equity_usdt,return_pct,fees_usdt,funding_usdt,fills,cancelled_orders,rejected_orders,stop_exits,target_exits,regime_unwinds,event_type,event_time_ms,minute_bar_index,side,price,quantity,fee_usdt,funding_usdt_event,net_pnl_usdt,reason\n";
+        out << "group,fold,test_start_ms,test_end_ms,start_equity_usdt,end_equity_usdt,return_pct,fees_usdt,funding_usdt,fills,cancelled_orders,rejected_orders,stop_exits,target_exits,regime_unwinds,event_type,event_time_ms,global_minute_bar_index,fold_minute_bar_index,side,price,quantity,fee_usdt,funding_usdt_event,net_pnl_usdt,reason\n";
         out << std::setprecision(12);
         for (std::size_t i = 0; i < result.ledger.size(); ++i) {
             const auto& fold = result.ledger[i];
@@ -459,10 +459,36 @@ class OfflineBtcusdtBacktestRunner {
             const auto endMs = m15.candles[fold.testEnd - 1].closeTimeMs;
             if (fold.startEquity <= 0.0 || !std::isfinite(fold.endEquity))
                 return false;
+            const auto minuteBegin = std::lower_bound(
+                minuteBars.candles.begin(), minuteBars.candles.end(), startMs,
+                [](const market::Candle& candle, std::int64_t time) {
+                    return candle.openTimeMs < time;
+                });
+            const auto minuteEnd = std::upper_bound(
+                minuteBegin, minuteBars.candles.end(), endMs,
+                [](std::int64_t time, const market::Candle& candle) {
+                    return time < candle.closeTimeMs;
+                });
+            const auto foldMinuteCount = static_cast<std::size_t>(
+                std::distance(minuteBegin, minuteEnd));
+            const auto globalMinuteOffset = static_cast<std::size_t>(
+                std::distance(minuteBars.candles.begin(), minuteBegin));
+            if (foldMinuteCount == 0) return false;
+            if (fold.ledger.empty()) {
+                out << group << ',' << i + 1 << ',' << startMs << ',' << endMs << ','
+                    << fold.startEquity << ',' << fold.endEquity << ','
+                    << fold.netReturn * 100.0 << ',' << fold.fees << ',' << fold.funding << ','
+                    << fold.fills << ',' << fold.cancelledOrders << ',' << fold.rejectedOrders << ','
+                    << fold.stopExits << ',' << fold.targetExits << ',' << fold.regimeUnwinds
+                    << ",fold_summary,,,,,,,,,,,no_events\\n";
+                continue;
+            }
             for (const auto& event : fold.ledger) {
-                if (event.barIndex >= minuteBars.candles.size() ||
-                    event.timestampMs < minuteBars.candles[event.barIndex].openTimeMs ||
-                    event.timestampMs > minuteBars.candles[event.barIndex].closeTimeMs)
+                if (event.barIndex >= foldMinuteCount) return false;
+                const auto globalBarIndex = globalMinuteOffset + event.barIndex;
+                const auto& eventBar = minuteBars.candles[globalBarIndex];
+                if (event.timestampMs < eventBar.openTimeMs ||
+                    event.timestampMs > eventBar.closeTimeMs)
                     return false;
                 out << group << ',' << i + 1 << ',' << startMs << ',' << endMs << ','
                     << fold.startEquity << ',' << fold.endEquity << ','
@@ -470,7 +496,8 @@ class OfflineBtcusdtBacktestRunner {
                     << fold.fills << ',' << fold.cancelledOrders << ',' << fold.rejectedOrders << ','
                     << fold.stopExits << ',' << fold.targetExits << ',' << fold.regimeUnwinds << ','
                     << dynamicGridEventName(event.type) << ',' << event.timestampMs << ','
-                    << event.barIndex << ',' << (event.isLong ? "long" : "short") << ','
+                    << globalBarIndex << ',' << event.barIndex << ','
+                    << (event.isLong ? "long" : "short") << ','
                     << event.price << ',' << event.quantity << ',' << event.fee << ','
                     << event.funding << ',' << event.netPnl << ',' << event.reason << '\n';
             }
