@@ -92,13 +92,19 @@ int main() {
     tournamentConfig.trainBars = 10;
     tournamentConfig.testBars = 5;
     tournamentConfig.maxFolds = 2;
+    const std::vector<research::FundingEvent> trainingFunding{
+        {1800000, 100.0, 0.0001},
+        {3600000, 100.0, 0.0002},
+        {5400000, 100.0, 0.0001}
+    };
     const auto tournament = research::SharedRegimeGridTournamentBacktest{}.run(
-        minuteFull, m15Full, h1Full, h4Full, {}, tournamentConfig);
+        minuteFull, m15Full, h1Full, h4Full, trainingFunding, tournamentConfig);
     if (!tournament.valid || tournament.folds != 2 ||
         !tournament.g0.valid || !tournament.g1.valid || !tournament.g2.valid ||
         tournament.g0.finalEquity != 10000.0 ||
         tournament.g1.finalEquity != 10000.0 ||
-        tournament.g2.finalEquity != 10000.0)
+        tournament.g2.finalEquity != 10000.0 ||
+        tournament.estimatedGridFundingCostRate <= 0.0)
         return 4;
 
     std::cout << "shared regime-grid portfolio backtest tests passed\\n";
