@@ -298,11 +298,13 @@ class OfflineBtcusdtBacktestRunner {
         std::ofstream out(file);
         if (!out) return false;
         out << "group,fold,exit_fill_time_ms,exit_bar_open_time_ms,exit_bar_close_time_ms,exit_reason,regime,side,exit_price,net_pnl"
+               ",post_exit_1h_direction_return_pct,post_exit_1h_max_favorable_pct,post_exit_1h_max_adverse_pct"
+               ",post_exit_2h_direction_return_pct,post_exit_2h_max_favorable_pct,post_exit_2h_max_adverse_pct"
                ",post_exit_4h_direction_return_pct,post_exit_4h_max_favorable_pct,post_exit_4h_max_adverse_pct"
                ",post_exit_8h_direction_return_pct,post_exit_8h_max_favorable_pct,post_exit_8h_max_adverse_pct"
                ",post_exit_24h_direction_return_pct,post_exit_24h_max_favorable_pct,post_exit_24h_max_adverse_pct\n";
         out << std::setprecision(12);
-        const std::size_t horizons[] = {16U, 32U, 96U};
+        const std::size_t horizons[] = {4U, 8U, 16U, 32U, 96U};
         for (std::size_t foldIndex = 0; foldIndex < result.ledger.size(); ++foldIndex) {
             const auto& fold = result.ledger[foldIndex];
             if (fold.testEnd > bars.candles.size()) return false;
