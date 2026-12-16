@@ -77,14 +77,18 @@ One append-only, timestamp-ordered portfolio ledger must contain, at minimum:
 
 Every close must reconcile: `netPnl = grossPnl - entryFee - exitFee + signedFunding - any separately itemized costs`. Funding cash is booked once at settlement and must not be added again to equity at close.
 
-## Paired experiments and walk-forward
+## Paired experiments and out-of-sample tournament
 
-- G0: existing trend sleeve only, replayed through the new common 1m account engine.
-- G3: same trend signals plus dynamic range grid, through the same engine.
-- Same data rows, warm-up, regime decisions, folds, initial equity, risk cap, leverage cap, fees, slippage, funding events, fill priority and end-of-fold liquidation policy.
-- Use 30 chronological folds, each with 6 months training and 1 month OOS. Reset account state to 10,000 USDT at each OOS fold boundary; indicators may use pre-test warm-up data but no training-fold positions or cash may leak into OOS.
-- Report each fold and aggregate: net return, max drawdown, profit factor, payoff ratio, win rate, exposure, trade count, grid fills/cycles, trend/grid contribution, fees, slippage, funding, regime-transition PnL, peak concurrent positions, peak open risk, peak gross notional and idle time.
-- Repeat with 1.5x and 2.0x fee/slippage/funding stress. Do not select parameters on OOS results.
+- G0: no multidimensional strategy matrix.
+- G1: multidimensional strategy matrix.
+- G2: multidimensional strategy matrix plus the internally calculated sentiment index.
+- All three groups use identical BTCUSDT 1m execution bars, M15/H1/H4 decisions, 10,000 USDT initial equity, 1% shared stop-risk cap, 1.0x gross leverage cap, fee/slippage assumptions, funding events and fill rules.
+- Use six months of causal warm-up followed by up to 30 consecutive 30-day OOS segments. Each group runs continuously across the complete OOS interval; do not liquidate positions at segment boundaries. The segment ledger attributes closed trades to the segment in which they exit.
+- This harness does not retrain or select strategy parameters independently in each segment. It is a fixed-rule paired OOS comparison, not a parameter-optimizing walk-forward.
+- Trend target RR defaults to 2.5. Each grid level must independently pass net RR >= 2.5 after fees, adverse slippage, safety margin and estimated funding drag.
+- Grid funding drag is estimated from the absolute mean funding rate in the 30 days immediately before the OOS start, scaled to the configured planned holding period (default 24 hours). The estimate is frozen for this paired run; actual historical funding is settled at every OOS funding event.
+- Report each group: final equity, net return, max drawdown, profit factor, win rate, trade count, trend/grid trade split, consecutive losses, fees, funding, regime transitions, eligible grid revisions and per-segment closed-trade PnL.
+- The current harness does not yet run fee/slippage stress variants or compute full per-segment mark-to-market drawdown. Those remain follow-up validation tasks, not completed results.
 
 ## Required deterministic tests
 
@@ -101,11 +105,14 @@ Every close must reconcile: `netPnl = grossPnl - entryFee - exitFee + signedFund
 11. OOS fold reset returns equity and inventory to the declared starting state with no cross-fold carry.
 12. Every ledger trade reconciles to the account equity delta and aggregate fees/funding.
 
-## Completion gates
+## Offline data preparation and completion gates
 
-- Gate A: common engine and deterministic tests compile and pass.
-- Gate B: G0 and G3 paired OOS replay succeeds on the local preloaded dataset.
-- Gate C: all 30 fold reports and cost-stress reports are present and internally reconciled.
-- Gate D: inspect full ledger samples around every regime transition and the largest drawdown before drawing performance conclusions.
+- The committed 1m ZIP archives are the source of truth. Run `bash scripts/materialize_btcusdt_1m_cache.sh` to verify each SHA-256 checksum, materialize the local 1m cache and derive daily sentiment factors from OHLCV, taker-buy volume and funding history. This step performs no network download.
+- Run `binance_trader --shared-portfolio-tournament --start-ms=1701388800000 --cache-dir=data/historical/binance_um/BTCUSDT` to execute the paired G0/G1/G2 tournament from local files only.
+- The runner writes one trade ledger and one segment summary CSV for each group.
+- Gate A: current C++ build and deterministic tests compile and pass.
+- Gate B: offline materialization passes row-count, 1m continuity and archive checksum validation.
+- Gate C: the combined G0/G1/G2 OOS tournament completes and produces all six CSV reports.
+- Gate D: reconcile trade-ledger PnL, fees and funding to account equity; inspect regime handoffs and the largest drawdown before interpreting results.
 
-CI success alone is not evidence of strategy profitability. Do not merge PR #21 or describe G3 as superior until all gates pass.
+CI success alone is not evidence of strategy profitability. Do not merge this PR or describe any group as superior until the historical run and ledger audit are complete.
