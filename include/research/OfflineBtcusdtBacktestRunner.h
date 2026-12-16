@@ -275,7 +275,9 @@ class OfflineBtcusdtBacktestRunner {
                         previous = current;
                     }
                 }
-                const bool exitBarAmbiguous = trade.exitReason == "stop_loss" ||
+                // This flag means an intrabar stop/target barrier exit, not
+                // that both barriers were touched or that fill ordering is ambiguous.
+                const bool intrabarBarrierExit = trade.exitReason == "stop_loss" ||
                     trade.exitReason == "take_profit";
 
                 out << group << ',' << f + 1 << ',' << testStartMs << ',' << testEndMs << ','
@@ -293,7 +295,7 @@ class OfflineBtcusdtBacktestRunner {
                     << fold.selectedCandidate << ','
                     << mae << ',' << mfe << ',' << maeR << ',' << mfeR << ','
                     << regimeChanges << ',' << regimePath << ','
-                    << (exitBarAmbiguous ? 1 : 0) << ','
+                    << (intrabarBarrierExit ? 1 : 0) << ','
                     << trade.decision.initialStopPrice << ','
                     << trade.decision.initialTargetPrice << ','
                     << trade.decision.initialRewardRisk << ','
