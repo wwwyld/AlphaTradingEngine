@@ -84,7 +84,11 @@ public:
                 [&](const RangeGridLevelCandidate& level) {
                     return sameLevel(order.level, level);
                 });
-            order.rearmAllowed = retained;
+            // A filled order belongs to the geometry under which it entered.
+            // Even when an identical level remains in the revised plan, do not
+            // rearm that old order after its position closes; the revised plan
+            // receives a fresh order identity for future entries.
+            order.rearmAllowed = !order.positionOpen && retained;
             if (order.pending && !retained) {
                 order.pending = false;
                 out.events.push_back({RangeGridLifecycleEventType::OrderCancelled,
