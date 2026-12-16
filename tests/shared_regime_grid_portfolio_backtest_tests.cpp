@@ -1,4 +1,5 @@
 #include "research/SharedRegimeGridPortfolioBacktest.h"
+#include "research/SharedRegimeGridTournamentBacktest.h"
 
 #include <iostream>
 
@@ -77,6 +78,15 @@ int main() {
         pipeline.portfolio.execution.initialEquity != 10000.0 ||
         pipeline.portfolio.execution.finalEquity != 10000.0)
         return 2;
+
+    research::SharedRegimeGridTournamentConfig tournamentConfig;
+    tournamentConfig.trainBars = 10;
+    tournamentConfig.testBars = 5;
+    const auto insufficient = research::SharedRegimeGridTournamentBacktest{}.run(
+        minuteFull, m15Full, h1Full, h4Full, {}, tournamentConfig);
+    if (insufficient.valid ||
+        insufficient.error != "invalid_or_insufficient_tournament_input")
+        return 3;
 
     std::cout << "shared regime-grid portfolio backtest tests passed\\n";
     return 0;
