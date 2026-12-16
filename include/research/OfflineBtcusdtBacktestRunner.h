@@ -979,6 +979,21 @@ public:
             return 19;
         }
 
+        const auto printDelaySummary = [](const char* name,
+                                           const RegimeWalkForwardResult& result) {
+            std::cout << name
+                      << "_folds: " << result.folds
+                      << " trades: " << result.trades
+                      << " return_pct: " << result.totalReturn * 100.0
+                      << " max_fold_dd_pct: " << result.maxFoldDrawdown * 100.0
+                      << " fees_usdt: " << result.fees
+                      << " funding_usdt: " << result.funding << "\\n";
+        };
+        printDelaySummary("group7_delay1h", group7Delay1h);
+        printDelaySummary("group7_delay2h", group7Delay2h);
+        printDelaySummary("group11_delay1h", group11Delay1h);
+        printDelaySummary("group11_delay2h", group11Delay2h);
+
         std::cout << "trade_ledger_group1_rows: " << baseline.portfolio.ledger.size() << "\n"
                   << "trade_ledger_group2_rows: " << matrixOnly.portfolio.ledger.size() << "\n"
                   << "trade_ledger_group3_rows: " << matrixSentiment.portfolio.ledger.size() << "\n"
