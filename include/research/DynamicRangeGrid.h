@@ -26,6 +26,8 @@ struct DynamicRangeBounds {
     std::size_t lastBar = 0;
 };
 
+// fundingCostRate is the estimated total funding drag over the planned hold,
+// expressed as a fraction of entry notional (not a per-8h rate).
 struct RangeGridCostModel {
     double entryFeeRate = 0.0;
     double exitFeeRate = 0.0;
@@ -167,6 +169,9 @@ inline RangeGridLevelAssessment assessRangeGridLevel(
 }
 
 
+// Initial conservative plan: lower-half bids target the opposite range edge;
+// upper-half offers target the opposite edge. Stops sit beyond the invalidated
+// edge. This is a range-swing grid candidate, not a same-cell scalp grid.
 struct RangeGridPlanConfig {
     std::size_t intervals = 8;
     double stopBufferAtr = 0.25;
