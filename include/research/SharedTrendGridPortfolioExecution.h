@@ -139,11 +139,17 @@ public:
                 return fail("invalid_shared_regime_schedule");
         }
         for (std::size_t i = 0; i < funding.size(); ++i) {
-            if (funding[i].timestampMs < minuteBars.candles.front().openTimeMs ||
+            const auto it = std::lower_bound(minuteBars.candles.begin(),
+                minuteBars.candles.end(), funding[i].timestampMs,
+                [](const market::Candle& candle, std::int64_t timestamp) {
+                    return candle.openTimeMs < timestamp;
+                });
+            if (it == minuteBars.candles.end() ||
+                it->openTimeMs != funding[i].timestampMs ||
                 !finitePositive(funding[i].markPrice) ||
                 !std::isfinite(funding[i].fundingRate) ||
                 (i && funding[i].timestampMs <= funding[i - 1].timestampMs))
-                return fail("invalid_shared_funding_schedule");
+                return fail("invalid_or_unaligned_shared_funding_schedule");
         }
 
         struct Position {
