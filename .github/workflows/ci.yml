@@ -204,13 +204,25 @@ jobs:
           unzip -q /tmp/g1-three-year.zip -d /tmp/g1-three-year
           test -s /tmp/g1-three-year/data/historical/binance_um/BTCUSDT/G1_matrix_trades.csv
 
-      - name: Generate G1 viewer using the committed 15m candle cache
+      - name: Build multi-timeframe candles from committed 1m archives
         run: |
           set -euo pipefail
-          test -s data/historical/binance_um/BTCUSDT/BTCUSDT_15m.csv
+          python3 scripts/prepare_btcusdt_history.py
+          for interval in 5m 15m 30m 1h 4h 1d; do
+            test -s "data/historical/binance_um/BTCUSDT/BTCUSDT_${interval}.csv"
+          done
+
+      - name: Generate G1 multi-timeframe viewer (reuse existing ledger)
+        run: |
+          set -euo pipefail
           mkdir -p reports/trade-viewers
           python3 scripts/generate_trade_visualizer.py \
+            --candles data/historical/binance_um/BTCUSDT/BTCUSDT_5m.csv \
             --candles data/historical/binance_um/BTCUSDT/BTCUSDT_15m.csv \
+            --candles data/historical/binance_um/BTCUSDT/BTCUSDT_30m.csv \
+            --candles data/historical/binance_um/BTCUSDT/BTCUSDT_1h.csv \
+            --candles data/historical/binance_um/BTCUSDT/BTCUSDT_4h.csv \
+            --candles data/historical/binance_um/BTCUSDT/BTCUSDT_1d.csv \
             --trades /tmp/g1-three-year/data/historical/binance_um/BTCUSDT/G1_matrix_trades.csv \
             --output reports/trade-viewers/G1_matrix.html
 
