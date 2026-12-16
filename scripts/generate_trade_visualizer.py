@@ -16,7 +16,7 @@ def read_candles(path):
             raise ValueError("Expected a 15m candle file")
         for n,line in enumerate(f,3):
             if not line.strip(): continue
-            v=line.rstrip("\\r\\n").split(",")
+            v=line.rstrip("\r\n").split(",")
             if len(v)<7: raise ValueError(f"Invalid candle row {n}")
             c={"time":int(v[0])//1000,"open":float(v[2]),"high":float(v[3]),"low":float(v[4]),"close":float(v[5]),"volume":float(v[6])}
             if not all(math.isfinite(c[k]) for k in ("open","high","low","close","volume")): raise ValueError(f"Non-finite candle row {n}")
@@ -70,6 +70,7 @@ input,select,button{background:#0b1423;border:1px solid #30435e;color:var(--text
 <script>
 const CANDLES=__CANDLES__,TRADES=__TRADES__;
 const money=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));
 const date=ms=>new Date(ms).toISOString().replace('T',' ').slice(0,16)+' UTC';
 const el=id=>document.getElementById(id), chartBox=el('chart');
 const chart=LightweightCharts.createChart(chartBox,{width:chartBox.clientWidth,height:570,layout:{background:{color:'#111c2e'},textColor:'#b9c8dc'},grid:{vertLines:{color:'#1d2b40'},horzLines:{color:'#1d2b40'}},timeScale:{timeVisible:true,borderColor:'#2b3d55'},rightPriceScale:{borderColor:'#2b3d55'}});
@@ -83,10 +84,10 @@ series.setMarkers([{time:t.entry_time_ms/1000,position:t.side==='long'?'belowBar
 setRange(t,false);el('status').textContent=t.group+' · #'+t.position_id+' · '+t.exit_reason;
 document.querySelectorAll('.trade').forEach(x=>x.classList.toggle('active',x.dataset.key===t.position_id+'|'+t.group));
 const fields=[['模块',t.sleeve],['方向',t.side],['入场时间',date(t.entry_time_ms)],['平仓时间',date(t.exit_time_ms)],['入场价格',money(t.entry_price)],['平仓价格',money(t.exit_price)],['初始止损',t.initial_stop_price?money(t.initial_stop_price):'—'],['净盈亏',money(t.net_pnl_usdt)+' USDT'],['退出原因',t.exit_reason],['回测组',t.group]];
-el('details').innerHTML=fields.map(x=>'<div class="detail"><span>'+x[0]+'</span><b>'+String(x[1])+'</b></div>').join('');
+el('details').innerHTML=fields.map(x=>'<div class="detail"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
 }
 function filtered(){const q=el('q').value.toLowerCase(),s=el('sleeve').value,d=el('side').value,r=el('result').value;return TRADES.filter(t=>(!q||(t.position_id+' '+t.group).toLowerCase().includes(q))&&(!s||t.sleeve===s)&&(!d||t.side===d)&&(!r||(r==='win'?t.net_pnl_usdt>0:t.net_pnl_usdt<=0)))}
-function render(){const rows=filtered();el('tradeList').innerHTML=rows.map(t=>'<div class="trade" data-key="'+t.position_id+'|'+t.group+'"><div><b>#'+t.position_id+' · '+t.side.toUpperCase()+'</b><div class="meta">'+t.sleeve+' · '+t.group+' · '+date(t.entry_time_ms)+'</div></div><b class="'+(t.net_pnl_usdt>=0?'positive':'negative')+'">'+(t.net_pnl_usdt>=0?'+':'')+money(t.net_pnl_usdt)+'</b><div class="meta">'+t.exit_reason+'</div><div class="meta">'+date(t.exit_time_ms)+'</div></div>').join('')||'<div class="meta" style="padding:20px">没有符合条件的交割单</div>';
+function render(){const rows=filtered();el('tradeList').innerHTML=rows.map(t=>'<div class="trade" data-key="'+esc(t.position_id)+'|'+esc(t.group)+'"><div><b>#'+esc(t.position_id)+' · '+esc(t.side.toUpperCase())+'</b><div class="meta">'+esc(t.sleeve)+' · '+esc(t.group)+' · '+date(t.entry_time_ms)+'</div></div><b class="'+(t.net_pnl_usdt>=0?'positive':'negative')+'">'+(t.net_pnl_usdt>=0?'+':'')+money(t.net_pnl_usdt)+'</b><div class="meta">'+t.exit_reason+'</div><div class="meta">'+date(t.exit_time_ms)+'</div></div>').join('')||'<div class="meta" style="padding:20px">没有符合条件的交割单</div>';
 document.querySelectorAll('.trade').forEach(x=>x.addEventListener('click',()=>{const p=x.dataset.key.split('|');const t=TRADES.find(z=>z.position_id===p[0]&&z.group===p[1]);if(t)selectTrade(t)}))}
 const total=TRADES.reduce((a,t)=>a+t.net_pnl_usdt,0),wins=TRADES.filter(t=>t.net_pnl_usdt>0).length;
 el('count').textContent=TRADES.length.toLocaleString();el('pnl').textContent=money(total);el('pnl').className=total>=0?'positive':'negative';el('win').textContent=TRADES.length?(100*wins/TRADES.length).toFixed(2)+'%':'—';el('avg').textContent=TRADES.length?money(total/TRADES.length):'—';el('datasetInfo').textContent=CANDLES.length.toLocaleString()+' 根K线 · '+TRADES.length.toLocaleString()+' 笔交割单';
