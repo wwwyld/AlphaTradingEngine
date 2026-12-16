@@ -2,9 +2,14 @@ name: C++ CI
 
 on:
   push:
-    branches: [ main, feat/market-regime-transition-v1 ]
+    branches:
+      - main
+      - feat/market-regime-transition-v1
+      - feat/shared-trend-grid-portfolio-contract
   pull_request:
-    branches: [ main ]
+    branches:
+      - main
+      - feat/market-regime-transition-v1
 
 jobs:
   build-and-test:
