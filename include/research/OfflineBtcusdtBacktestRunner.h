@@ -928,6 +928,35 @@ public:
             return 49;
         }
 
+        // Conditional experiment: only defer the Downtrend -> Range exit when
+        // the same closed-H1 snapshot still has directional efficiency >= 0.25.
+        // 0.25 is the classifier's existing rangeEfficiencyMax boundary; it is
+        // fixed ex ante and does not use OOS trade outcomes for tuning.
+        RegimeWalkForwardConfig group7DownToRangeEfficiencyGateConfig;
+        group7DownToRangeEfficiencyGateConfig.base = noRangeMeanReversionConfig;
+        group7DownToRangeEfficiencyGateConfig.base.portfolio.downtrendToRangeExitDelayBars = 4;
+        group7DownToRangeEfficiencyGateConfig.base.portfolio.downtrendToRangeDelayMinEfficiency = 0.25;
+        group7DownToRangeEfficiencyGateConfig.fixedCandidateByFold = group7LockedCandidates;
+        const auto group7DownToRangeEfficiencyGate = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, group7DownToRangeEfficiencyGateConfig);
+        if (!group7DownToRangeEfficiencyGate.valid) {
+            std::cerr << "[FAIL] Group-7 conditional downtrend-to-range WFO failed: "
+                      << group7DownToRangeEfficiencyGate.error << "\\n";
+            return 51;
+        }
+        RegimeWalkForwardConfig group11DownToRangeEfficiencyGateConfig;
+        group11DownToRangeEfficiencyGateConfig.base = greedDowntrendPullbackConfig;
+        group11DownToRangeEfficiencyGateConfig.base.portfolio.downtrendToRangeExitDelayBars = 4;
+        group11DownToRangeEfficiencyGateConfig.base.portfolio.downtrendToRangeDelayMinEfficiency = 0.25;
+        group11DownToRangeEfficiencyGateConfig.fixedCandidateByFold = group11LockedCandidates;
+        const auto group11DownToRangeEfficiencyGate = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, group11DownToRangeEfficiencyGateConfig);
+        if (!group11DownToRangeEfficiencyGate.valid) {
+            std::cerr << "[FAIL] Group-11 conditional downtrend-to-range WFO failed: "
+                      << group11DownToRangeEfficiencyGate.error << "\\n";
+            return 52;
+        }
+
         RegimeWalkForwardConfig greedCostStress15WalkConfig;
         greedCostStress15WalkConfig.base = greedCostStress15Config;
         const auto greedCostStress15WalkForward = RegimeWalkForwardBacktest{}.run(
@@ -1041,7 +1070,19 @@ public:
                 "group11_down_to_range_1h", group11DownToRange1h, m15) ||
             !writeWalkForwardTradeLedger(
                 (std::filesystem::path("reports") / "group11_down_to_range_2h_walk_forward_trades.csv").string(),
-                "group11_down_to_range_2h", group11DownToRange2h, m15)) {
+                "group11_down_to_range_2h", group11DownToRange2h, m15) ||
+            !writeWalkForwardLedger(
+                (std::filesystem::path("reports") / "group7_down_to_range_efficiency_gate_folds.csv").string(),
+                "group7_down_to_range_efficiency_gate", group7DownToRangeEfficiencyGate, m15) ||
+            !writeWalkForwardLedger(
+                (std::filesystem::path("reports") / "group11_down_to_range_efficiency_gate_folds.csv").string(),
+                "group11_down_to_range_efficiency_gate", group11DownToRangeEfficiencyGate, m15) ||
+            !writeWalkForwardTradeLedger(
+                (std::filesystem::path("reports") / "group7_down_to_range_efficiency_gate_trades.csv").string(),
+                "group7_down_to_range_efficiency_gate", group7DownToRangeEfficiencyGate, m15) ||
+            !writeWalkForwardTradeLedger(
+                (std::filesystem::path("reports") / "group11_down_to_range_efficiency_gate_trades.csv").string(),
+                "group11_down_to_range_efficiency_gate", group11DownToRangeEfficiencyGate, m15)) {
             std::cerr << "[FAIL] unable to write targeted downtrend-to-range ledgers\\n";
             return 50;
         }
@@ -1109,6 +1150,8 @@ public:
         printDelaySummary("group7_down_to_range_2h", group7DownToRange2h);
         printDelaySummary("group11_down_to_range_1h", group11DownToRange1h);
         printDelaySummary("group11_down_to_range_2h", group11DownToRange2h);
+        printDelaySummary("group7_down_to_range_efficiency_gate", group7DownToRangeEfficiencyGate);
+        printDelaySummary("group11_down_to_range_efficiency_gate", group11DownToRangeEfficiencyGate);
 
         std::cout << "trade_ledger_group1_rows: " << baseline.portfolio.ledger.size() << "\n"
                   << "trade_ledger_group2_rows: " << matrixOnly.portfolio.ledger.size() << "\n"
