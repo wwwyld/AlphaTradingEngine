@@ -18,6 +18,8 @@ struct RangeMeanReversionConfig {
     std::size_t stopLookback = 8;
     double atrStopBuffer = 0.25;
     double minimumRewardRisk = 2.5;
+    // Research ablation: require the signal candle body to confirm reversal direction.
+    bool requireDirectionalCandleConfirmation = false;
 };
 
 class RangeMeanReversionStrategy {
