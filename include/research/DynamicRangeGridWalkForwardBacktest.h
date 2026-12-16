@@ -217,8 +217,12 @@ public:
             simulationConfig.initialEquity = equity;
             const auto simulated = DynamicRangeGridSimulator{}.run(
                 minuteOos, schedule, foldFunding, simulationConfig);
-            if (!simulated.valid)
-                return fail("dynamic_grid_oos_simulation_failed");
+            if (!simulated.valid) {
+                out.valid = false;
+                out.error = "dynamic_grid_oos_simulation_failed_fold_" +
+                    std::to_string(out.ledger.size() + 1) + ":" + simulated.error;
+                return out;
+            }
 
             DynamicRangeGridWalkForwardFold fold;
             fold.testStart = regimeFold.testStart;
