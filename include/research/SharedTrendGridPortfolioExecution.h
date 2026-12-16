@@ -203,14 +203,19 @@ public:
             out.grossPnl += gross; out.totalFees += exitFee;
             if (unwind) ++out.regimeUnwinds;
             SharedPortfolioLedgerEvent event;
-            event.timestampMs = minuteBars.candles[barIndex].openTimeMs;
+            event.timestampMs = std::string(reason) == "end_of_data"
+                ? minuteBars.candles[barIndex].closeTimeMs
+                : minuteBars.candles[barIndex].openTimeMs;
             event.type = SharedPortfolioEventType::PositionClosed;
             event.sleeve = p.account.sleeve; event.positionId = p.account.positionId;
             event.price = exit; event.quantity = p.account.quantity;
             event.fee = exitFee; event.funding = p.fundingPaid;
             event.realizedPnl = gross; event.reason = reason;
             p.account.quantity = 0.0;
-            refreshAccount(minuteBars.candles[barIndex].close);
+            const double eventMark = std::string(reason) == "end_of_data"
+                ? minuteBars.candles[barIndex].close
+                : minuteBars.candles[barIndex].open;
+            refreshAccount(eventMark);
             return emit(std::move(event));
         };
 
@@ -372,7 +377,7 @@ public:
                 out.totalFees += p.entryFee;
                 positions.push_back(p); ++out.acceptedEntries;
                 pendingOrder.active = false;
-                refreshAccount(bar.close);
+                refreshAccount(fill);
                 SharedPortfolioLedgerEvent e;
                 e.timestampMs = bar.openTimeMs; e.type = SharedPortfolioEventType::PositionOpened;
                 e.sleeve = o.sleeve; e.orderId = o.orderId;
