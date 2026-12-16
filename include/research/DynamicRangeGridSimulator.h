@@ -79,6 +79,10 @@ public:
         };
         RangeGridPlanLifecycle lifecycle;
         std::vector<Position> positions;
+        double equity = config.initialEquity;
+        const double slip = config.slippageBps / 10000.0;
+        std::size_t scheduleIndex = 0, fundingIndex = 0;
+        bool rangeActive = false;
         auto logLifecycle = [&](const RangeGridPlanLifecycle::UpdateResult& update,
                                 std::size_t bar) {
             for (const auto& event : update.events) {
