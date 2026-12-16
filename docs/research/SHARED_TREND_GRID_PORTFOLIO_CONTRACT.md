@@ -113,6 +113,7 @@ The G2 input is an internally calculated sentiment proxy, not a claim to reprodu
 
 - The committed 1m ZIP archives are the source of truth. Run `bash scripts/materialize_btcusdt_1m_cache.sh` to verify each SHA-256 checksum, materialize the local 1m cache and derive daily sentiment factors from OHLCV, taker-buy volume and funding history. This step performs no network download.
 - Run `binance_trader --shared-portfolio-tournament --start-ms=1701388800000 --cache-dir=data/historical/binance_um/BTCUSDT` to execute the paired G0/G1/G2 tournament from local files only.
+- For the committed archive window, `1701388800000` is 2023-12-01 00:00 UTC; the harness reserves the first six months for causal warm-up and evaluates the next 30 fixed 30-day OOS segments.
 - The runner writes one trade ledger and one segment summary CSV for each group.
 - Gate A: current C++ build and deterministic tests compile and pass.
 - Gate B: offline materialization passes row-count, 1m continuity and archive checksum validation.
