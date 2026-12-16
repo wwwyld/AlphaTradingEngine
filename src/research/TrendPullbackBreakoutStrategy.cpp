@@ -47,6 +47,9 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
         config_.trendFastEma == 0 || config_.trendSlowEma <= config_.trendFastEma ||
         config_.pullbackEma == 0 || config_.atrPeriod == 0 ||
         config_.pullbackLookback == 0 || config_.breakoutLookback == 0 ||
+        config_.breakoutRetestMaxWaitBars == 0 ||
+        !std::isfinite(config_.breakoutRetestToleranceAtr) ||
+        config_.breakoutRetestToleranceAtr <= 0.0 ||
         config_.atrStopMultiplier <= 0.0 || config_.rewardRisk <= 0.0 ||
         config_.minAtrPercent < 0.0) return signals;
 
@@ -57,6 +60,9 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
     const auto m15Ema = ema(m15.candles, config_.pullbackEma);
     const auto m15Atr = atr(m15.candles, config_.atrPeriod);
     std::size_t p1 = 0, p4 = 0;
+
+    struct PendingRetest { bool active = false; bool touched = false; std::size_t breakoutBar = 0; double level = 0.0; };
+    PendingRetest pendingLong, pendingShort;
 
     for (std::size_t i = 0; i < m15.candles.size(); ++i) {
         const auto& bar = m15.candles[i];
@@ -91,12 +97,49 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
         const bool bearish = h1Fast[p1] < h1Slow[p1] && h4Fast[p4] < h4Slow[p4];
         const bool useBreakout = config_.entryMode == TrendEntryMode::BreakoutOnly;
         const bool usePullback = config_.entryMode == TrendEntryMode::PullbackOnly;
-        const bool longSetup = useBreakout ? bar.close > priorHigh
+        const bool confirmedRetest = config_.entryMode == TrendEntryMode::ConfirmedBreakoutPullback;
+        bool confirmedLong = false, confirmedShort = false;
+        if (confirmedRetest) {
+            const double tolerance = config_.breakoutRetestToleranceAtr * m15Atr[i];
+            if (pendingLong.active) {
+                if (i - pendingLong.breakoutBar > config_.breakoutRetestMaxWaitBars ||
+                    bar.close < pendingLong.level - tolerance) pendingLong = PendingRetest{};
+                else {
+                    if (i > pendingLong.breakoutBar && bar.low <= pendingLong.level + tolerance &&
+                        bar.low >= pendingLong.level - tolerance) pendingLong.touched = true;
+                    if (pendingLong.touched && i > pendingLong.breakoutBar &&
+                        bar.close > m15.candles[i - 1].high) {
+                        confirmedLong = true;
+                        pendingLong = PendingRetest{};
+                    }
+                }
+            }
+            if (pendingShort.active) {
+                if (i - pendingShort.breakoutBar > config_.breakoutRetestMaxWaitBars ||
+                    bar.close > pendingShort.level + tolerance) pendingShort = PendingRetest{};
+                else {
+                    if (i > pendingShort.breakoutBar && bar.high >= pendingShort.level - tolerance &&
+                        bar.high <= pendingShort.level + tolerance) pendingShort.touched = true;
+                    if (pendingShort.touched && i > pendingShort.breakoutBar &&
+                        bar.close < m15.candles[i - 1].low) {
+                        confirmedShort = true;
+                        pendingShort = PendingRetest{};
+                    }
+                }
+            }
+            if (!pendingLong.active && bullish && bar.close > priorHigh) {
+                pendingLong = {true, false, i, priorHigh};
+            }
+            if (!pendingShort.active && bearish && bar.close < priorLow) {
+                pendingShort = {true, false, i, priorLow};
+            }
+        }
+        const bool longSetup = confirmedRetest ? confirmedLong : (useBreakout ? bar.close > priorHigh
             : usePullback ? (recentLongPullback && bar.close > m15Ema[i])
-                          : (recentLongPullback && bar.close > priorHigh);
-        const bool shortSetup = useBreakout ? bar.close < priorLow
+                          : (recentLongPullback && bar.close > priorHigh));
+        const bool shortSetup = confirmedRetest ? confirmedShort : (useBreakout ? bar.close < priorLow
             : usePullback ? (recentShortPullback && bar.close < m15Ema[i])
-                          : (recentShortPullback && bar.close < priorLow);
+                          : (recentShortPullback && bar.close < priorLow));
         if (bullish && longSetup) {
             const double stop = std::min(swingLow, bar.close - config_.atrStopMultiplier * m15Atr[i]);
             const double risk = bar.close - stop;
