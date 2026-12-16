@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -27,6 +28,7 @@ struct SharedPortfolioEntryOrder {
     double targetPrice = 0.0;
     // Grid orders are automatically cancelled when the closed regime is not Range.
     bool rangeOnly = false;
+    std::size_t expiryBar = std::numeric_limits<std::size_t>::max();
 };
 
 struct SharedPortfolioRegimePoint {
@@ -120,6 +122,8 @@ public:
                 o.kind == SharedPortfolioOrderKind::MarketAtOpen ||
                 o.kind == SharedPortfolioOrderKind::Limit;
             if (o.orderId == 0 || o.activationBar >= n ||
+                (o.expiryBar != std::numeric_limits<std::size_t>::max() &&
+                 (o.expiryBar < o.activationBar || o.expiryBar >= n)) ||
                 !validSleeve || !validSide || !validKind ||
                 !finitePositive(o.requestedQuantity) ||
                 !finitePositive(o.stopPrice) ||
@@ -245,6 +249,19 @@ public:
         std::uint64_t nextPositionId = 1;
         for (std::size_t barIndex = 0; barIndex < n; ++barIndex) {
             const auto& bar = minuteBars.candles[barIndex];
+            // A new H1 grid plan supersedes old resting grid orders. Expiry is
+            // inclusive at the revision's actionable 1m open.
+            for (auto& p : pending) {
+                if (!p.active || p.order.expiryBar > barIndex) continue;
+                p.active = false; ++out.cancelledOrders;
+                SharedPortfolioLedgerEvent e;
+                e.timestampMs = bar.openTimeMs;
+                e.type = SharedPortfolioEventType::OrderCancelled;
+                e.sleeve = p.order.sleeve; e.orderId = p.order.orderId;
+                e.reason = "grid_plan_revision_or_order_expiry";
+                refreshAccount(bar.open);
+                if (!emit(std::move(e))) return fail("shared_ledger_append_failed");
+            }
             while (fundingCursor < funding.size() &&
                    funding[fundingCursor].timestampMs <= bar.openTimeMs) {
                 const auto& f = funding[fundingCursor++];
