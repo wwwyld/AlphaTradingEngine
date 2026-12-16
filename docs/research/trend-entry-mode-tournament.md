@@ -32,3 +32,12 @@ Trade ledgers retain side and exit reason so long/short and stop/target/handoff 
 ## Decision gate
 
 No entry mode becomes the new default solely because it wins this single historical window. Require positive net expectancy after costs, acceptable drawdown, stability across OOS folds and both market directions, and a separate stop-distance/position-risk audit before proposing a production change.
+
+## Direction-specific follow-up (G11-G12)
+
+The first tournament showed material direction asymmetry: breakout-only produced a positive short trend sleeve but a negative long trend sleeve. The follow-up keeps both directions active while changing only the entry-mode assignment by direction:
+
+- G11: long = PullbackOnly; short = BreakoutOnly.
+- G12: long = BreakoutOnly; short = PullbackOnly.
+
+Both groups retain the same matrix allowEntry/risk gates, regime stream, execution model, grid, fees, slippage, funding and risk limits. This is a diagnostic comparison, not permission to disable either direction or deploy a strategy based on one historical window.
