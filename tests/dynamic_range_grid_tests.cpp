@@ -1,6 +1,7 @@
 #include "research/DynamicRangeGrid.h"
 #include "research/RangeGridSimulator.h"
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 
