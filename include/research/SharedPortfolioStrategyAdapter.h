@@ -64,6 +64,23 @@ public:
         };
 
         std::uint64_t nextOrderId = 1;
+        // When replaying an OOS slice, seed the account with the latest regime
+        // known before its first minute open. Older warm-up decisions must not
+        // collapse onto bar zero and create conflicting regime events.
+        const auto firstUnclosed = std::lower_bound(
+            m15.candles.begin(), m15.candles.end(),
+            minuteBars.candles.front().openTimeMs,
+            [](const market::Candle& candle, std::int64_t time) {
+                return candle.closeTimeMs < time;
+            });
+        const std::size_t firstUnclosedIndex = static_cast<std::size_t>(
+            firstUnclosed - m15.candles.begin());
+        const bool hasPriorClosed = firstUnclosedIndex > 0;
+        const std::size_t latestPriorClosed = hasPriorClosed
+            ? firstUnclosedIndex - 1 : 0;
+        if (hasPriorClosed)
+            out.regimes.push_back({0, regimes15[latestPriorClosed]});
+
         for (const auto& revision : gridSchedule) {
             if (revision.executionBarIndex >= minuteBars.candles.size() ||
                 revision.executionTimeMs !=
@@ -76,7 +93,9 @@ public:
                 out.regimes.push_back({revision.executionBarIndex, market::Regime::Range});
             }
         }
-        for (std::size_t i = 0; i < m15.candles.size(); ++i) {
+        const std::size_t firstSignalIndex = hasPriorClosed
+            ? latestPriorClosed : firstUnclosedIndex;
+        for (std::size_t i = firstSignalIndex; i < m15.candles.size(); ++i) {
             const auto actionable = nextMinuteOpen(m15.candles[i].closeTimeMs + 1);
             if (actionable == minuteBars.candles.end()) continue;
             const auto executionBar = static_cast<std::size_t>(
