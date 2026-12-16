@@ -10,12 +10,14 @@ on:
       - research/trend-direction-repair
       - research/trend-entry-mode-tournament
       - research/trend-trade-signal-attribution
+      - feat/backtest-trade-visualizer
   pull_request:
     branches:
       - main
       - feat/market-regime-transition-v1
       - feat/shared-trend-grid-portfolio-contract
       - research/trend-entry-mode-tournament
+      - research/trend-trade-signal-attribution
 
 jobs:
   build-and-test:
@@ -39,6 +41,8 @@ jobs:
         run: cmake --build build --parallel 2
       - name: Test
         run: ctest --test-dir build --output-on-failure
+      - name: Test trade visualizer
+        run: python3 -m unittest discover -s tests -p 'test_trade_visualizer.py' -v
 
   historical-backtest-once:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[run-historical-backtest]')
@@ -124,6 +128,21 @@ jobs:
             --start-ms=1701388800000 \
             --cache-dir=data/historical/binance_um/BTCUSDT \
             2>&1 | tee reports/shared-portfolio-tournament.txt
+      - name: Generate interactive trade viewers
+        run: |
+          set -euo pipefail
+          CANDLES=data/historical/binance_um/BTCUSDT/BTCUSDT_15m.csv
+          test -s "$CANDLES"
+          mkdir -p reports/trade-viewers
+          found=0
+          for ledger in data/historical/binance_um/BTCUSDT/*_trades.csv; do
+            [ -s "$ledger" ] || continue
+            group="$(basename "$ledger" _trades.csv)"
+            python3 scripts/generate_trade_visualizer.py --candles "$CANDLES" --trades "$ledger" --output "reports/trade-viewers/${group}.html"
+            found=1
+          done
+          test "$found" -eq 1
+
       - name: Upload shared tournament reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -131,6 +150,7 @@ jobs:
           name: shared-portfolio-tournament
           path: |
             reports/shared-portfolio-tournament.txt
+            reports/trade-viewers/*.html
             data/historical/binance_um/BTCUSDT/G0_no_matrix_trades.csv
             data/historical/binance_um/BTCUSDT/G0_no_matrix_folds.csv
             data/historical/binance_um/BTCUSDT/G1_matrix_trades.csv
