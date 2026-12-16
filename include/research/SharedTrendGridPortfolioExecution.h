@@ -62,6 +62,9 @@ struct SharedPortfolioExecutionTrade {
     double entryPrice = 0.0;
     double exitPrice = 0.0;
     double grossPnl = 0.0;
+    double entrySlippage = 0.0;
+    double exitSlippage = 0.0;
+    double totalSlippage = 0.0;
     double fees = 0.0;
     double funding = 0.0;
     double netPnl = 0.0;
@@ -74,6 +77,7 @@ struct SharedPortfolioExecutionResult {
     double initialEquity = 0.0;
     double finalEquity = 0.0;
     double totalFees = 0.0;
+    double totalSlippage = 0.0;
     double totalFunding = 0.0;
     double grossPnl = 0.0;
     double netPnl = 0.0;
@@ -179,7 +183,7 @@ public:
             std::size_t entryBar = 0;
             market::Regime entryRegime = market::Regime::Unknown;
             double entryPrice = 0.0, stop = 0.0, target = 0.0;
-            double entryFee = 0.0, fundingPaid = 0.0;
+            double entryFee = 0.0, entrySlippage = 0.0, fundingPaid = 0.0;
         };
         struct Pending { SharedPortfolioEntryOrder order; bool active = true; };
         std::vector<Position> positions;
@@ -215,7 +219,7 @@ public:
                                  const char* reason, bool unwind) {
             const double direction = p.account.side == SharedPortfolioSide::Long ? 1.0 : -1.0;
             const double exit = rawPrice * (direction > 0.0 ? 1.0 - slip : 1.0 + slip);
-            const double exitFee = p.account.quantity * exit * config.takerFeeRate;
+            const double exitSlippage = p.account.quantity * std::abs(exit - rawPrice);\n            const double exitFee = p.account.quantity * exit * config.takerFeeRate;
             const double gross = direction * p.account.quantity * (exit - p.entryPrice);
             account.realizedEquity += gross - exitFee;
             const double fees = p.entryFee + exitFee;
@@ -224,11 +228,11 @@ public:
             trade.sleeve = p.account.sleeve; trade.side = p.account.side;
             trade.entryBar = p.entryBar; trade.exitBar = barIndex;
             trade.quantity = p.account.quantity; trade.entryPrice = p.entryPrice;
-            trade.exitPrice = exit; trade.grossPnl = gross; trade.fees = fees;
+            trade.exitPrice = exit; trade.grossPnl = gross;\n            trade.entrySlippage = p.entrySlippage;\n            trade.exitSlippage = exitSlippage;\n            trade.totalSlippage = p.entrySlippage + exitSlippage;\n            trade.fees = fees;
             trade.funding = p.fundingPaid;
             trade.netPnl = gross - fees + p.fundingPaid;
             trade.exitReason = reason; out.trades.push_back(trade);
-            out.grossPnl += gross; out.totalFees += exitFee;
+            out.grossPnl += gross; out.totalFees += exitFee;\n            out.totalSlippage += trade.totalSlippage;
             if (unwind) ++out.regimeUnwinds;
             SharedPortfolioLedgerEvent event;
             event.timestampMs = std::string(reason) == "end_of_data"
@@ -447,7 +451,7 @@ public:
                 p.account.grossNotional = assessment.candidateNotional;
                 p.sourceOrderId = o.orderId; p.entryBar = barIndex;
                 p.entryRegime = currentRegime;
-                p.entryPrice = fill; p.stop = o.stopPrice; p.target = o.targetPrice;
+                p.entryPrice = fill; p.stop = o.stopPrice; p.target = o.targetPrice;\n                p.entrySlippage = assessment.approvedQuantity * std::abs(fill - rawEntry);
                 p.entryFee = assessment.candidateNotional * config.takerFeeRate;
                 account.realizedEquity -= p.entryFee;
                 out.totalFees += p.entryFee;
