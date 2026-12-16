@@ -103,9 +103,12 @@ int main() {
         bars(), {malformedOrder}, regimes, {}, cfg);
     if (badOrder.valid) return 5;
 
-    const auto unalignedFunding = research::SharedTrendGridPortfolioExecution{}.run(
+    const auto intraMinuteFunding = research::SharedTrendGridPortfolioExecution{}.run(
         bars(), {}, {}, {{30000, 100.0, 0.0001}}, cfg);
-    if (unalignedFunding.valid) return 6;
+    if (!intraMinuteFunding.valid) return 6;
+    const auto fundingBeforeExecution = research::SharedTrendGridPortfolioExecution{}.run(
+        bars(), {}, {}, {{-30000, 100.0, 0.0001}}, cfg);
+    if (fundingBeforeExecution.valid) return 8;
 
     std::cout << "shared trend-grid execution tests passed\n";
     return 0;
