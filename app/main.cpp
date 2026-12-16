@@ -239,7 +239,7 @@ int main(int argc, char** argv)
 
     if (historicalBacktest) {
         if (startTimeMs <= 0) {
-            std::cerr << "usage: binance_trader --backtest-btcusdt --start-ms=UNIX_MS "
+            std::cerr << "usage: binance_trader (--backtest-btcusdt|--shared-portfolio-tournament) --start-ms=UNIX_MS "
                       << "[--end-ms=UNIX_MS] [--cache-dir=PATH]\n";
             return 2;
         }
