@@ -4,6 +4,7 @@
 #include "market/MarketRegime.h"
 #include "research/SharedPortfolioAccount.h"
 #include "research/SharedPortfolioRiskBudget.h"
+#include "risk/PositionProfitManager.h"
 
 #include <algorithm>
 #include <cmath>
@@ -72,6 +73,9 @@ struct SharedPortfolioExecutionConfig {
     double takerFeeRate = 0.0005;
     double slippageBps = 2.0;
     bool unwindGridOnRangeExit = true;
+    // Research-only comparison switch. Disabled preserves the original executor behavior.
+    bool enableTrailingProfitProtection = false;
+    risk::PositionProfitConfig positionProfitConfig{};
 };
 
 struct SharedPortfolioExecutionTrade {
@@ -93,6 +97,8 @@ struct SharedPortfolioExecutionTrade {
     double netPnl = 0.0;
     double initialStopPrice = 0.0;
     double initialRiskUsdt = 0.0;
+    bool trailingProfitActivated = false;
+    double trailingStopPriceAtExit = 0.0;
     double maePrice = 0.0;
     double mfePrice = 0.0;
     double maeR = 0.0;
@@ -219,6 +225,8 @@ public:
             double entryPrice = 0.0, stop = 0.0, target = 0.0;
             double entryFee = 0.0, entrySlippage = 0.0, fundingPaid = 0.0;
             double initialRiskUsdt = 0.0;
+            double trailingStop = 0.0;
+            risk::PositionProfitManager profitManager;
             double maxAdversePrice = 0.0, maxFavorablePrice = 0.0;
             SharedPortfolioSignalFeatures signalFeatures;
         };
@@ -275,6 +283,8 @@ public:
             trade.netPnl = gross - fees + p.fundingPaid;
             trade.initialStopPrice = p.stop;
             trade.initialRiskUsdt = p.initialRiskUsdt;
+            trade.trailingProfitActivated = p.profitManager.checkpoint().trailingActive;
+            trade.trailingStopPriceAtExit = p.trailingStop;
             trade.signalFeatures = p.signalFeatures;
             trade.maePrice = p.maxAdversePrice;
             trade.mfePrice = p.maxFavorablePrice;
@@ -284,16 +294,18 @@ public:
                 trade.mfeR = trade.mfePrice / initialStopDistance;
             }
             const std::string exitReason(reason);
+            const bool trailingExit = exitReason == "trailing_profit_stop";
             const bool stopExit = exitReason == "stop_loss" ||
                 exitReason == "both_barriers_stop_first" ||
                 exitReason == "entry_bar_stop" ||
-                exitReason == "entry_bar_both_stop_first";
+                exitReason == "entry_bar_both_stop_first" || trailingExit;
             if (stopExit) {
-                // rawPrice captures the market gap beyond the stop. Execution
+                // rawPrice captures the market gap beyond the active stop. Execution
                 // slippage is tracked separately in trade.exitSlippage.
+                const double effectiveStop = trailingExit ? p.trailingStop : p.stop;
                 const double adverseBeyondStop = p.account.side == SharedPortfolioSide::Long
-                    ? std::max(0.0, p.stop - rawPrice)
-                    : std::max(0.0, rawPrice - p.stop);
+                    ? std::max(0.0, effectiveStop - rawPrice)
+                    : std::max(0.0, rawPrice - effectiveStop);
                 trade.stopGapLossUsdt = adverseBeyondStop * p.account.quantity;
             }
             trade.exitReason = reason; out.trades.push_back(trade);
@@ -406,18 +418,29 @@ public:
                 const bool stopHit = isLong
                     ? (bar.open <= p.stop || bar.low <= p.stop)
                     : (bar.open >= p.stop || bar.high >= p.stop);
-                const bool targetHit = p.target > 0.0 && (isLong
+                const bool trailingActive = config.enableTrailingProfitProtection &&
+                    p.profitManager.checkpoint().trailingActive && p.trailingStop > 0.0;
+                const bool trailingStopHit = trailingActive && (isLong
+                    ? (bar.open <= p.trailingStop || bar.low <= p.trailingStop)
+                    : (bar.open >= p.trailingStop || bar.high >= p.trailingStop));
+                // In trailing mode the fixed target is disabled: the position is
+                // allowed to run until the trailing protection or initial risk stop exits.
+                const bool targetHit = !config.enableTrailingProfitProtection &&
+                    p.target > 0.0 && (isLong
                     ? (bar.open >= p.target || bar.high >= p.target)
                     : (bar.open <= p.target || bar.low <= p.target));
-                if (stopHit || targetHit) {
-                    const double raw = stopHit
-                        ? (isLong ? (bar.open <= p.stop ? bar.open : p.stop)
-                                  : (bar.open >= p.stop ? bar.open : p.stop))
+                if (stopHit || trailingStopHit || targetHit) {
+                    const bool useTrailingStop = trailingStopHit;
+                    const double activeStop = useTrailingStop ? p.trailingStop : p.stop;
+                    const double raw = (stopHit || useTrailingStop)
+                        ? (isLong ? (bar.open <= activeStop ? bar.open : activeStop)
+                                  : (bar.open >= activeStop ? bar.open : activeStop))
                         : (isLong ? (bar.open >= p.target ? bar.open : p.target)
                                   : (bar.open <= p.target ? bar.open : p.target));
-                    if (!closePosition(p, barIndex, raw,
-                        stopHit ? (targetHit ? "both_barriers_stop_first" : "stop_loss")
-                                : "take_profit", false))
+                    const char* reason = useTrailingStop ? "trailing_profit_stop"
+                        : (stopHit ? (targetHit ? "both_barriers_stop_first" : "stop_loss")
+                                   : "take_profit");
+                    if (!closePosition(p, barIndex, raw, reason, false))
                         return fail("shared_ledger_append_failed");
                 }
             }
@@ -525,6 +548,7 @@ public:
                 p.entryRegime = currentRegime;
                 p.entryPrice = fill; p.stop = o.stopPrice; p.target = o.targetPrice;
                 p.initialRiskUsdt = assessment.approvedQuantity * riskPerUnit;
+                p.profitManager = risk::PositionProfitManager(config.positionProfitConfig);
                 p.signalFeatures = o.signalFeatures;
                 p.entrySlippage = assessment.approvedQuantity * std::abs(fill - rawEntry);
                 p.entryFee = assessment.candidateNotional * config.takerFeeRate;
@@ -549,7 +573,8 @@ public:
                     : std::max(0.0, opened.entryPrice - bar.low);
                 const bool sameBarStop = direction > 0.0
                     ? bar.low <= opened.stop : bar.high >= opened.stop;
-                const bool sameBarTarget = opened.target > 0.0 && (direction > 0.0
+                const bool sameBarTarget = !config.enableTrailingProfitProtection &&
+                    opened.target > 0.0 && (direction > 0.0
                     ? bar.high >= opened.target : bar.low <= opened.target);
                 if (sameBarStop || sameBarTarget) {
                     const double raw = sameBarStop ? opened.stop : opened.target;
@@ -565,6 +590,29 @@ public:
             // vectors would turn long replays into quadratic scans.
             pending.erase(std::remove_if(pending.begin(), pending.end(),
                 [](const Pending& item) { return !item.active; }), pending.end());
+            if (config.enableTrailingProfitProtection) {
+                // Update only from the completed candle close. The resulting
+                // stop becomes executable from the next candle, avoiding
+                // intrabar high/low ordering assumptions and lookahead.
+                for (auto& p : positions) if (p.account.quantity > 0.0) {
+                    risk::PositionProfitInput input;
+                    input.side = p.account.side == SharedPortfolioSide::Long
+                        ? risk::PositionSide::Long : risk::PositionSide::Short;
+                    input.quantity = p.account.quantity;
+                    input.entryPrice = p.entryPrice;
+                    input.markPrice = bar.close;
+                    input.initialStopPrice = p.stop;
+                    input.initialRiskAmount = p.initialRiskUsdt;
+                    input.entryFeesPaid = p.entryFee;
+                    input.estimatedExitFees = p.account.quantity * bar.close * config.takerFeeRate;
+                    input.fundingCashImpact = p.fundingPaid;
+                    input.estimatedExitSlippage = p.account.quantity * bar.close * slip;
+                    const auto profit = p.profitManager.update(input);
+                    if (!profit.valid) return fail("position_profit_manager_rejected_market_state");
+                    if (profit.trailingActive) p.trailingStop = profit.protectiveStopPrice;
+                }
+            }
+
             positions.erase(std::remove_if(positions.begin(), positions.end(),
                 [](const Position& item) { return item.account.quantity <= 0.0; }),
                 positions.end());

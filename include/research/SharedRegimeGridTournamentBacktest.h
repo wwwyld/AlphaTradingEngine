@@ -85,6 +85,7 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup combinedOnly;
     SharedRegimeGridTournamentGroup longPullbackShortBreakout;
     SharedRegimeGridTournamentGroup longBreakoutShortPullback;
+    SharedRegimeGridTournamentGroup trailingProfitProtection;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -611,12 +612,23 @@ public:
             m15Prefix, h1Prefix, fundingOos, longBreakoutShortPullbackSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig);
+
+        // G13 is paired with G1: same signals, grid, risk limits and costs.
+        // Only the close-based, next-bar trailing protection switch changes.
+        auto trailingExecutionConfig = executionConfig;
+        trailingExecutionConfig.execution.enableTrailingProfitProtection = true;
+        out.trailingProfitProtection = runGroup(
+            "G13_matrix_trailing_profit_protection", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, g1Signals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            trailingExecutionConfig);
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
             !out.pullbackOnly.valid || !out.breakoutOnly.valid || !out.combinedOnly.valid ||
             !out.longPullbackShortBreakout.valid ||
-            !out.longBreakoutShortPullback.valid) {
+            !out.longBreakoutShortPullback.valid ||
+            !out.trailingProfitProtection.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -640,6 +652,8 @@ public:
                 out.error += ";G11=" + out.longPullbackShortBreakout.error;
             if (!out.longBreakoutShortPullback.valid)
                 out.error += ";G12=" + out.longBreakoutShortPullback.error;
+            if (!out.trailingProfitProtection.valid)
+                out.error += ";G13=" + out.trailingProfitProtection.error;
             return out;
         }
 
