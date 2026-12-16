@@ -260,9 +260,11 @@ public:
             const bool stopExit = std::string(reason) == "stop_loss" ||
                 std::string(reason) == "both_barriers_stop_first";
             if (stopExit) {
+                // rawPrice captures the market gap beyond the stop. Execution
+                // slippage is tracked separately in trade.exitSlippage.
                 const double adverseBeyondStop = p.account.side == SharedPortfolioSide::Long
-                    ? std::max(0.0, p.stop - exit)
-                    : std::max(0.0, exit - p.stop);
+                    ? std::max(0.0, p.stop - rawPrice)
+                    : std::max(0.0, rawPrice - p.stop);
                 trade.stopGapLossUsdt = adverseBeyondStop * p.account.quantity;
             }
             trade.exitReason = reason; out.trades.push_back(trade);
