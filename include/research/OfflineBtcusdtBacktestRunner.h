@@ -874,6 +874,52 @@ public:
             return 43;
         }
 
+        // Narrow ablation: only Downtrend -> Range exits are delayed.
+        RegimeWalkForwardConfig group7DownToRange1hConfig;
+        group7DownToRange1hConfig.base = noRangeMeanReversionConfig;
+        group7DownToRange1hConfig.base.portfolio.downtrendToRangeExitDelayBars = 4;
+        group7DownToRange1hConfig.fixedCandidateByFold = group7LockedCandidates;
+        const auto group7DownToRange1h = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, group7DownToRange1hConfig);
+        if (!group7DownToRange1h.valid) {
+            std::cerr << "[FAIL] Group-7 downtrend-to-range 1h WFO failed: "
+                      << group7DownToRange1h.error << "\\n";
+            return 46;
+        }
+        RegimeWalkForwardConfig group7DownToRange2hConfig;
+        group7DownToRange2hConfig.base = noRangeMeanReversionConfig;
+        group7DownToRange2hConfig.base.portfolio.downtrendToRangeExitDelayBars = 8;
+        group7DownToRange2hConfig.fixedCandidateByFold = group7LockedCandidates;
+        const auto group7DownToRange2h = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, group7DownToRange2hConfig);
+        if (!group7DownToRange2h.valid) {
+            std::cerr << "[FAIL] Group-7 downtrend-to-range 2h WFO failed: "
+                      << group7DownToRange2h.error << "\\n";
+            return 47;
+        }
+        RegimeWalkForwardConfig group11DownToRange1hConfig;
+        group11DownToRange1hConfig.base = greedDowntrendPullbackConfig;
+        group11DownToRange1hConfig.base.portfolio.downtrendToRangeExitDelayBars = 4;
+        group11DownToRange1hConfig.fixedCandidateByFold = group11LockedCandidates;
+        const auto group11DownToRange1h = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, group11DownToRange1hConfig);
+        if (!group11DownToRange1h.valid) {
+            std::cerr << "[FAIL] Group-11 downtrend-to-range 1h WFO failed: "
+                      << group11DownToRange1h.error << "\\n";
+            return 48;
+        }
+        RegimeWalkForwardConfig group11DownToRange2hConfig;
+        group11DownToRange2hConfig.base = greedDowntrendPullbackConfig;
+        group11DownToRange2hConfig.base.portfolio.downtrendToRangeExitDelayBars = 8;
+        group11DownToRange2hConfig.fixedCandidateByFold = group11LockedCandidates;
+        const auto group11DownToRange2h = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, group11DownToRange2hConfig);
+        if (!group11DownToRange2h.valid) {
+            std::cerr << "[FAIL] Group-11 downtrend-to-range 2h WFO failed: "
+                      << group11DownToRange2h.error << "\\n";
+            return 49;
+        }
+
         RegimeWalkForwardConfig greedCostStress15WalkConfig;
         greedCostStress15WalkConfig.base = greedCostStress15Config;
         const auto greedCostStress15WalkForward = RegimeWalkForwardBacktest{}.run(
@@ -964,6 +1010,34 @@ public:
             return 44;
         }
 
+        if (!writeWalkForwardLedger(
+                (std::filesystem::path("reports") / "group7_down_to_range_1h_walk_forward_folds.csv").string(),
+                "group7_down_to_range_1h", group7DownToRange1h, m15) ||
+            !writeWalkForwardLedger(
+                (std::filesystem::path("reports") / "group7_down_to_range_2h_walk_forward_folds.csv").string(),
+                "group7_down_to_range_2h", group7DownToRange2h, m15) ||
+            !writeWalkForwardLedger(
+                (std::filesystem::path("reports") / "group11_down_to_range_1h_walk_forward_folds.csv").string(),
+                "group11_down_to_range_1h", group11DownToRange1h, m15) ||
+            !writeWalkForwardLedger(
+                (std::filesystem::path("reports") / "group11_down_to_range_2h_walk_forward_folds.csv").string(),
+                "group11_down_to_range_2h", group11DownToRange2h, m15) ||
+            !writeWalkForwardTradeLedger(
+                (std::filesystem::path("reports") / "group7_down_to_range_1h_walk_forward_trades.csv").string(),
+                "group7_down_to_range_1h", group7DownToRange1h, m15) ||
+            !writeWalkForwardTradeLedger(
+                (std::filesystem::path("reports") / "group7_down_to_range_2h_walk_forward_trades.csv").string(),
+                "group7_down_to_range_2h", group7DownToRange2h, m15) ||
+            !writeWalkForwardTradeLedger(
+                (std::filesystem::path("reports") / "group11_down_to_range_1h_walk_forward_trades.csv").string(),
+                "group11_down_to_range_1h", group11DownToRange1h, m15) ||
+            !writeWalkForwardTradeLedger(
+                (std::filesystem::path("reports") / "group11_down_to_range_2h_walk_forward_trades.csv").string(),
+                "group11_down_to_range_2h", group11DownToRange2h, m15)) {
+            std::cerr << "[FAIL] unable to write targeted downtrend-to-range ledgers\\n";
+            return 50;
+        }
+
         if (!writeWalkForwardTransitionLedger(
                 (std::filesystem::path("reports") / "group7_walk_forward_transitions.csv").string(),
                 "group7", noRangeMeanReversionWalkForward) ||
@@ -1023,6 +1097,10 @@ public:
         printDelaySummary("group7_delay2h", group7Delay2h);
         printDelaySummary("group11_delay1h", group11Delay1h);
         printDelaySummary("group11_delay2h", group11Delay2h);
+        printDelaySummary("group7_down_to_range_1h", group7DownToRange1h);
+        printDelaySummary("group7_down_to_range_2h", group7DownToRange2h);
+        printDelaySummary("group11_down_to_range_1h", group11DownToRange1h);
+        printDelaySummary("group11_down_to_range_2h", group11DownToRange2h);
 
         std::cout << "trade_ledger_group1_rows: " << baseline.portfolio.ledger.size() << "\n"
                   << "trade_ledger_group2_rows: " << matrixOnly.portfolio.ledger.size() << "\n"
