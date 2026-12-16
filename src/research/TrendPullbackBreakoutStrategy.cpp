@@ -107,7 +107,7 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
                 else {
                     if (i > pendingLong.breakoutBar && bar.low <= pendingLong.level + tolerance &&
                         bar.low >= pendingLong.level - tolerance) pendingLong.touched = true;
-                    if (pendingLong.touched && i > pendingLong.breakoutBar &&
+                    if (pendingLong.touched && bullish && i > pendingLong.breakoutBar &&
                         bar.close > m15.candles[i - 1].high) {
                         confirmedLong = true;
                         pendingLong = PendingRetest{};
@@ -120,7 +120,7 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
                 else {
                     if (i > pendingShort.breakoutBar && bar.high >= pendingShort.level - tolerance &&
                         bar.high <= pendingShort.level + tolerance) pendingShort.touched = true;
-                    if (pendingShort.touched && i > pendingShort.breakoutBar &&
+                    if (pendingShort.touched && bearish && i > pendingShort.breakoutBar &&
                         bar.close < m15.candles[i - 1].low) {
                         confirmedShort = true;
                         pendingShort = PendingRetest{};
@@ -157,8 +157,8 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
                 signal.priorLow = priorLow;
                 signal.swingLow = swingLow;
                 signal.swingHigh = swingHigh;
-                signal.pullbackDetected = recentLongPullback;
-                signal.breakoutConfirmed = bar.close > priorHigh;
+                signal.pullbackDetected = confirmedRetest || recentLongPullback;
+                signal.breakoutConfirmed = confirmedRetest || bar.close > priorHigh;
                 signal.breakoutDistanceAtr = (bar.close - priorHigh) / m15Atr[i];
                 signal.stopDistanceAtr = risk / m15Atr[i];
                 signal.targetDistanceAtr = (signal.targetPrice - bar.close) / m15Atr[i];
@@ -180,8 +180,8 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
                 signal.priorLow = priorLow;
                 signal.swingLow = swingLow;
                 signal.swingHigh = swingHigh;
-                signal.pullbackDetected = recentShortPullback;
-                signal.breakoutConfirmed = bar.close < priorLow;
+                signal.pullbackDetected = confirmedRetest || recentShortPullback;
+                signal.breakoutConfirmed = confirmedRetest || bar.close < priorLow;
                 signal.breakoutDistanceAtr = (priorLow - bar.close) / m15Atr[i];
                 signal.stopDistanceAtr = risk / m15Atr[i];
                 signal.targetDistanceAtr = (bar.close - signal.targetPrice) / m15Atr[i];
