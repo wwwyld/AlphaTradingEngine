@@ -325,10 +325,10 @@ public:
             fundingOos, g0Signals, m15Prefix.candles, config.trainBars, config.testBars,
             folds, executionConfig);
         out.g1 = runGroup("G1_matrix", minuteOos, m15Prefix, h1Prefix,
-            fundingOos, g1Signals, m15Prefix.candles, trainBars, testBars,
+            fundingOos, g1Signals, m15Prefix.candles, config.trainBars, config.testBars,
             folds, executionConfig);
         out.g2 = runGroup("G2_matrix_plus_sentiment", minuteOos, m15Prefix, h1Prefix,
-            fundingOos, g2Signals, m15Prefix.candles, trainBars, testBars,
+            fundingOos, g2Signals, m15Prefix.candles, config.trainBars, config.testBars,
             folds, executionConfig);
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid)
             return fail("one_or_more_shared_portfolio_groups_failed");
