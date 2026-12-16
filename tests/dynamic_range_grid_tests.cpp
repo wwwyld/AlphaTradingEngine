@@ -514,8 +514,13 @@ int testDynamicGridWalkForwardRunsIndependentOosFold() {
     config.plan.intervals = 10;
     config.plan.minimumHeightAtr = 2.0;
     config.plan.minimumEligibleLevels = 2;
+    std::vector<research::FundingEvent> fundingHistory{
+        {24 * hour, 100.0, 0.0001},
+        {32 * hour, 100.0, 0.0001},
+        {40 * hour, 100.0, 0.0001}
+    };
     const auto result = research::DynamicRangeGridWalkForwardBacktest{}.run(
-        m1, m15, h1, {}, regimes, config);
+        m1, m15, h1, fundingHistory, regimes, config);
     if (!result.valid || result.folds != 1 || result.fills != 0) return 1;
     if (std::abs(result.initialEquity - 10000.0) > 1e-9 ||
         std::abs(result.finalEquity - 10000.0) > 1e-9) return 2;
