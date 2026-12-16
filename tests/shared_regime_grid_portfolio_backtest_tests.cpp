@@ -101,6 +101,9 @@ int main() {
         minuteFull, m15Full, h1Full, h4Full, trainingFunding, tournamentConfig);
     if (!tournament.valid || tournament.folds != 2 ||
         !tournament.g0.valid || !tournament.g1.valid || !tournament.g2.valid ||
+        !tournament.matrixGridTuned.valid ||
+        !tournament.sentimentGridTuned.valid ||
+        tournament.selectedGridCandidate.empty() ||
         tournament.g0.finalEquity != 10000.0 ||
         tournament.g1.finalEquity != 10000.0 ||
         tournament.g2.finalEquity != 10000.0 ||
