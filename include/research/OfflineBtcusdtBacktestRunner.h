@@ -958,6 +958,35 @@ public:
             return 52;
         }
 
+        // Controlled routing ablation: re-enable only Range mean-reversion
+        // while locking each fold to the candidate selected by the no-range baseline.
+        // This isolates the incremental effect of allowing the range strategy to trade.
+        auto group7RangeEnabledBase = noRangeMeanReversionConfig;
+        group7RangeEnabledBase.disableRangeMeanReversion = false;
+        RegimeWalkForwardConfig group7RangeEnabledConfig;
+        group7RangeEnabledConfig.base = group7RangeEnabledBase;
+        group7RangeEnabledConfig.fixedCandidateByFold = group7LockedCandidates;
+        const auto group7RangeEnabled = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, group7RangeEnabledConfig);
+        if (!group7RangeEnabled.valid) {
+            std::cerr << "[FAIL] Group-7 range-enabled WFO failed: "
+                      << group7RangeEnabled.error << "\\n";
+            return 53;
+        }
+
+        auto group11RangeEnabledBase = greedDowntrendPullbackConfig;
+        group11RangeEnabledBase.disableRangeMeanReversion = false;
+        RegimeWalkForwardConfig group11RangeEnabledConfig;
+        group11RangeEnabledConfig.base = group11RangeEnabledBase;
+        group11RangeEnabledConfig.fixedCandidateByFold = group11LockedCandidates;
+        const auto group11RangeEnabled = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, group11RangeEnabledConfig);
+        if (!group11RangeEnabled.valid) {
+            std::cerr << "[FAIL] Group-11 range-enabled WFO failed: "
+                      << group11RangeEnabled.error << "\\n";
+            return 54;
+        }
+
         RegimeWalkForwardConfig greedCostStress15WalkConfig;
         greedCostStress15WalkConfig.base = greedCostStress15Config;
         const auto greedCostStress15WalkForward = RegimeWalkForwardBacktest{}.run(
@@ -1083,7 +1112,19 @@ public:
                 "group7_down_to_range_efficiency_gate", group7DownToRangeEfficiencyGate, m15) ||
             !writeWalkForwardTradeLedger(
                 (std::filesystem::path("reports") / "group11_down_to_range_efficiency_gate_trades.csv").string(),
-                "group11_down_to_range_efficiency_gate", group11DownToRangeEfficiencyGate, m15)) {
+                "group11_down_to_range_efficiency_gate", group11DownToRangeEfficiencyGate, m15) ||
+            !writeWalkForwardLedger(
+                (std::filesystem::path("reports") / "group7_range_enabled_walk_forward_folds.csv").string(),
+                "group7_range_enabled", group7RangeEnabled, m15) ||
+            !writeWalkForwardLedger(
+                (std::filesystem::path("reports") / "group11_range_enabled_walk_forward_folds.csv").string(),
+                "group11_range_enabled", group11RangeEnabled, m15) ||
+            !writeWalkForwardTradeLedger(
+                (std::filesystem::path("reports") / "group7_range_enabled_walk_forward_trades.csv").string(),
+                "group7_range_enabled", group7RangeEnabled, m15) ||
+            !writeWalkForwardTradeLedger(
+                (std::filesystem::path("reports") / "group11_range_enabled_walk_forward_trades.csv").string(),
+                "group11_range_enabled", group11RangeEnabled, m15)) {
             std::cerr << "[FAIL] unable to write targeted downtrend-to-range ledgers\\n";
             return 50;
         }
