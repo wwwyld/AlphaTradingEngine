@@ -758,7 +758,8 @@ public:
                 return static_cast<bool>(foldsOut);
             };
             if (!writeGroup(tournament.g0) || !writeGroup(tournament.g1) ||
-                !writeGroup(tournament.g2) || !writeGroup(tournament.gridOnly)) {
+                !writeGroup(tournament.g2) || !writeGroup(tournament.matrixGridTuned) ||
+                !writeGroup(tournament.sentimentGridTuned)) {
                 std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
                 return 31;
             }
@@ -785,16 +786,24 @@ public:
                 << "shared_tournament_oos_end_ms: " << tournament.oosEndTimeMs << "\n"
                 << "shared_tournament_initial_equity_usdt: 10000\n"
                 << "shared_tournament_grid_funding_drag_estimate: "
-                << tournament.estimatedGridFundingCostRate << "\n";
+                << tournament.estimatedGridFundingCostRate << "\n"
+                << "grid_selected_from_training: " << tournament.selectedGridCandidate << "\n"
+                << "grid_training_gate_passed: "
+                << (tournament.gridCandidatePassedTrainingGate ? "yes" : "no") << "\n"
+                << "grid_training_trades: " << tournament.trainingGridTrades << "\n"
+                << "grid_training_net_pnl_usdt: " << tournament.trainingGridNetPnl << "\n"
+                << "grid_training_profit_factor: " << tournament.trainingGridProfitFactor << "\n";
             printGroup(tournament.g0);
             printGroup(tournament.g1);
             printGroup(tournament.g2);
-            printGroup(tournament.gridOnly);
+            printGroup(tournament.matrixGridTuned);
+            printGroup(tournament.sentimentGridTuned);
             std::cout << "trade_ledgers: " << directory
                       << "/G0_no_matrix_trades.csv, "
                       << directory << "/G1_matrix_trades.csv, "
                       << directory << "/G2_matrix_plus_sentiment_trades.csv, "
-                      << directory << "/G3_grid_only_trades.csv\n";
+                      << directory << "/G4_matrix_grid_tuned_trades.csv, "
+                      << directory << "/G5_matrix_sentiment_grid_tuned_trades.csv\n";
             return 0;
         }
 
