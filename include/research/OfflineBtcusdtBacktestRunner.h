@@ -1366,7 +1366,7 @@ public:
                       << " funding_usdt: " << result.funding
                       << " stop_exits: " << result.stopExits
                       << " target_exits: " << result.targetExits
-                      << " regime_unwinds: " << result.regimeUnwinds << "\\n";
+                      << " regime_unwinds: " << result.regimeUnwinds << "\n";
         };
         printGridSummary("group7", group7DynamicGrid);
         printGridSummary("group11", group11DynamicGrid);
