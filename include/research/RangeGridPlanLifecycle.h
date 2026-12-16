@@ -133,6 +133,18 @@ public:
         return true;
     }
 
+    bool rearm(std::uint64_t orderId, std::size_t barIndex,
+               std::int64_t timestampMs,
+               RangeGridLifecycleEvent* event = nullptr) {
+        auto it = find(orderId);
+        if (it == orders_.end() || it->pending || it->positionOpen) return false;
+        it->pending = true;
+        if (event) *event = RangeGridLifecycleEvent{
+            RangeGridLifecycleEventType::OrderPlaced,
+            orderId, barIndex, timestampMs, it->level};
+        return true;
+    }
+
     std::size_t pendingOrderCount() const {
         return static_cast<std::size_t>(std::count_if(orders_.begin(), orders_.end(),
             [](const RangeGridLifecycleOrder& o) { return o.pending; }));
