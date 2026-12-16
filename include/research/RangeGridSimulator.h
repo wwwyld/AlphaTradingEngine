@@ -1,6 +1,7 @@
 #pragma once
 
 #include "research/DynamicRangeGrid.h"
+#include "research/RangeGridPlanLifecycle.h"
 
 #include <algorithm>
 #include <cmath>
@@ -124,6 +125,7 @@ public:
         struct Position {
             bool open = false;
             std::size_t levelIndex = 0;
+            std::uint64_t lifecycleOrderId = 0;
             bool isLong = true;
             double quantity = 0.0;
             double entry = 0.0;
@@ -154,6 +156,19 @@ public:
             e.netPnl = pnl; e.reason = reason;
             out.ledger.push_back(e);
         };
+        RangeGridPlanLifecycle lifecycle;
+        const auto initialLifecycle = lifecycle.update(
+            plan, true, 0, minuteBars.candles.front().openTimeMs);
+        if (!initialLifecycle.accepted ||
+            lifecycle.pendingOrderCount() != plan.levels.size()) {
+            out.error = "initial_grid_lifecycle_reconciliation_failed";
+            return out;
+        }
+        std::vector<std::uint64_t> lifecycleOrderIds;
+        lifecycleOrderIds.reserve(plan.levels.size());
+        for (const auto& order : lifecycle.orders())
+            lifecycleOrderIds.push_back(order.id);
+
         // Record the complete initial order book before replaying the first bar.
         for (std::size_t k = 0; k < plan.levels.size(); ++k) {
             const auto& level = plan.levels[k];
@@ -217,8 +232,19 @@ public:
                 eventTime, p.isLong,
                 exit, p.quantity, exitFee, p.funding, net, reason);
             p.open = false;
+            if (!lifecycle.markPositionClosed(p.lifecycleOrderId, barIndex,
+                                               eventTime)) {
+                out.valid = false;
+                out.error = "grid_lifecycle_position_close_mismatch";
+            }
             if (type == RangeGridEventType::TakeProfit &&
                 config.rearmAfterTakeProfit && !rangeLifecycleTerminated) {
+                RangeGridLifecycleEvent rearmEvent;
+                if (!lifecycle.rearm(p.lifecycleOrderId, barIndex, eventTime,
+                                     &rearmEvent)) {
+                    out.valid = false;
+                    out.error = "grid_lifecycle_rearm_mismatch";
+                }
                 pending[p.levelIndex] = true;
                 lastExitBar[p.levelIndex] = barIndex;
                 addEvent(RangeGridEventType::OrderRearmed, p.levelIndex,
@@ -246,6 +272,12 @@ public:
             }
 
             if (!rangeActive[i]) {
+                const auto deactivated = lifecycle.update(
+                    {}, false, i, bar.openTimeMs);
+                if (!deactivated.accepted) {
+                    out.error = "grid_lifecycle_deactivation_failed";
+                    return out;
+                }
                 rangeLifecycleTerminated = true;
                 for (std::size_t k = 0; k < pending.size(); ++k) {
                     if (!pending[k]) continue;
@@ -344,7 +376,9 @@ public:
                     continue;
                 }
                 Position p;
-                p.open = true; p.levelIndex = k; p.isLong = level.isLong;
+                p.open = true; p.levelIndex = k;
+                p.lifecycleOrderId = lifecycleOrderIds[k];
+                p.isLong = level.isLong;
                 p.quantity = qty; p.entry = fill; p.stop = level.stop;
                 p.target = level.target;
                 p.entryFee = notional * config.takerFeeRate;
@@ -352,6 +386,11 @@ public:
                 equity -= p.entryFee;
                 out.totalFees += p.entryFee;
                 positions.push_back(p);
+                if (!lifecycle.markFilled(lifecycleOrderIds[k], i,
+                                          bar.openTimeMs)) {
+                    out.error = "grid_lifecycle_fill_mismatch";
+                    return out;
+                }
                 pending[k] = false;
                 ++out.fills;
                 addEvent(RangeGridEventType::OrderFilled, k, i,
@@ -372,6 +411,12 @@ public:
         }
 
         // No positions or resting orders are carried beyond the supplied data.
+        const auto finalLifecycle = lifecycle.update(
+            {}, false, n - 1, minuteBars.candles.back().closeTimeMs);
+        if (!finalLifecycle.accepted) {
+            out.error = "grid_lifecycle_end_of_data_deactivation_failed";
+            return out;
+        }
         for (std::size_t k = 0; k < pending.size(); ++k) {
             if (!pending[k]) continue;
             pending[k] = false;
