@@ -142,7 +142,8 @@ int main() {
     // Only the trend signal generator changes; the matrix allowEntry/risk gates remain.
     for (const auto mode : {research::TrendEntryMode::PullbackOnly,
                             research::TrendEntryMode::BreakoutOnly,
-                            research::TrendEntryMode::Combined}) {
+                            research::TrendEntryMode::Combined,
+                            research::TrendEntryMode::ConfirmedBreakoutPullback}) {
         auto variantConfig = config;
         variantConfig.signalsOnly = true;
         variantConfig.forceTrendEntryModeOverride = true;
