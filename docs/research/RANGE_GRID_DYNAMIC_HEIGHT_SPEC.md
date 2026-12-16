@@ -29,6 +29,26 @@ Require all of the following before placing the first grid order:
    Use the actual configured maker/taker fee assumptions for each fill path; do not assume every limit order is maker.
 5. The expected net edge per completed grid cycle is positive after fees, slippage, funding and any inventory unwind cost.
 6. The proposed inventory and worst-case one-sided fill sequence remain within the configured notional, leverage and loss limits.
+7. Every permitted grid entry has enough *directional reward room* to meet the configured minimum reward/risk ratio after costs. The current project target is RR >= 2.5; treat it as a hard eligibility constraint, not a value to relax to make more grids pass.
+
+### Range-height and RR geometry
+
+Range height is necessary but not sufficient. For each candidate entry level i, define its planned take-profit T_i and its invalidation stop L_i from the same frozen support/resistance snapshot. For a long, T_i must be above entry E_i and L_i below E_i; for a short, T_i must be below E_i and L_i above E_i. Compute distances in executable prices, including the stop buffer outside the relevant range boundary.
+
+- Gross reward distance: D_reward = |T_i - E_i|.
+- Gross risk distance: D_risk = |E_i - L_i|.
+- Net reward after expected exit/entry fees, slippage and funding: R_net_i, converted to quote currency for the planned quantity.
+- Risk amount to stop after adverse execution costs: Risk_net_i, also in quote currency.
+
+Require R_net_i / Risk_net_i >= RR_min (2.5 by default) for every entry level that can actually be enabled. If the grid cannot define a credible stop/invalidation and target for a level, that level is not tradable. Do not calculate RR using grid spacing alone while ignoring the loss incurred if the range breaks.
+
+For a symmetric grid whose outer levels are used, the full height H_t must also cover the planned target distance, stop buffer beyond the boundary, and the minimum RR geometry. A useful necessary-condition check is:
+
+    available_net_reward_i >= RR_min * worst_case_net_risk_i
+
+This must be evaluated per level and side; passing a range-wide H/ATR test does not imply every order passes RR. The grid is created only if at least one explicitly defined set of grid levels passes all per-entry RR checks and the aggregate inventory stress test. Prefer requiring all enabled levels to pass; do not silently place low-RR orders in inner levels.
+
+Report the minimum, median and distribution of per-entry net RR, plus the percentage of proposed levels rejected by the RR gate. The ledger must record E_i, T_i, L_i, R_net_i, Risk_net_i and realized RR for every filled entry.
 
 The cost hurdle is evaluated in price-return terms. Funding is position-duration dependent, so it must be estimated over the expected holding interval and stress-tested; it is not a constant fee silently added to every fill.
 
