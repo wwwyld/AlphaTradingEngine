@@ -713,7 +713,7 @@ public:
             m15, h1, h4, funding, greedCostStress2Config);
         if (!greedCostStress2.valid) {
             std::cerr << "[FAIL] Group-11 2x cost stress failed: "
-                      << greedCostStress2.error << "\\n";
+                      << greedCostStress2.error << "\n";
             return 32;
         }
 
@@ -866,7 +866,7 @@ public:
             m15, h1, h4, funding, group7Delay1hConfig);
         if (!group7Delay1h.valid) {
             std::cerr << "[FAIL] Group-7 1h transition-delay WFO failed: "
-                      << group7Delay1h.error << "\\n";
+                      << group7Delay1h.error << "\n";
             return 40;
         }
         RegimeWalkForwardConfig group7Delay2hConfig;
@@ -877,7 +877,7 @@ public:
             m15, h1, h4, funding, group7Delay2hConfig);
         if (!group7Delay2h.valid) {
             std::cerr << "[FAIL] Group-7 2h transition-delay WFO failed: "
-                      << group7Delay2h.error << "\\n";
+                      << group7Delay2h.error << "\n";
             return 41;
         }
         RegimeWalkForwardConfig group11Delay1hConfig;
@@ -888,7 +888,7 @@ public:
             m15, h1, h4, funding, group11Delay1hConfig);
         if (!group11Delay1h.valid) {
             std::cerr << "[FAIL] Group-11 1h transition-delay WFO failed: "
-                      << group11Delay1h.error << "\\n";
+                      << group11Delay1h.error << "\n";
             return 42;
         }
         RegimeWalkForwardConfig group11Delay2hConfig;
@@ -899,7 +899,7 @@ public:
             m15, h1, h4, funding, group11Delay2hConfig);
         if (!group11Delay2h.valid) {
             std::cerr << "[FAIL] Group-11 2h transition-delay WFO failed: "
-                      << group11Delay2h.error << "\\n";
+                      << group11Delay2h.error << "\n";
             return 43;
         }
 
@@ -912,7 +912,7 @@ public:
             m15, h1, h4, funding, group7DownToRange1hConfig);
         if (!group7DownToRange1h.valid) {
             std::cerr << "[FAIL] Group-7 downtrend-to-range 1h WFO failed: "
-                      << group7DownToRange1h.error << "\\n";
+                      << group7DownToRange1h.error << "\n";
             return 46;
         }
         RegimeWalkForwardConfig group7DownToRange2hConfig;
@@ -923,7 +923,7 @@ public:
             m15, h1, h4, funding, group7DownToRange2hConfig);
         if (!group7DownToRange2h.valid) {
             std::cerr << "[FAIL] Group-7 downtrend-to-range 2h WFO failed: "
-                      << group7DownToRange2h.error << "\\n";
+                      << group7DownToRange2h.error << "\n";
             return 47;
         }
         RegimeWalkForwardConfig group11DownToRange1hConfig;
@@ -934,7 +934,7 @@ public:
             m15, h1, h4, funding, group11DownToRange1hConfig);
         if (!group11DownToRange1h.valid) {
             std::cerr << "[FAIL] Group-11 downtrend-to-range 1h WFO failed: "
-                      << group11DownToRange1h.error << "\\n";
+                      << group11DownToRange1h.error << "\n";
             return 48;
         }
         RegimeWalkForwardConfig group11DownToRange2hConfig;
@@ -945,7 +945,7 @@ public:
             m15, h1, h4, funding, group11DownToRange2hConfig);
         if (!group11DownToRange2h.valid) {
             std::cerr << "[FAIL] Group-11 downtrend-to-range 2h WFO failed: "
-                      << group11DownToRange2h.error << "\\n";
+                      << group11DownToRange2h.error << "\n";
             return 49;
         }
 
@@ -963,7 +963,7 @@ public:
             m15, h1, h4, funding, group7DownToRangeEfficiencyGateConfig);
         if (!group7DownToRangeEfficiencyGate.valid) {
             std::cerr << "[FAIL] Group-7 conditional downtrend-to-range WFO failed: "
-                      << group7DownToRangeEfficiencyGate.error << "\\n";
+                      << group7DownToRangeEfficiencyGate.error << "\n";
             return 51;
         }
         RegimeWalkForwardConfig group11DownToRangeEfficiencyGateConfig;
@@ -975,7 +975,7 @@ public:
             m15, h1, h4, funding, group11DownToRangeEfficiencyGateConfig);
         if (!group11DownToRangeEfficiencyGate.valid) {
             std::cerr << "[FAIL] Group-11 conditional downtrend-to-range WFO failed: "
-                      << group11DownToRangeEfficiencyGate.error << "\\n";
+                      << group11DownToRangeEfficiencyGate.error << "\n";
             return 52;
         }
 
@@ -991,7 +991,7 @@ public:
             m15, h1, h4, funding, group7RangeEnabledConfig);
         if (!group7RangeEnabled.valid) {
             std::cerr << "[FAIL] Group-7 range-enabled WFO failed: "
-                      << group7RangeEnabled.error << "\\n";
+                      << group7RangeEnabled.error << "\n";
             return 53;
         }
 
@@ -1004,7 +1004,7 @@ public:
             m15, h1, h4, funding, group11RangeEnabledConfig);
         if (!group11RangeEnabled.valid) {
             std::cerr << "[FAIL] Group-11 range-enabled WFO failed: "
-                      << group11RangeEnabled.error << "\\n";
+                      << group11RangeEnabled.error << "\n";
             return 54;
         }
 
@@ -1248,7 +1248,7 @@ public:
                       << " return_pct: " << result.totalReturn * 100.0
                       << " max_fold_dd_pct: " << result.maxFoldDrawdown * 100.0
                       << " fees_usdt: " << result.fees
-                      << " funding_usdt: " << result.funding << "\\n";
+                      << " funding_usdt: " << result.funding << "\n";
         };
         printDelaySummary("group7_delay1h", group7Delay1h);
         printDelaySummary("group7_delay2h", group7Delay2h);
@@ -1481,12 +1481,12 @@ public:
                   << "group15_wfo_trades: " << greedSlippageOnly15WalkForward.trades << "\n"
                   << "group15_wfo_fees_usdt: " << greedSlippageOnly15WalkForward.fees << "\n"
                   << "group15_wfo_funding_usdt: " << greedSlippageOnly15WalkForward.funding << "\n"
-                  << "group16_range_candle_confirmed_wfo_net_return_pct: " << group16RangeCandleConfirmed.totalReturn * 100.0 << "\\n"
-                  << "group16_range_candle_confirmed_wfo_max_fold_drawdown_pct: " << group16RangeCandleConfirmed.maxFoldDrawdown * 100.0 << "\\n"
-                  << "group16_range_candle_confirmed_wfo_trades: " << group16RangeCandleConfirmed.trades << "\\n"
-                  << "group17_range_candle_confirmed_wfo_net_return_pct: " << group17RangeCandleConfirmed.totalReturn * 100.0 << "\\n"
-                  << "group17_range_candle_confirmed_wfo_max_fold_drawdown_pct: " << group17RangeCandleConfirmed.maxFoldDrawdown * 100.0 << "\\n"
-                  << "group17_range_candle_confirmed_wfo_trades: " << group17RangeCandleConfirmed.trades << "\\n"
+                  << "group16_range_candle_confirmed_wfo_net_return_pct: " << group16RangeCandleConfirmed.totalReturn * 100.0 << "\n"
+                  << "group16_range_candle_confirmed_wfo_max_fold_drawdown_pct: " << group16RangeCandleConfirmed.maxFoldDrawdown * 100.0 << "\n"
+                  << "group16_range_candle_confirmed_wfo_trades: " << group16RangeCandleConfirmed.trades << "\n"
+                  << "group17_range_candle_confirmed_wfo_net_return_pct: " << group17RangeCandleConfirmed.totalReturn * 100.0 << "\n"
+                  << "group17_range_candle_confirmed_wfo_max_fold_drawdown_pct: " << group17RangeCandleConfirmed.maxFoldDrawdown * 100.0 << "\n"
+                  << "group17_range_candle_confirmed_wfo_trades: " << group17RangeCandleConfirmed.trades << "\n"
                   << "wfo_window: 6 months train / 1 month test, rolling OOS\n";
         return 0;
     }
