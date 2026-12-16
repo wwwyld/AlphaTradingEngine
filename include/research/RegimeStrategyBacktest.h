@@ -40,6 +40,8 @@ struct RegimeStrategyBacktestConfig {
     std::int64_t tradeStartTimeMs = 0;
     // Daily sentiment observations become usable only after observedAtMs.
     std::vector<market::MarketSentiment> sentimentSeries;
+    // Generate causal regimes/signals without running the legacy isolated portfolio.
+    bool signalsOnly = false;
 };
 
 struct RegimeTransitionEvent {
@@ -80,6 +82,8 @@ struct RegimeStrategyBacktestResult {
     RegimeBacktestResult portfolio;
     std::vector<market::Regime> regimes;
     std::vector<RegimeTransitionEvent> transitionEvents;
+    // Selected trend decisions, retained for downstream shared-account replay.
+    std::vector<BacktestSignal> trendSignals;
     std::size_t uptrendBars = 0;
     std::size_t downtrendBars = 0;
     std::size_t rangeBars = 0;
@@ -336,14 +340,17 @@ public:
             }
         }
 
-        out.portfolio = RegimePortfolioBacktest{}.run(
-            m15, regimes, trendSignals, trendSignals, rangeSignals,
-            fundingEvents, config.portfolio, setups, decisionSnapshots);
-        if (!out.portfolio.valid) {
-            out.error = "portfolio_backtest_rejected_input_or_result";
-            return out;
+        if (!config.signalsOnly) {
+            out.portfolio = RegimePortfolioBacktest{}.run(
+                m15, regimes, trendSignals, trendSignals, rangeSignals,
+                fundingEvents, config.portfolio, setups, decisionSnapshots);
+            if (!out.portfolio.valid) {
+                out.error = "portfolio_backtest_rejected_input_or_result";
+                return out;
+            }
         }
         out.regimes = std::move(regimes);
+        out.trendSignals = std::move(trendSignals);
         out.valid = true;
         return out;
     }
