@@ -161,6 +161,32 @@ int testSimulatorRegimeUnwindAndCancel() {
         result.regimeUnwinds != 1) return 1;
     return 0;
 }
+
+int testSimulatorTakeProfitRearmAndLifecycleLatch() {
+    research::RangeGridSimulator simulator;
+    const auto plan = oneLongPlan(0.1);
+    const auto bars = makeMinuteSeries({
+        minute(0, 102.0, 103.0, 101.0, 102.0),
+        minute(1, 101.0, 103.0, 99.0, 101.0),
+        minute(2, 104.0, 111.0, 103.0, 110.0),
+        minute(3, 101.0, 103.0, 99.0, 101.0),
+        minute(4, 101.0, 103.0, 99.0, 101.0),
+        minute(5, 101.0, 103.0, 100.0, 101.0),
+        minute(6, 101.0, 103.0, 99.0, 101.0)});
+    research::RangeGridSimulationConfig config;
+    config.rearmAfterTakeProfit = true;
+    config.rearmCooldownBars = 1;
+    const auto result = simulator.run(
+        bars, plan, {true, true, true, true, true, false, true}, {}, config);
+    const auto rearmed = std::count_if(result.ledger.begin(), result.ledger.end(),
+        [](const research::RangeGridLedgerEvent& e) {
+            return e.type == research::RangeGridEventType::OrderRearmed;
+        });
+    if (!result.valid || result.fills != 2 || result.targetExits != 1 ||
+        result.regimeUnwinds != 1 || rearmed != 1) return 1;
+    return 0;
+}
+
 int testSimulatorAggregateRiskLimit() {
     research::RangeGridSimulator simulator;
     const auto plan = oneLongPlan(20.0);
@@ -193,7 +219,7 @@ int main() {
     if (const int rc = testSimulatorRegimeUnwindAndCancel()) {
         std::cerr << "testSimulatorRegimeUnwindAndCancel failed: " << rc << "\\n"; return 1;
     }
-    if (const int rc = testSimulatorAggregateRiskLimit()) {
+    if (const int rc = testSimulatorTakeProfitRearmAndLifecycleLatch()) {\n        std::cerr << "testSimulatorTakeProfitRearmAndLifecycleLatch failed: " << rc << "\\n"; return 1;\n    }\n    if (const int rc = testSimulatorAggregateRiskLimit()) {
         std::cerr << "testSimulatorAggregateRiskLimit failed: " << rc << "\\n"; return 1;
     }
     std::cout << "dynamic_range_grid_tests: PASS\n";
