@@ -10,7 +10,7 @@ permissions:
 jobs:
   matrix-offline-backtest:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[run-matrix-backtest]')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -19,6 +19,12 @@ jobs:
 
       - name: Install dependencies
         run: |
+          set -euo pipefail
+          for source in /etc/apt/sources.list.d/*; do
+            if [ -f "$source" ] && grep -q "packages.microsoft.com" "$source"; then
+              sudo rm -f "$source"
+            fi
+          done
           sudo apt-get update
           sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev
 
