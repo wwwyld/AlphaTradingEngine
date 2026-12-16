@@ -53,8 +53,20 @@ public:
                 update.executionTimeMs != minuteBars.candles[update.executionBarIndex].openTimeMs ||
                 (i && update.executionBarIndex <= lastScheduleBar) ||
                 (update.rangeActive && update.plan.eligible &&
-                 update.plan.levels.empty()))
+                 update.plan.levels.empty()) ||
+                (!update.plan.eligible && !update.plan.levels.empty()))
                 return fail("invalid_dynamic_grid_schedule");
+            for (const auto& level : update.plan.levels) {
+                const bool finite = std::isfinite(level.entry) &&
+                    std::isfinite(level.target) && std::isfinite(level.stop) &&
+                    std::isfinite(level.quantity);
+                const bool geometry = level.isLong
+                    ? level.stop < level.entry && level.entry < level.target
+                    : level.target < level.entry && level.entry < level.stop;
+                if (!finite || level.entry <= 0.0 || level.target <= 0.0 ||
+                    level.stop <= 0.0 || level.quantity <= 0.0 || !geometry)
+                    return fail("invalid_dynamic_grid_plan_level");
+            }
             lastScheduleBar = update.executionBarIndex;
         }
         for (std::size_t i = 0; i < fundingEvents.size(); ++i) {
