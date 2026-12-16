@@ -1,0 +1,74 @@
+#include "research/SharedTrendGridPortfolioExecution.h"
+
+#include <cmath>
+#include <iostream>
+
+namespace {
+market::KlineSeries bars() {
+    market::KlineSeries s; s.symbol = "BTCUSDT"; s.interval = "1m";
+    s.candles = {
+        {0, 59999, 100.0, 101.0, 99.0, 100.0, 1.0},
+        {60000, 119999, 100.0, 102.0, 99.0, 101.0, 1.0},
+        {120000, 179999, 101.0, 103.0, 100.0, 102.0, 1.0},
+        {180000, 239999, 102.0, 103.0, 99.0, 100.0, 1.0}
+    };
+    return s;
+}
+bool near(double a, double b, double tol=1e-8) { return std::abs(a-b) <= tol; }
+}
+
+int main() {
+    research::SharedPortfolioExecutionConfig cfg;
+    cfg.initialEquity = 10000.0;
+    cfg.maxRiskFraction = 0.01;
+    cfg.maxGrossLeverage = 1.0;
+    cfg.takerFeeRate = 0.0;
+    cfg.slippageBps = 0.0;
+
+    // Trend enters first and consumes 60 USDT stop risk. The range grid then
+    // receives only the remaining 40 USDT from the same account.
+    std::vector<research::SharedPortfolioEntryOrder> orders{
+        {1, 0, research::SharedPortfolioSleeve::Trend,
+         research::SharedPortfolioSide::Long,
+         research::SharedPortfolioOrderKind::MarketAtOpen, 20.0, 0.0, 97.0, 110.0, false},
+        {2, 1, research::SharedPortfolioSleeve::DynamicGrid,
+         research::SharedPortfolioSide::Long,
+         research::SharedPortfolioOrderKind::Limit, 20.0, 100.0, 98.0, 105.0, true}
+    };
+    std::vector<research::SharedPortfolioRegimePoint> regimes{
+        {0, market::Regime::Uptrend}, {1, market::Regime::Range},
+        {3, market::Regime::Uptrend}
+    };
+    const auto result = research::SharedTrendGridPortfolioExecution{}.run(
+        bars(), orders, regimes, {}, cfg);
+    if (!result.valid || result.acceptedEntries != 2 ||
+        result.trades.size() != 2 || result.finalEquity <= 0.0) {
+        std::cerr << "shared 1m execution must accept both sleeves under one budget: "
+                  << result.error << "\n";
+        return 1;
+    }
+    const auto grid = result.trades[1];
+    if (grid.sleeve != research::SharedPortfolioSleeve::DynamicGrid ||
+        grid.quantity > 20.0 || result.ledger.empty()) return 2;
+
+    // A range-only resting limit is cancelled on the first non-Range regime.
+    std::vector<research::SharedPortfolioEntryOrder> pending{
+        {9, 0, research::SharedPortfolioSleeve::DynamicGrid,
+         research::SharedPortfolioSide::Long,
+         research::SharedPortfolioOrderKind::Limit, 1.0, 90.0, 80.0, 110.0, true}
+    };
+    const auto cancelled = research::SharedTrendGridPortfolioExecution{}.run(
+        bars(), pending, {{0, market::Regime::Range}, {1, market::Regime::Uptrend}},
+        {}, cfg);
+    if (!cancelled.valid || cancelled.cancelledOrders != 1 ||
+        cancelled.acceptedEntries != 0) return 3;
+
+    // An invalid candle interval must fail closed.
+    auto invalidBars = bars(); invalidBars.interval = "15m";
+    const auto invalid = research::SharedTrendGridPortfolioExecution{}.run(
+        invalidBars, {}, {}, {}, cfg);
+    if (invalid.valid) return 4;
+
+    std::cout << "shared trend-grid execution tests passed\n";
+    return 0;
+}
