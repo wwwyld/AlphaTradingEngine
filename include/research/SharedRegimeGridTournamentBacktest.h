@@ -428,6 +428,7 @@ public:
 
         const GridCandidate baseline{"baseline", config.base.bounds, config.base.grid};
         // The default configuration is also represented in the factorial sweep.
+        // All candidate evaluation remains training-only; OOS uses the frozen winner.
         // Fixed 5 x 4 x 4 x 5 factorial tournament (400 candidates).
         // Sizing, fees, slippage, funding model, RR hurdle, ATR period,
         // risk cap and leverage remain frozen for every candidate.
