@@ -158,6 +158,32 @@ int main() {
         return 12;
     }
 
+    // Conditional gate uses only the closed-H1 snapshot attached to the
+    // regime decision. Low directional efficiency exits immediately.
+    auto gatedConfig = targetedConfig;
+    gatedConfig.downtrendToRangeDelayMinEfficiency = 0.25;
+    std::vector<research::TradeDecisionSnapshot> lowEfficiencySnapshots(5);
+    for (auto& snapshot : lowEfficiencySnapshots) snapshot.available = true;
+    lowEfficiencySnapshots[2].rangeEfficiency = 0.10;
+    const auto lowEfficiencyExit = research::RegimePortfolioBacktest{}.run(
+        targetedBars, targetedRegimes, targetedUp, targetedDown, targetedRange,
+        {}, gatedConfig, {}, lowEfficiencySnapshots);
+    if (!lowEfficiencyExit.valid || lowEfficiencyExit.trades != 1 ||
+        lowEfficiencyExit.ledger.front().exitBar != 3) {
+        std::cerr << "efficiency gate must exit immediately below threshold\\n";
+        return 14;
+    }
+    auto highEfficiencySnapshots = lowEfficiencySnapshots;
+    highEfficiencySnapshots[2].rangeEfficiency = 0.30;
+    const auto highEfficiencyExit = research::RegimePortfolioBacktest{}.run(
+        targetedBars, targetedRegimes, targetedUp, targetedDown, targetedRange,
+        {}, gatedConfig, {}, highEfficiencySnapshots);
+    if (!highEfficiencyExit.valid || highEfficiencyExit.trades != 1 ||
+        highEfficiencyExit.ledger.front().exitBar != 4) {
+        std::cerr << "efficiency gate must delay above threshold\\n";
+        return 15;
+    }
+
     // The targeted rule must not delay a Downtrend -> Uptrend reversal.
     auto reversalRegimes = targetedRegimes;
     reversalRegimes[2] = market::Regime::Uptrend;
