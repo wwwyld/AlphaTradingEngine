@@ -241,7 +241,8 @@ public:
                     return fail("dynamic_grid_lifecycle_fill_mismatch");
                 positions.push_back(p); ++out.fills;
                 RangeGridLedgerEvent e; e.type = RangeGridEventType::OrderFilled;
-                e.barIndex = i; e.timestampMs = bar.openTimeMs;\n                e.levelIndex = static_cast<std::size_t>(p.orderId); e.isLong = p.isLong;
+                e.barIndex = i; e.timestampMs = bar.openTimeMs;
+                e.levelIndex = static_cast<std::size_t>(p.orderId); e.isLong = p.isLong;
                 e.price = fill; e.quantity = p.quantity; e.fee = p.entryFee;
                 e.reason = "dynamic_limit_touch_with_adverse_slippage";
                 out.ledger.push_back(e);
