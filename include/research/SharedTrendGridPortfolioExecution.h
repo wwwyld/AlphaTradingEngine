@@ -219,7 +219,8 @@ public:
                                  const char* reason, bool unwind) {
             const double direction = p.account.side == SharedPortfolioSide::Long ? 1.0 : -1.0;
             const double exit = rawPrice * (direction > 0.0 ? 1.0 - slip : 1.0 + slip);
-            const double exitSlippage = p.account.quantity * std::abs(exit - rawPrice);\n            const double exitFee = p.account.quantity * exit * config.takerFeeRate;
+            const double exitSlippage = p.account.quantity * std::abs(exit - rawPrice);
+            const double exitFee = p.account.quantity * exit * config.takerFeeRate;
             const double gross = direction * p.account.quantity * (exit - p.entryPrice);
             account.realizedEquity += gross - exitFee;
             const double fees = p.entryFee + exitFee;
@@ -228,11 +229,16 @@ public:
             trade.sleeve = p.account.sleeve; trade.side = p.account.side;
             trade.entryBar = p.entryBar; trade.exitBar = barIndex;
             trade.quantity = p.account.quantity; trade.entryPrice = p.entryPrice;
-            trade.exitPrice = exit; trade.grossPnl = gross;\n            trade.entrySlippage = p.entrySlippage;\n            trade.exitSlippage = exitSlippage;\n            trade.totalSlippage = p.entrySlippage + exitSlippage;\n            trade.fees = fees;
+            trade.exitPrice = exit; trade.grossPnl = gross;
+            trade.entrySlippage = p.entrySlippage;
+            trade.exitSlippage = exitSlippage;
+            trade.totalSlippage = p.entrySlippage + exitSlippage;
+            trade.fees = fees;
             trade.funding = p.fundingPaid;
             trade.netPnl = gross - fees + p.fundingPaid;
             trade.exitReason = reason; out.trades.push_back(trade);
-            out.grossPnl += gross; out.totalFees += exitFee;\n            out.totalSlippage += trade.totalSlippage;
+            out.grossPnl += gross; out.totalFees += exitFee;
+            out.totalSlippage += trade.totalSlippage;
             if (unwind) ++out.regimeUnwinds;
             SharedPortfolioLedgerEvent event;
             event.timestampMs = std::string(reason) == "end_of_data"
@@ -451,7 +457,8 @@ public:
                 p.account.grossNotional = assessment.candidateNotional;
                 p.sourceOrderId = o.orderId; p.entryBar = barIndex;
                 p.entryRegime = currentRegime;
-                p.entryPrice = fill; p.stop = o.stopPrice; p.target = o.targetPrice;\n                p.entrySlippage = assessment.approvedQuantity * std::abs(fill - rawEntry);
+                p.entryPrice = fill; p.stop = o.stopPrice; p.target = o.targetPrice;
+                p.entrySlippage = assessment.approvedQuantity * std::abs(fill - rawEntry);
                 p.entryFee = assessment.candidateNotional * config.takerFeeRate;
                 account.realizedEquity -= p.entryFee;
                 out.totalFees += p.entryFee;
