@@ -15,6 +15,9 @@ struct RegimeWalkForwardConfig {
     std::size_t trainBars = 6U * 30U * 96U;
     std::size_t testBars = 30U * 96U;
     RegimeStrategyBacktestConfig base;
+    // Optional per-fold candidate lock for controlled ablation experiments.
+    // When provided, variants reuse the baseline-selected candidate in each fold.
+    std::vector<std::size_t> fixedCandidateByFold;
 };
 
 struct RegimeWalkForwardFold {
@@ -73,7 +76,10 @@ public:
             m15.symbol != h1.symbol || m15.symbol != h4.symbol ||
             config.trainBars == 0 || config.testBars == 0 ||
             m15.candles.size() < config.trainBars + config.testBars ||
-            !std::isfinite(out.initialEquity) || out.initialEquity <= 0.0) {
+            !std::isfinite(out.initialEquity) || out.initialEquity <= 0.0 ||
+            (!config.fixedCandidateByFold.empty() &&
+             config.fixedCandidateByFold.size() !=
+                 (m15.candles.size() - config.trainBars) / config.testBars)) {
             out.error = "invalid_series_or_walk_forward_window";
             return out;
         }
@@ -133,23 +139,48 @@ public:
             double bestReturn = 0.0;
             double bestDrawdown = 0.0;
             bool foundCandidate = false;
-            for (std::size_t candidate = 0; candidate < candidates.size(); ++candidate) {
-                auto candidateConfig = candidates[candidate];
+            const std::size_t foldIndex = (testStart - config.trainBars) / config.testBars;
+            if (!config.fixedCandidateByFold.empty()) {
+                selected = config.fixedCandidateByFold[foldIndex];
+                if (selected >= candidates.size()) {
+                    out.error = "fixed_candidate_index_out_of_range";
+                    return out;
+                }
+                // Candidate choice is inherited from the baseline fold. Train
+                // diagnostics are also measured with baseline exit timing so
+                // only the OOS exit policy differs in the controlled variant.
+                auto candidateConfig = candidates[selected];
                 candidateConfig.tradeStartTimeMs = trainStartTime;
                 candidateConfig.portfolio.initialEquity = out.initialEquity;
+                candidateConfig.portfolio.transitionExitDelayBars = 0;
                 const auto trained = RegimeStrategyBacktest{}.run(
                     train15, train1h, train4h, trainFunding, candidateConfig);
-                if (!trained.valid) continue;
-                // Penalize drawdown while selecting; all costs are already
-                // reflected in net equity. This is a fixed rule, not tuned.
-                const double score = trained.portfolio.totalReturn -
-                                     0.75 * trained.portfolio.maxDrawdown;
-                if (!foundCandidate || score > bestScore) {
-                    foundCandidate = true;
-                    selected = candidate;
-                    bestScore = score;
-                    bestReturn = trained.portfolio.totalReturn;
-                    bestDrawdown = trained.portfolio.maxDrawdown;
+                if (!trained.valid) {
+                    out.error = "fixed_training_candidate_rejected";
+                    return out;
+                }
+                bestReturn = trained.portfolio.totalReturn;
+                bestDrawdown = trained.portfolio.maxDrawdown;
+                foundCandidate = true;
+            } else {
+                for (std::size_t candidate = 0; candidate < candidates.size(); ++candidate) {
+                    auto candidateConfig = candidates[candidate];
+                    candidateConfig.tradeStartTimeMs = trainStartTime;
+                    candidateConfig.portfolio.initialEquity = out.initialEquity;
+                    const auto trained = RegimeStrategyBacktest{}.run(
+                        train15, train1h, train4h, trainFunding, candidateConfig);
+                    if (!trained.valid) continue;
+                    // Penalize drawdown while selecting; all costs are already
+                    // reflected in net equity. This is a fixed rule, not tuned.
+                    const double score = trained.portfolio.totalReturn -
+                                         0.75 * trained.portfolio.maxDrawdown;
+                    if (!foundCandidate || score > bestScore) {
+                        foundCandidate = true;
+                        selected = candidate;
+                        bestScore = score;
+                        bestReturn = trained.portfolio.totalReturn;
+                        bestDrawdown = trained.portfolio.maxDrawdown;
+                    }
                 }
             }
             if (!foundCandidate) {
