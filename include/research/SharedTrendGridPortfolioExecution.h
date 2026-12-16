@@ -177,6 +177,7 @@ public:
             SharedPortfolioOpenPosition account;
             std::uint64_t sourceOrderId = 0;
             std::size_t entryBar = 0;
+            market::Regime entryRegime = market::Regime::Unknown;
             double entryPrice = 0.0, stop = 0.0, target = 0.0;
             double entryFee = 0.0, fundingPaid = 0.0;
         };
@@ -309,6 +310,18 @@ public:
                                     return fail("shared_ledger_append_failed");
                     }
                 }
+                // Trend inventory is tied to the regime that created it.
+                // Close it at the first 1m open where that regime is no longer
+                // confirmed; do not carry a long through a Downtrend (or vice versa).
+                for (auto& p : positions) {
+                    if (p.account.quantity <= 0.0 ||
+                        p.account.sleeve != SharedPortfolioSleeve::Trend) continue;
+                    if (nextRegime != p.entryRegime) {
+                        if (!closePosition(p, barIndex, bar.open,
+                                           "trend_regime_handoff", true))
+                            return fail("shared_ledger_append_failed");
+                    }
+                }
             }
 
             // Existing inventory exits before any new entry on this minute.
@@ -411,6 +424,7 @@ public:
                 p.account.stopRisk = assessment.candidateRisk;
                 p.account.grossNotional = assessment.candidateNotional;
                 p.sourceOrderId = o.orderId; p.entryBar = barIndex;
+                p.entryRegime = currentRegime;
                 p.entryPrice = fill; p.stop = o.stopPrice; p.target = o.targetPrice;
                 p.entryFee = assessment.candidateNotional * config.takerFeeRate;
                 account.realizedEquity -= p.entryFee;
