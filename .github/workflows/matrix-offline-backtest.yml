@@ -2,7 +2,7 @@ name: BTCUSDT decision-matrix offline validation
 
 on:
   push:
-    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament]
+    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament, research/trend-trade-signal-attribution]
 
 permissions:
   contents: read
