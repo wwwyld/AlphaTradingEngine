@@ -93,6 +93,11 @@ int testGridPlanFiltersEachLevelByNetRR() {
         const auto assessment = research::assessRangeGridLevel(level, costs, 2.5);
         if (!assessment.eligible || assessment.netRewardRisk < 2.5) return 2;
     }
+    bounds.heightAtr = 1.5;
+    config.minimumNetRewardRisk = 2.5;
+    const auto narrow = research::buildRangeGridPlan(bounds, config, costs);
+    if (narrow.eligible || !narrow.levels.empty()) return 4;
+    bounds.heightAtr = 10.0;
     config.minimumNetRewardRisk = 100.0;
     const auto rejected = research::buildRangeGridPlan(bounds, config, costs);
     if (rejected.eligible || !rejected.levels.empty()) return 3;
