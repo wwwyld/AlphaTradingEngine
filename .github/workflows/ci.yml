@@ -178,3 +178,44 @@ jobs:
             data/historical/binance_um/BTCUSDT/daily_sentiment_factors.csv
           if-no-files-found: warn
           retention-days: 30
+
+  g1-trade-visualizer:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[generate-g1-visualizer]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download existing G1 three-year artifact (no backtest rerun)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/yuanlongdong/AlphaTradingEngine/actions/artifacts/17049276818/zip \
+            -o /tmp/g1-three-year.zip
+          unzip -q /tmp/g1-three-year.zip -d /tmp/g1-three-year
+          test -s /tmp/g1-three-year/data/historical/binance_um/BTCUSDT/G1_matrix_trades.csv
+
+      - name: Generate G1 viewer using the committed 15m candle cache
+        run: |
+          set -euo pipefail
+          test -s data/historical/binance_um/BTCUSDT/BTCUSDT_15m.csv
+          mkdir -p reports/trade-viewers
+          python3 scripts/generate_trade_visualizer.py \
+            --candles data/historical/binance_um/BTCUSDT/BTCUSDT_15m.csv \
+            --trades /tmp/g1-three-year/data/historical/binance_um/BTCUSDT/G1_matrix_trades.csv \
+            --output reports/trade-viewers/G1_matrix.html
+
+      - name: Upload G1 interactive HTML report
+        uses: actions/upload-artifact@v4
+        with:
+          name: G1-interactive-trade-visualizer
+          path: reports/trade-viewers/G1_matrix.html
+          if-no-files-found: error
+          retention-days: 30
