@@ -155,6 +155,27 @@ int main() {
         }
     }
 
+    // Direction-specific entry-mode overrides preserve the same causal regimes
+    // and leave both long and short directions eligible.
+    for (const auto modes : {
+             std::pair{research::TrendEntryMode::PullbackOnly,
+                       research::TrendEntryMode::BreakoutOnly},
+             std::pair{research::TrendEntryMode::BreakoutOnly,
+                       research::TrendEntryMode::PullbackOnly}}) {
+        auto variantConfig = config;
+        variantConfig.signalsOnly = true;
+        variantConfig.forceTrendEntryModeByDirection = true;
+        variantConfig.longTrendEntryMode = modes.first;
+        variantConfig.shortTrendEntryMode = modes.second;
+        const auto variant = research::RegimeStrategyBacktest{}.run(
+            m15, h1, h4, {}, variantConfig);
+        if (!variant.valid || variant.regimes != result.regimes ||
+            variant.trendSignals.size() != result.trendSignals.size()) {
+            std::cerr << "direction-specific entry override changed regimes or failed\\n";
+            return 17;
+        }
+    }
+
     auto baselineConfig = config;
     baselineConfig.useDecisionMatrix = false;
     const auto baseline = research::RegimeStrategyBacktest{}.run(
