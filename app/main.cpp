@@ -193,6 +193,7 @@ int main(int argc, char** argv)
     RunMode runMode = RunMode::PAPER;
     bool diagnose = false;
     bool historicalBacktest = false;
+    bool sharedTournamentOnly = false;
     std::int64_t startTimeMs = -1;
     std::int64_t endTimeMs = 0;
 
@@ -200,6 +201,10 @@ int main(int argc, char** argv)
         const std::string arg = argv[i];
         if (arg == "--diagnose") diagnose = true;
         else if (arg == "--backtest-btcusdt") historicalBacktest = true;
+        else if (arg == "--shared-portfolio-tournament") {
+            historicalBacktest = true;
+            sharedTournamentOnly = true;
+        }
         else if (arg.rfind("--start-ms=", 0) == 0) {
             if (!parseInt64Arg(arg.substr(11), startTimeMs)) {
                 std::cerr << "invalid --start-ms value\n";
@@ -238,7 +243,8 @@ int main(int argc, char** argv)
                       << "[--end-ms=UNIX_MS] [--cache-dir=PATH]\n";
             return 2;
         }
-        return research::OfflineBtcusdtBacktestRunner::run(startTimeMs, endTimeMs, cacheDirectory);
+        return research::OfflineBtcusdtBacktestRunner::run(
+            startTimeMs, endTimeMs, cacheDirectory, sharedTournamentOnly);
     }
 
     if (diagnose) {
