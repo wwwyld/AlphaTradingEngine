@@ -151,3 +151,10 @@ add_executable(shared_portfolio_account_tests
 )
 target_include_directories(shared_portfolio_account_tests PRIVATE include)
 add_test(NAME shared_portfolio_account_tests COMMAND shared_portfolio_account_tests)
+
+add_executable(shared_trend_grid_portfolio_execution_tests
+  tests/shared_trend_grid_portfolio_execution_tests.cpp
+)
+target_include_directories(shared_trend_grid_portfolio_execution_tests PRIVATE include)
+add_test(NAME shared_trend_grid_portfolio_execution_tests
+  COMMAND shared_trend_grid_portfolio_execution_tests)
