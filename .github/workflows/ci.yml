@@ -8,6 +8,7 @@ on:
       - feat/shared-trend-grid-portfolio-contract
       - research/isolated-grid-parameter-tournament
       - research/trend-direction-repair
+      - research/trend-entry-mode-tournament
   pull_request:
     branches:
       - main
@@ -142,6 +143,12 @@ jobs:
             data/historical/binance_um/BTCUSDT/G6_matrix_no_longs_folds.csv
             data/historical/binance_um/BTCUSDT/G7_matrix_no_shorts_trades.csv
             data/historical/binance_um/BTCUSDT/G7_matrix_no_shorts_folds.csv
+            data/historical/binance_um/BTCUSDT/G8_matrix_pullback_only_trades.csv
+            data/historical/binance_um/BTCUSDT/G8_matrix_pullback_only_folds.csv
+            data/historical/binance_um/BTCUSDT/G9_matrix_breakout_only_trades.csv
+            data/historical/binance_um/BTCUSDT/G9_matrix_breakout_only_folds.csv
+            data/historical/binance_um/BTCUSDT/G10_matrix_combined_only_trades.csv
+            data/historical/binance_um/BTCUSDT/G10_matrix_combined_only_folds.csv
             data/historical/binance_um/BTCUSDT/daily_sentiment_factors.csv
           if-no-files-found: warn
           retention-days: 30
