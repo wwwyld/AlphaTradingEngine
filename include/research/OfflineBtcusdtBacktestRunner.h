@@ -792,7 +792,15 @@ public:
                 << (tournament.gridCandidatePassedTrainingGate ? "yes" : "no") << "\n"
                 << "grid_training_trades: " << tournament.trainingGridTrades << "\n"
                 << "grid_training_net_pnl_usdt: " << tournament.trainingGridNetPnl << "\n"
-                << "grid_training_profit_factor: " << tournament.trainingGridProfitFactor << "\n";
+                << "grid_training_profit_factor: " << tournament.trainingGridProfitFactor << "\n"
+                << "grid_training_max_drawdown: " << tournament.trainingGridMaxDrawdown << "\n"
+                << "grid_candidate_count: " << tournament.trainingGridCandidateCount << "\n"
+                << "grid_scored_independently: "
+                << (tournament.trainingGridScoredIndependently ? "yes" : "no") << "\n"
+                << "grid_selected_lookback_m15_bars: " << tournament.selectedGridLookbackBars << "\n"
+                << "grid_selected_minimum_height_atr: " << tournament.selectedGridMinimumHeightAtr << "\n"
+                << "grid_selected_stop_buffer_atr: " << tournament.selectedGridStopBufferAtr << "\n"
+                << "grid_selected_intervals: " << tournament.selectedGridIntervals << "\n";
             printGroup(tournament.g0);
             printGroup(tournament.g1);
             printGroup(tournament.g2);
