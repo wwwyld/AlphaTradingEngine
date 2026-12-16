@@ -1008,6 +1008,35 @@ public:
             return 54;
         }
 
+        // Single-variable ablation: require the closed signal candle body to
+        // agree with the mean-reversion direction; all other settings and
+        // fold-selected trend candidates remain locked to the prior groups.
+        auto group16RangeCandleConfirmedBase = group7RangeEnabledBase;
+        group16RangeCandleConfirmedBase.range.requireDirectionalCandleConfirmation = true;
+        RegimeWalkForwardConfig group16RangeCandleConfirmedConfig;
+        group16RangeCandleConfirmedConfig.base = group16RangeCandleConfirmedBase;
+        group16RangeCandleConfirmedConfig.fixedCandidateByFold = group7LockedCandidates;
+        const auto group16RangeCandleConfirmed = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, group16RangeCandleConfirmedConfig);
+        if (!group16RangeCandleConfirmed.valid) {
+            std::cerr << "[FAIL] Group-16 range candle-confirmed WFO failed: "
+                      << group16RangeCandleConfirmed.error << "\n";
+            return 55;
+        }
+
+        auto group17RangeCandleConfirmedBase = group11RangeEnabledBase;
+        group17RangeCandleConfirmedBase.range.requireDirectionalCandleConfirmation = true;
+        RegimeWalkForwardConfig group17RangeCandleConfirmedConfig;
+        group17RangeCandleConfirmedConfig.base = group17RangeCandleConfirmedBase;
+        group17RangeCandleConfirmedConfig.fixedCandidateByFold = group11LockedCandidates;
+        const auto group17RangeCandleConfirmed = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, group17RangeCandleConfirmedConfig);
+        if (!group17RangeCandleConfirmed.valid) {
+            std::cerr << "[FAIL] Group-17 range candle-confirmed WFO failed: "
+                      << group17RangeCandleConfirmed.error << "\n";
+            return 56;
+        }
+
         RegimeWalkForwardConfig greedCostStress15WalkConfig;
         greedCostStress15WalkConfig.base = greedCostStress15Config;
         const auto greedCostStress15WalkForward = RegimeWalkForwardBacktest{}.run(
@@ -1148,6 +1177,22 @@ public:
                 "group11_range_enabled", group11RangeEnabled, m15)) {
             std::cerr << "[FAIL] unable to write targeted downtrend-to-range ledgers\\n";
             return 50;
+        }
+
+        if (!writeWalkForwardLedger(
+                (std::filesystem::path("reports") / "group16_range_candle_confirmed_folds.csv").string(),
+                "group16_range_candle_confirmed", group16RangeCandleConfirmed, m15) ||
+            !writeWalkForwardLedger(
+                (std::filesystem::path("reports") / "group17_range_candle_confirmed_folds.csv").string(),
+                "group17_range_candle_confirmed", group17RangeCandleConfirmed, m15) ||
+            !writeWalkForwardTradeLedger(
+                (std::filesystem::path("reports") / "group16_range_candle_confirmed_trades.csv").string(),
+                "group16_range_candle_confirmed", group16RangeCandleConfirmed, m15) ||
+            !writeWalkForwardTradeLedger(
+                (std::filesystem::path("reports") / "group17_range_candle_confirmed_trades.csv").string(),
+                "group17_range_candle_confirmed", group17RangeCandleConfirmed, m15)) {
+            std::cerr << "[FAIL] unable to write range candle-confirmation ledgers\n";
+            return 57;
         }
 
         if (!writeWalkForwardTransitionLedger(
@@ -1436,6 +1481,12 @@ public:
                   << "group15_wfo_trades: " << greedSlippageOnly15WalkForward.trades << "\n"
                   << "group15_wfo_fees_usdt: " << greedSlippageOnly15WalkForward.fees << "\n"
                   << "group15_wfo_funding_usdt: " << greedSlippageOnly15WalkForward.funding << "\n"
+                  << "group16_range_candle_confirmed_wfo_net_return_pct: " << group16RangeCandleConfirmed.totalReturn * 100.0 << "\\n"
+                  << "group16_range_candle_confirmed_wfo_max_fold_drawdown_pct: " << group16RangeCandleConfirmed.maxFoldDrawdown * 100.0 << "\\n"
+                  << "group16_range_candle_confirmed_wfo_trades: " << group16RangeCandleConfirmed.trades << "\\n"
+                  << "group17_range_candle_confirmed_wfo_net_return_pct: " << group17RangeCandleConfirmed.totalReturn * 100.0 << "\\n"
+                  << "group17_range_candle_confirmed_wfo_max_fold_drawdown_pct: " << group17RangeCandleConfirmed.maxFoldDrawdown * 100.0 << "\\n"
+                  << "group17_range_candle_confirmed_wfo_trades: " << group17RangeCandleConfirmed.trades << "\\n"
                   << "wfo_window: 6 months train / 1 month test, rolling OOS\n";
         return 0;
     }
