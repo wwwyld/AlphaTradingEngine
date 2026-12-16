@@ -50,3 +50,5 @@ The shared execution trade ledger now exports:
 - stop-gap loss in USDT, measured as the adverse difference between the theoretical stop and actual stop exit fill.
 
 MAE/MFE are calculated from 1-minute candle highs/lows. For the entry minute, the candle range may include price movement before the actual fill; treat these two metrics as bar-level estimates, not tick-accurate path reconstruction. Stop-gap loss is zero for non-stop exits and does not double-count the slippage already included in realized PnL.
+
+A deterministic execution regression test covers a 20-unit long with a 97 stop from a 100 fill: modeled initial risk is 60 USDT, and a gap exit at 95 records 40 USDT of stop-gap loss separately from the realized trade PnL.
