@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Audit trade ledgers and produce monthly sleeve/side attribution.
-
-This is a reporting/validation utility only. It does not change strategy logic.
-"""
+"""Audit G8-G12 trade ledgers and emit a deduplicated UTC monthly report."""
 from __future__ import annotations
 
 import argparse
@@ -11,7 +8,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Dict, Iterable, List, Tuple
+from typing import Dict, List, Tuple
 
 GROUP_FILES = {
     "G8": "G8_matrix_pullback_only_trades.csv",
@@ -22,10 +19,9 @@ GROUP_FILES = {
 }
 REQUIRED = {
     "group", "position_id", "sleeve", "side", "entry_time_ms", "exit_time_ms",
-    "gross_pnl_usdt", "fees_usdt", "funding_usdt", "net_pnl_usdt",
-    "total_slippage_usdt", "exit_reason",
+    "quantity", "entry_price", "exit_price", "gross_pnl_usdt", "fees_usdt",
+    "funding_usdt", "net_pnl_usdt", "total_slippage_usdt", "exit_reason",
 }
-# IDs differ by tournament group; these fields define the economic grid fill.
 GRID_FINGERPRINT = (
     "sleeve", "side", "entry_time_ms", "exit_time_ms", "quantity",
     "entry_price", "exit_price", "gross_pnl_usdt", "fees_usdt",
@@ -62,7 +58,6 @@ def load_trades(path: Path) -> List[dict]:
             ).strftime("%Y-%m")
             for field in MONEY_FIELDS:
                 row["_" + field] = dec(row[field], field, number)
-            # Reconcile the exported net PnL convention: gross - fees + funding.
             expected = (row["_gross_pnl_usdt"] - row["_fees_usdt"]
                         + row["_funding_usdt"])
             if abs(expected - row["_net_pnl_usdt"]) > Decimal("0.00001"):
@@ -75,34 +70,7 @@ def load_trades(path: Path) -> List[dict]:
 
 
 def fingerprint(row: dict) -> Tuple[str, ...]:
-    return tuple(row.get(field, "") for field in GRID_FINGERPRINT)
-
-
-def write_monthly(rows_by_group: Dict[str, List[dict]], output_dir: Path) -> None:
-    totals = defaultdict(lambda: {
-        "trades": 0, **{field: Decimal("0") for field in MONEY_FIELDS}
-    })
-    for group, rows in rows_by_group.items():
-        for row in rows:
-            key = (group, row["_month"], row["sleeve"], row["side"])
-            item = totals[key]
-            item["trades"] += 1
-            for field in MONEY_FIELDS:
-                item[field] += row["_" + field]
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-    path = output_dir / "monthly_trade_attribution.csv"
-    columns = ["group", "month_utc", "sleeve", "side", "trades",
-               *MONEY_FIELDS]
-    with path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=columns)
-        writer.writeheader()
-        for (group, month, sleeve, side), item in sorted(totals.items()):
-            result = {"group": group, "month_utc": month, "sleeve": sleeve,
-                      "side": side, "trades": item["trades"]}
-            result.update({field: format(item[field], "f")
-                           for field in MONEY_FIELDS})
-            writer.writerow(result)
+    return tuple(row[field] for field in GRID_FINGERPRINT)
 
 
 def audit_shared_grid(rows_by_group: Dict[str, List[dict]]) -> Tuple[int, Decimal]:
@@ -113,7 +81,6 @@ def audit_shared_grid(rows_by_group: Dict[str, List[dict]]) -> Tuple[int, Decima
     )
     if not baseline:
         raise ValueError(f"{baseline_group}: no dynamic_grid rows to compare")
-
     for group, rows in rows_by_group.items():
         current = sorted(
             fingerprint(row) for row in rows
@@ -123,18 +90,55 @@ def audit_shared_grid(rows_by_group: Dict[str, List[dict]]) -> Tuple[int, Decima
             raise ValueError(
                 f"shared grid ledger differs: {baseline_group} vs {group}"
             )
+    shared = [row for row in rows_by_group[baseline_group]
+              if row["sleeve"] == "dynamic_grid"]
+    return len(shared), sum(
+        (row["_net_pnl_usdt"] for row in shared), Decimal("0")
+    )
 
-    # Count and sum the shared sleeve once, never once per strategy variant.
-    shared_rows = [row for row in rows_by_group[baseline_group]
-                   if row["sleeve"] == "dynamic_grid"]
-    net = sum((row["_net_pnl_usdt"] for row in shared_rows), Decimal("0"))
-    return len(shared_rows), net
+
+def write_monthly(rows_by_group: Dict[str, List[dict]], output_dir: Path) -> Path:
+    totals = defaultdict(lambda: {
+        "trades": 0, **{field: Decimal("0") for field in MONEY_FIELDS}
+    })
+    # Trend rows remain group-specific. The identical grid ledger is included
+    # exactly once under the explicit SHARED_GRID scope.
+    for group, rows in rows_by_group.items():
+        for row in rows:
+            if row["sleeve"] == "dynamic_grid":
+                continue
+            add_row(totals, group, row)
+    first_group = next(iter(rows_by_group))
+    for row in rows_by_group[first_group]:
+        if row["sleeve"] == "dynamic_grid":
+            add_row(totals, "SHARED_GRID", row)
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    path = output_dir / "monthly_trade_attribution.csv"
+    columns = ["scope", "month_utc", "sleeve", "side", "trades",
+               *MONEY_FIELDS]
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=columns)
+        writer.writeheader()
+        for (scope, month, sleeve, side), item in sorted(totals.items()):
+            result = {"scope": scope, "month_utc": month, "sleeve": sleeve,
+                      "side": side, "trades": item["trades"]}
+            result.update({field: format(item[field], "f")
+                           for field in MONEY_FIELDS})
+            writer.writerow(result)
+    return path
+
+
+def add_row(totals: dict, scope: str, row: dict) -> None:
+    item = totals[(scope, row["_month"], row["sleeve"], row["side"])]
+    item["trades"] += 1
+    for field in MONEY_FIELDS:
+        item[field] += row["_" + field]
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--trades-dir", type=Path, required=True,
-                        help="directory containing the five G8-G12 trade CSVs")
+    parser.add_argument("--trades-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
 
@@ -146,11 +150,11 @@ def main() -> int:
         rows_by_group[group] = load_trades(path)
 
     grid_count, grid_net = audit_shared_grid(rows_by_group)
-    write_monthly(rows_by_group, args.output_dir)
-    print("PASS: all G8-G12 shared dynamic_grid ledgers match exactly")
+    report = write_monthly(rows_by_group, args.output_dir)
+    print("PASS: G8-G12 shared dynamic_grid economic rows match exactly")
     print(f"shared_grid_trades={grid_count}")
     print(f"shared_grid_net_pnl_usdt={grid_net}")
-    print(f"monthly_report={args.output_dir / 'monthly_trade_attribution.csv'}")
+    print(f"monthly_report={report}")
     return 0
 
 
