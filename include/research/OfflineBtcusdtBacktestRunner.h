@@ -733,14 +733,14 @@ public:
                 const auto foldPath = path((group.name + "_folds.csv").c_str());
                 std::ofstream foldsOut(foldPath);
                 if (!foldsOut) return false;
-                foldsOut << "fold,start_time_ms,end_time_ms,trades,wins,fees_usdt,funding_usdt,closed_trade_net_pnl_usdt\n";
+                foldsOut << "fold,start_time_ms,end_time_ms,trades,wins,fees_usdt,slippage_usdt,funding_usdt,closed_trade_net_pnl_usdt\n";
                 foldsOut << std::setprecision(12);
                 for (std::size_t i = 0; i < group.foldLedger.size(); ++i) {
                     const auto& fold = group.foldLedger[i];
                     foldsOut << i + 1 << ',' << fold.startTimeMs << ','
                         << fold.endTimeMs << ',' << fold.trades << ','
                         << fold.wins << ',' << fold.fees << ','
-                        << fold.funding << ',' << fold.netPnl << '\n';
+                        << fold.slippage << ',' << fold.funding << ',' << fold.netPnl << '\n';
                 }
                 foldsOut.flush();
                 return static_cast<bool>(foldsOut);
