@@ -721,7 +721,7 @@ public:
                 const auto tradePath = path((group.name + "_trades.csv").c_str());
                 std::ofstream tradesOut(tradePath);
                 if (!tradesOut) return false;
-                tradesOut << "group,position_id,source_order_id,sleeve,side,entry_time_ms,exit_time_ms,quantity,entry_price,exit_price,gross_pnl_usdt,fees_usdt,funding_usdt,net_pnl_usdt,entry_slippage_usdt,exit_slippage_usdt,total_slippage_usdt,exit_reason\n";
+                tradesOut << "group,position_id,source_order_id,sleeve,side,entry_time_ms,exit_time_ms,quantity,entry_price,exit_price,gross_pnl_usdt,fees_usdt,funding_usdt,net_pnl_usdt,entry_slippage_usdt,exit_slippage_usdt,total_slippage_usdt,initial_stop_price,initial_risk_usdt,mae_price,mfe_price,mae_r,mfe_r,stop_gap_loss_usdt,exit_reason\n";
                 tradesOut << std::setprecision(12);
                 for (const auto& trade : group.tradeLedger) {
                     if (trade.entryBar >= minuteOos.candles.size() ||
@@ -737,7 +737,10 @@ public:
                         << trade.fees << ',' << trade.funding << ','
                         << trade.netPnl << ',' << trade.entrySlippage << ','
                         << trade.exitSlippage << ',' << trade.totalSlippage << ','
-                        << trade.exitReason << '\n';
+                        << trade.initialStopPrice << ',' << trade.initialRiskUsdt << ','
+                        << trade.maePrice << ',' << trade.mfePrice << ','
+                        << trade.maeR << ',' << trade.mfeR << ','
+                        << trade.stopGapLossUsdt << ',' << trade.exitReason << '\n';
                 }
                 tradesOut.flush();
                 if (!tradesOut.good()) return false;
