@@ -18,9 +18,10 @@ python3 scripts/audit_monthly_trade_ledgers.py \
   --output-dir reports/monthly-audit
 ```
 
-The command writes `monthly_trade_attribution.csv`, grouped by strategy,
-UTC exit month, sleeve, and side. It reports trade count, gross PnL, fees,
-funding, net PnL, and recorded slippage.
+The command writes `monthly_trade_attribution.csv`, grouped by scope, UTC exit
+month, sleeve, and side. Trend trades retain their G8-G12 group names. The
+identical dynamic-grid ledger appears once under scope `SHARED_GRID`. It
+reports trade count, gross PnL, fees, funding, net PnL, and recorded slippage.
 
 ## Hard validation rules
 
@@ -30,7 +31,7 @@ funding, net PnL, and recorded slippage.
 - Each row must reconcile as `net = gross - fees + funding` within 0.00001 USDT.
 - The economic fingerprint of every `dynamic_grid` row must match exactly
   across G8-G12. Group-local position/order IDs are intentionally excluded.
-- The shared grid ledger is counted once when reporting its shared total.
+- The shared grid ledger is emitted exactly once in the monthly report.
 
 If a future experiment changes grid behavior for one group, the equality check
 fails loudly. That is intentional: the experiment must explicitly declare and
