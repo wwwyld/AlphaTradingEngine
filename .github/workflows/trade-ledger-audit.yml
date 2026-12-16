@@ -18,4 +18,4 @@ jobs:
         with:
           python-version: "3.12"
       - name: Test ledger audit invariants
-        run: python3 -m unittest tests/test_monthly_trade_ledger_audit.py -v
+        run: python3 tests/test_monthly_trade_ledger_audit.py -v
