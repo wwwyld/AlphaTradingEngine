@@ -110,6 +110,9 @@ int main() {
     if (const int rc = testPerLevelNetRR()) {
         std::cerr << "testPerLevelNetRR failed: " << rc << "\n"; return 1;
     }
+    if (const int rc = testGridPlanFiltersEachLevelByNetRR()) {
+        std::cerr << "testGridPlanFiltersEachLevelByNetRR failed: " << rc << "\\n"; return 1;
+    }
     std::cout << "dynamic_range_grid_tests: PASS\n";
     return 0;
 }
