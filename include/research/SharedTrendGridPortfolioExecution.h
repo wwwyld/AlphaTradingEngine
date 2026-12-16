@@ -573,7 +573,8 @@ public:
                     : std::max(0.0, opened.entryPrice - bar.low);
                 const bool sameBarStop = direction > 0.0
                     ? bar.low <= opened.stop : bar.high >= opened.stop;
-                const bool sameBarTarget = opened.target > 0.0 && (direction > 0.0
+                const bool sameBarTarget = !config.enableTrailingProfitProtection &&
+                    opened.target > 0.0 && (direction > 0.0
                     ? bar.high >= opened.target : bar.low <= opened.target);
                 if (sameBarStop || sameBarTarget) {
                     const double raw = sameBarStop ? opened.stop : opened.target;
