@@ -86,3 +86,8 @@
 - ✅ 已落地：切换期间缓冲队列与按序回放。
 - ⏭️ 下一步建议：为回放链路增加容量告警和落盘持久化。
 
+
+
+## Shared trend-grid execution note
+
+Funding settlements that occur inside a 1-minute candle are applied at the next executable 1-minute open. Events earlier than the execution window or with no subsequent executable bar are rejected. Historical funding remains charged; this only resolves timestamp granularity.
