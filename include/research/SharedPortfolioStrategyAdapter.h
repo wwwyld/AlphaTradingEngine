@@ -172,6 +172,18 @@ public:
                const SharedPortfolioRegimePoint& b) {
                 return a.executionBar < b.executionBar;
             });
+        std::vector<SharedPortfolioRegimePoint> uniqueRegimes;
+        uniqueRegimes.reserve(out.regimes.size());
+        for (const auto& point : out.regimes) {
+            if (!uniqueRegimes.empty() &&
+                uniqueRegimes.back().executionBar == point.executionBar) {
+                if (uniqueRegimes.back().regime != point.regime)
+                    return fail("conflicting_regime_decisions_at_same_minute");
+                continue;
+            }
+            uniqueRegimes.push_back(point);
+        }
+        out.regimes = std::move(uniqueRegimes);
         out.valid = true;
         return out;
     }
