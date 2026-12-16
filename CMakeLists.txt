@@ -73,7 +73,7 @@ add_test(NAME execution_tests COMMAND execution_tests)
 # WebSocket parser tests are temporarily excluded from the MVP CI gate.
 # The REST-based PAPER runtime does not depend on this experimental path.
 
-add_executable(utc_timeframe_aggregator_tests tests/utc_timeframe_aggregator_tests.cpp)
+add_executable(timeframe_feature_snapshot_tests tests/timeframe_feature_snapshot_tests.cpp)\ntarget_include_directories(timeframe_feature_snapshot_tests PRIVATE include)\nadd_test(NAME timeframe_feature_snapshot_tests COMMAND timeframe_feature_snapshot_tests)\n\nadd_executable(utc_timeframe_aggregator_tests tests/utc_timeframe_aggregator_tests.cpp)
 target_include_directories(utc_timeframe_aggregator_tests PRIVATE include)
 add_test(NAME utc_timeframe_aggregator_tests COMMAND utc_timeframe_aggregator_tests)
 
