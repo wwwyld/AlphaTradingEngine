@@ -384,6 +384,28 @@ public:
                 }
                 const double direction = o.side == SharedPortfolioSide::Long ? 1.0 : -1.0;
                 const double fill = rawEntry * (direction > 0.0 ? 1.0 + slip : 1.0 - slip);
+                // Match the standalone trend portfolio's single-position
+                // semantics. Grid levels may coexist, but trend signals cannot
+                // pyramid or overlap while a trend position is still open.
+                if (o.sleeve == SharedPortfolioSleeve::Trend &&
+                    std::any_of(positions.begin(), positions.end(),
+                        [](const Position& position) {
+                            return position.account.quantity > 0.0 &&
+                                   position.account.sleeve == SharedPortfolioSleeve::Trend;
+                        })) {
+                    pendingOrder.active = false;
+                    ++out.rejectedEntries;
+                    SharedPortfolioLedgerEvent e;
+                    e.timestampMs = bar.openTimeMs;
+                    e.type = SharedPortfolioEventType::SignalRejected;
+                    e.sleeve = o.sleeve; e.orderId = o.orderId;
+                    e.price = fill; e.quantity = o.requestedQuantity;
+                    e.reason = "trend_position_already_open";
+                    refreshAccount(bar.open);
+                    if (!emit(std::move(e)))
+                        return fail("shared_ledger_append_failed");
+                    continue;
+                }
                 if ((direction > 0.0 && (o.stopPrice >= fill ||
                      (o.targetPrice > 0.0 && o.targetPrice <= fill))) ||
                     (direction < 0.0 && (o.stopPrice <= fill ||
