@@ -733,7 +733,7 @@ public:
                 const auto tradePath = path((group.name + "_trades.csv").c_str());
                 std::ofstream tradesOut(tradePath);
                 if (!tradesOut) return false;
-                tradesOut << "group,position_id,source_order_id,sleeve,side,entry_time_ms,exit_time_ms,quantity,entry_price,exit_price,gross_pnl_usdt,fees_usdt,funding_usdt,net_pnl_usdt,entry_slippage_usdt,exit_slippage_usdt,total_slippage_usdt,initial_stop_price,initial_risk_usdt,mae_price,mfe_price,mae_r,mfe_r,stop_gap_loss_usdt,exit_reason\n";
+                tradesOut << "group,position_id,source_order_id,sleeve,side,entry_time_ms,exit_time_ms,quantity,entry_price,exit_price,gross_pnl_usdt,fees_usdt,funding_usdt,net_pnl_usdt,entry_slippage_usdt,exit_slippage_usdt,total_slippage_usdt,initial_stop_price,initial_risk_usdt,mae_price,mfe_price,mae_r,mfe_r,stop_gap_loss_usdt,signal_close,signal_atr,trend_ema,h1_fast_ema,h1_slow_ema,h4_fast_ema,h4_slow_ema,prior_high,prior_low,swing_low,swing_high,breakout_distance_atr,stop_distance_atr,target_distance_atr,pullback_detected,breakout_confirmed,exit_reason\n";
                 tradesOut << std::setprecision(12);
                 for (const auto& trade : group.tradeLedger) {
                     if (trade.entryBar >= minuteOos.candles.size() ||
@@ -752,7 +752,24 @@ public:
                         << trade.initialStopPrice << ',' << trade.initialRiskUsdt << ','
                         << trade.maePrice << ',' << trade.mfePrice << ','
                         << trade.maeR << ',' << trade.mfeR << ','
-                        << trade.stopGapLossUsdt << ',' << trade.exitReason << '\n';
+                        << trade.stopGapLossUsdt << ','
+                        << trade.signalFeatures.signalClose << ','
+                        << trade.signalFeatures.strategyAtr << ','
+                        << trade.signalFeatures.trendEma << ','
+                        << trade.signalFeatures.h1FastEma << ','
+                        << trade.signalFeatures.h1SlowEma << ','
+                        << trade.signalFeatures.h4FastEma << ','
+                        << trade.signalFeatures.h4SlowEma << ','
+                        << trade.signalFeatures.priorHigh << ','
+                        << trade.signalFeatures.priorLow << ','
+                        << trade.signalFeatures.swingLow << ','
+                        << trade.signalFeatures.swingHigh << ','
+                        << trade.signalFeatures.breakoutDistanceAtr << ','
+                        << trade.signalFeatures.stopDistanceAtr << ','
+                        << trade.signalFeatures.targetDistanceAtr << ','
+                        << (trade.signalFeatures.pullbackDetected ? 1 : 0) << ','
+                        << (trade.signalFeatures.breakoutConfirmed ? 1 : 0) << ','
+                        << trade.exitReason << '\n';
                 }
                 tradesOut.flush();
                 if (!tradesOut.good()) return false;

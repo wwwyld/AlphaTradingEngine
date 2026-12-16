@@ -140,6 +140,16 @@ public:
             order.requestedQuantity = requestedQty;
             order.stopPrice = signal->stopPrice;
             order.targetPrice = signal->targetPrice;
+            order.signalFeatures = {
+                signal->signalClose, signal->strategyAtr, signal->trendEma,
+                signal->h1FastEma, signal->h1SlowEma,
+                signal->h4FastEma, signal->h4SlowEma,
+                signal->priorHigh, signal->priorLow,
+                signal->swingLow, signal->swingHigh,
+                signal->breakoutDistanceAtr, signal->stopDistanceAtr,
+                signal->targetDistanceAtr,
+                signal->pullbackDetected, signal->breakoutConfirmed
+            };
             out.orders.push_back(order);
             ++out.trendOrders;
         }
