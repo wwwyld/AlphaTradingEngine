@@ -866,7 +866,7 @@ public:
                       << directory << "/G9_matrix_breakout_only_trades.csv, "
                       << directory << "/G10_matrix_combined_only_trades.csv, "
                       << directory << "/G11_long_pullback_short_breakout_trades.csv, "
-                      << directory << "/G12_long_breakout_short_pullback_trades.csv\n";
+                      << directory << "/G12_long_breakout_short_pullback_trades.csv, "\n                      << directory << "/G13_confirmed_breakout_pullback_trades.csv\\n";
             return 0;
         }
 
