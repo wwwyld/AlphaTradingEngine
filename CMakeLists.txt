@@ -181,3 +181,8 @@ add_executable(shared_regime_grid_portfolio_backtest_tests
 target_include_directories(shared_regime_grid_portfolio_backtest_tests PRIVATE include)
 add_test(NAME shared_regime_grid_portfolio_backtest_tests
   COMMAND shared_regime_grid_portfolio_backtest_tests)
+
+
+add_executable(position_profit_manager_tests tests/position_profit_manager_tests.cpp)
+target_include_directories(position_profit_manager_tests PRIVATE include)
+add_test(NAME position_profit_manager_tests COMMAND position_profit_manager_tests)
