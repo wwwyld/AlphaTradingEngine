@@ -1,6 +1,7 @@
 #include "research/DynamicRangeGrid.h"
 #include "research/RangeGridSimulator.h"
 #include "research/RangeGridExecutionTimeline.h"
+#include "research/RangeGridPlanLifecycle.h"
 
 #include <algorithm>
 #include <cmath>
@@ -305,6 +306,52 @@ int testExecutionTimelineUsesOnlyClosedSourceBars() {
     return 0;
 }
 
+
+int testPlanLifecyclePreservesOpenInventoryAcrossUpdates() {
+    research::RangeGridPlan first;
+    first.eligible = true;
+    first.levels = {
+        {true, 95.0, 110.0, 90.0, 0.001},
+        {false, 105.0, 90.0, 110.0, 0.001}
+    };
+    research::RangeGridPlan second;
+    second.eligible = true;
+    second.levels = {
+        {true, 95.0, 110.0, 90.0, 0.001},
+        {false, 106.0, 90.0, 111.0, 0.001}
+    };
+    research::RangeGridPlanLifecycle lifecycle;
+    const auto initial = lifecycle.update(first, true, 0, 0);
+    if (!initial.accepted || lifecycle.pendingOrderCount() != 2) return 1;
+    const auto longId = lifecycle.orders().front().id;
+    if (!lifecycle.markFilled(longId, 1, 60000)) return 2;
+
+    const auto revised = lifecycle.update(second, true, 60, 3600000);
+    if (!revised.accepted || lifecycle.openPositionCount() != 1 ||
+        lifecycle.pendingOrderCount() != 2) return 3;
+    const auto cancelled = std::count_if(revised.events.begin(), revised.events.end(),
+        [](const research::RangeGridLifecycleEvent& e) {
+            return e.type == research::RangeGridLifecycleEventType::OrderCancelled;
+        });
+    const auto placed = std::count_if(revised.events.begin(), revised.events.end(),
+        [](const research::RangeGridLifecycleEvent& e) {
+            return e.type == research::RangeGridLifecycleEventType::OrderPlaced;
+        });
+    if (cancelled != 1 || placed != 1) return 4;
+
+    const auto inactive = lifecycle.update({}, false, 61, 3660000);
+    if (!inactive.accepted || !inactive.mustUnwindOpenPositions ||
+        lifecycle.pendingOrderCount() != 0 || lifecycle.openPositionCount() != 1)
+        return 5;
+    const auto rejected = lifecycle.update(first, true, 62, 3720000);
+    if (rejected.accepted || !rejected.mustUnwindOpenPositions) return 6;
+    if (!lifecycle.markPositionClosed(longId, 63, 3780000)) return 7;
+    const auto nextEpisode = lifecycle.update(first, true, 64, 3840000);
+    if (!nextEpisode.accepted || lifecycle.openPositionCount() != 0 ||
+        lifecycle.pendingOrderCount() != 2) return 8;
+    return 0;
+}
+
 }
 
 int main() {
@@ -347,6 +394,10 @@ int main() {
     }
     if (const int rc = testExecutionTimelineUsesOnlyClosedSourceBars()) {
         std::cerr << "testExecutionTimelineUsesOnlyClosedSourceBars failed: " << rc << "\\n";
+        return 1;
+    }
+    if (const int rc = testPlanLifecyclePreservesOpenInventoryAcrossUpdates()) {
+        std::cerr << "testPlanLifecyclePreservesOpenInventoryAcrossUpdates failed: " << rc << "\\n";
         return 1;
     }
     std::cout << "dynamic_range_grid_tests: PASS\n";
