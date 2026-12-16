@@ -2,6 +2,7 @@
 #include "research/RangeGridSimulator.h"
 #include "research/RangeGridExecutionTimeline.h"
 #include "research/RangeGridPlanLifecycle.h"
+#include "research/RangeGridPlanSchedule.h"
 
 #include <algorithm>
 #include <cmath>
@@ -359,6 +360,41 @@ int testPlanLifecyclePreservesOpenInventoryAcrossUpdates() {
     return 0;
 }
 
+
+int testDynamicPlanScheduleUsesOnlyClosedH1AndUpdatesAtBoundaries() {
+    auto h1 = makeSeries();
+    h1.candles[48].high = 200.0;
+    auto minutes = makeMinuteSeries({
+        minute(60, 100.0, 101.0, 99.0, 100.0),
+        minute(61, 100.0, 101.0, 99.0, 100.0),
+        minute(62, 100.0, 101.0, 99.0, 100.0),
+        minute(120, 100.0, 101.0, 99.0, 100.0)
+    });
+    std::vector<research::RangeGridExecutionContext> timeline(4);
+    timeline[0].rangeActive = false;
+    for (std::size_t i = 1; i < 4; ++i) timeline[i].rangeActive = true;
+    timeline[1].closedH1Index = 47;
+    timeline[2].closedH1Index = 47;
+    timeline[3].closedH1Index = 48;
+
+    research::DynamicRangeBoundsEstimator estimator({48, 14, 0.0});
+    research::RangeGridPlanConfig planConfig;
+    planConfig.minimumHeightAtr = 0.0;
+    research::RangeGridCostModel costs;
+    std::vector<research::RangeGridScheduledPlan> schedule;
+    std::string error;
+    if (!research::buildRangeGridPlanSchedule(minutes, h1, timeline,
+            estimator, planConfig, costs, schedule, &error)) return 1;
+    if (schedule.size() != 3) return 2;
+    if (schedule[0].executionBarIndex != 0 || schedule[0].rangeActive) return 3;
+    if (schedule[1].executionBarIndex != 1 || schedule[1].closedH1Index != 47 ||
+        !schedule[1].rangeActive || !schedule[1].bounds.valid) return 4;
+    if (schedule[1].bounds.resistance >= 200.0) return 5;
+    if (schedule[2].executionBarIndex != 3 || schedule[2].closedH1Index != 48 ||
+        schedule[2].bounds.resistance != 200.0) return 6;
+    return 0;
+}
+
 }
 
 int main() {
@@ -405,6 +441,10 @@ int main() {
     }
     if (const int rc = testPlanLifecyclePreservesOpenInventoryAcrossUpdates()) {
         std::cerr << "testPlanLifecyclePreservesOpenInventoryAcrossUpdates failed: " << rc << "\\n";
+        return 1;
+    }
+    if (const int rc = testDynamicPlanScheduleUsesOnlyClosedH1AndUpdatesAtBoundaries()) {
+        std::cerr << "testDynamicPlanScheduleUsesOnlyClosedH1AndUpdatesAtBoundaries failed: " << rc << "\\n";
         return 1;
     }
     std::cout << "dynamic_range_grid_tests: PASS\n";
