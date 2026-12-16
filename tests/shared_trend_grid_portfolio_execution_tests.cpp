@@ -79,11 +79,23 @@ int main() {
           research::SharedPortfolioOrderKind::MarketAtOpen,
           20.0, 0.0, 97.0, 110.0, false}},
         {{0, market::Regime::Uptrend}, {3, market::Regime::Uptrend}}, {}, cfg);
+    auto gapSlipCfg = cfg;
+    gapSlipCfg.slippageBps = 10.0;
+    const auto gapSlipResult = research::SharedTrendGridPortfolioExecution{}.run(
+        gapBars,
+        {{32, 0, research::SharedPortfolioSleeve::Trend,
+          research::SharedPortfolioSide::Long,
+          research::SharedPortfolioOrderKind::MarketAtOpen,
+          20.0, 0.0, 97.0, 110.0, false}},
+        {{0, market::Regime::Uptrend}, {3, market::Regime::Uptrend}}, {}, gapSlipCfg);
     if (!gapResult.valid || gapResult.trades.size() != 1 ||
         gapResult.trades.front().exitReason != "stop_loss" ||
         !near(gapResult.trades.front().stopGapLossUsdt, 40.0) ||
         !near(gapResult.trades.front().maePrice, 6.0) ||
-        !near(gapResult.trades.front().initialRiskUsdt, 60.0)) {
+        !near(gapResult.trades.front().initialRiskUsdt, 60.0) ||
+        !gapSlipResult.valid || gapSlipResult.trades.size() != 1 ||
+        !near(gapSlipResult.trades.front().stopGapLossUsdt, 40.0) ||
+        !near(gapSlipResult.trades.front().exitSlippage, 1.9)) {
         std::cerr << "stop gap, MAE and initial risk diagnostics must be recorded\\n";
         return 9;
     }
