@@ -16,6 +16,28 @@
 namespace research {
 
 enum class SharedPortfolioOrderKind { MarketAtOpen, Limit };
+
+// Immutable strategy values captured on the closed signal candle. These travel
+// with the order so a later fill/exit can be attributed to its original setup.
+struct SharedPortfolioSignalFeatures {
+    double signalClose = 0.0;
+    double strategyAtr = 0.0;
+    double trendEma = 0.0;
+    double h1FastEma = 0.0;
+    double h1SlowEma = 0.0;
+    double h4FastEma = 0.0;
+    double h4SlowEma = 0.0;
+    double priorHigh = 0.0;
+    double priorLow = 0.0;
+    double swingLow = 0.0;
+    double swingHigh = 0.0;
+    double breakoutDistanceAtr = 0.0;
+    double stopDistanceAtr = 0.0;
+    double targetDistanceAtr = 0.0;
+    bool pullbackDetected = false;
+    bool breakoutConfirmed = false;
+};
+
 struct SharedPortfolioEntryOrder {
     std::uint64_t orderId = 0;
     std::size_t activationBar = 0;
@@ -29,6 +51,7 @@ struct SharedPortfolioEntryOrder {
     // Grid orders are automatically cancelled when the closed regime is not Range.
     bool rangeOnly = false;
     std::size_t expiryBar = std::numeric_limits<std::size_t>::max();
+    SharedPortfolioSignalFeatures signalFeatures;
 };
 
 struct SharedPortfolioRegimePoint {
@@ -75,6 +98,7 @@ struct SharedPortfolioExecutionTrade {
     double maeR = 0.0;
     double mfeR = 0.0;
     double stopGapLossUsdt = 0.0;
+    SharedPortfolioSignalFeatures signalFeatures;
     std::string exitReason;
 };
 
@@ -196,6 +220,7 @@ public:
             double entryFee = 0.0, entrySlippage = 0.0, fundingPaid = 0.0;
             double initialRiskUsdt = 0.0;
             double maxAdversePrice = 0.0, maxFavorablePrice = 0.0;
+            SharedPortfolioSignalFeatures signalFeatures;
         };
         struct Pending { SharedPortfolioEntryOrder order; bool active = true; };
         std::vector<Position> positions;
@@ -250,6 +275,7 @@ public:
             trade.netPnl = gross - fees + p.fundingPaid;
             trade.initialStopPrice = p.stop;
             trade.initialRiskUsdt = p.initialRiskUsdt;
+            trade.signalFeatures = p.signalFeatures;
             trade.maePrice = p.maxAdversePrice;
             trade.mfePrice = p.maxFavorablePrice;
             const double initialStopDistance = std::abs(p.entryPrice - p.stop);
@@ -499,6 +525,7 @@ public:
                 p.entryRegime = currentRegime;
                 p.entryPrice = fill; p.stop = o.stopPrice; p.target = o.targetPrice;
                 p.initialRiskUsdt = assessment.approvedQuantity * riskPerUnit;
+                p.signalFeatures = o.signalFeatures;
                 p.entrySlippage = assessment.approvedQuantity * std::abs(fill - rawEntry);
                 p.entryFee = assessment.candidateNotional * config.takerFeeRate;
                 account.realizedEquity -= p.entryFee;
