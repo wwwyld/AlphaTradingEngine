@@ -41,3 +41,12 @@ The first tournament showed material direction asymmetry: breakout-only produced
 - G12: long = BreakoutOnly; short = PullbackOnly.
 
 Both groups retain the same matrix allowEntry/risk gates, regime stream, execution model, grid, fees, slippage, funding and risk limits. This is a diagnostic comparison, not permission to disable either direction or deploy a strategy based on one historical window. Both variants are evaluated by the same offline workflow.
+
+## Execution-quality diagnostics
+
+The shared execution trade ledger now exports:
+- initial stop price and initial modeled risk in USDT (including stop-fill slippage and round-trip taker-fee allowance used by entry sizing);
+- MAE/MFE in price units and in R multiples of the entry-to-stop distance;
+- stop-gap loss in USDT, measured as the adverse difference between the theoretical stop and actual stop exit fill.
+
+MAE/MFE are calculated from 1-minute candle highs/lows. For the entry minute, the candle range may include price movement before the actual fill; treat these two metrics as bar-level estimates, not tick-accurate path reconstruction. Stop-gap loss is zero for non-stop exits and does not double-count the slippage already included in realized PnL.
