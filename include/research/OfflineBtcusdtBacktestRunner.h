@@ -678,7 +678,6 @@ public:
             tournamentConfig.base.execution.takerFeeRate = 0.0005;
             tournamentConfig.base.execution.slippageBps = 2.0;
             tournamentConfig.base.strategy.sentimentSeries = sentimentSeries;
-            tournamentConfig.base.estimatedGridFundingCostRate = 0.001;
 
             const auto tournament = SharedRegimeGridTournamentBacktest{}.run(
                 m1, m15, h1, h4, funding, tournamentConfig);
@@ -770,7 +769,8 @@ public:
                 << "shared_tournament_oos_start_ms: " << tournament.oosStartTimeMs << "\n"
                 << "shared_tournament_oos_end_ms: " << tournament.oosEndTimeMs << "\n"
                 << "shared_tournament_initial_equity_usdt: 10000\n"
-                << "shared_tournament_grid_funding_drag_estimate: 0.001\n";
+                << "shared_tournament_grid_funding_drag_estimate: "
+                << tournament.estimatedGridFundingCostRate << "\n";
             printGroup(tournament.g0);
             printGroup(tournament.g1);
             printGroup(tournament.g2);
