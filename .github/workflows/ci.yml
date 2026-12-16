@@ -247,7 +247,11 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: reports/pages
+          # A rerun creates a new artifact instead of leaving duplicate github-pages names.
+          name: github-pages-${{ github.run_attempt }}
 
       - name: Deploy browser page
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
