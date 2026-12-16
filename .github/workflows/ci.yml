@@ -214,10 +214,25 @@ jobs:
             --trades /tmp/g1-three-year/data/historical/binance_um/BTCUSDT/G1_matrix_trades.csv \
             --output reports/trade-viewers/G1_matrix.html
 
-      - name: Upload G1 interactive HTML report
+      - name: Prepare browser-hosted report
+        run: |
+          set -euo pipefail
+          mkdir -p reports/pages
+          cp reports/trade-viewers/G1_matrix.html reports/pages/index.html
+
+      - name: Upload G1 interactive HTML report artifact
         uses: actions/upload-artifact@v4
         with:
           name: G1-interactive-trade-visualizer
           path: reports/trade-viewers/G1_matrix.html
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload browser page
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: reports/pages
+
+      - name: Deploy browser page
+        id: deployment
+        uses: actions/deploy-pages@v4
