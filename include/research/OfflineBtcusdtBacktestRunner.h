@@ -297,7 +297,7 @@ class OfflineBtcusdtBacktestRunner {
         const market::KlineSeries& bars) {
         std::ofstream out(file);
         if (!out) return false;
-        out << "group,fold,exit_fill_time_ms,exit_bar_close_time_ms,exit_reason,regime,side,exit_price,net_pnl"
+        out << "group,fold,exit_fill_time_ms,exit_bar_open_time_ms,exit_bar_close_time_ms,exit_reason,regime,side,exit_price,net_pnl"
                ",post_exit_4h_direction_return_pct,post_exit_4h_max_favorable_pct,post_exit_4h_max_adverse_pct"
                ",post_exit_8h_direction_return_pct,post_exit_8h_max_favorable_pct,post_exit_8h_max_adverse_pct"
                ",post_exit_24h_direction_return_pct,post_exit_24h_max_favorable_pct,post_exit_24h_max_adverse_pct\n";
@@ -312,19 +312,21 @@ class OfflineBtcusdtBacktestRunner {
                     !std::isfinite(trade.exitPrice) || trade.exitPrice <= 0.0)
                     return false;
                 const auto& exitBar = bars.candles[trade.exitBar];
-                out << group << ',' << foldIndex + 1 << ',' << exitBar.openTimeMs << ','
-                    << exitBar.closeTimeMs << ',' << trade.exitReason << ','
-                    << regimeName(trade.regime) << ',' << sideName(trade.side) << ','
-                    << trade.exitPrice << ',' << trade.netPnl;
+                out << group << ',' << foldIndex + 1 << ',' << exitBar.closeTimeMs << ','
+                    << exitBar.openTimeMs << ',' << exitBar.closeTimeMs << ','
+                    << trade.exitReason << ',' << regimeName(trade.regime) << ','
+                    << sideName(trade.side) << ',' << trade.exitPrice << ',' << trade.netPnl;
                 for (const auto horizonBars : horizons) {
-                    if (horizonBars > fold.testEnd - trade.exitBar) {
+                    const auto firstPostExitBar = trade.exitBar + 1;
+                    if (firstPostExitBar > fold.testEnd ||
+                        horizonBars > fold.testEnd - firstPostExitBar) {
                         out << ",NA,NA,NA";
                         continue;
                     }
-                    const auto end = trade.exitBar + horizonBars;
-                    double highest = exitBar.high;
-                    double lowest = exitBar.low;
-                    for (std::size_t barIndex = trade.exitBar + 1;
+                    const auto end = firstPostExitBar + horizonBars;
+                    double highest = bars.candles[firstPostExitBar].high;
+                    double lowest = bars.candles[firstPostExitBar].low;
+                    for (std::size_t barIndex = firstPostExitBar + 1;
                          barIndex < end; ++barIndex) {
                         highest = std::max(highest, bars.candles[barIndex].high);
                         lowest = std::min(lowest, bars.candles[barIndex].low);
