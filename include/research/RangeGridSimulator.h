@@ -172,8 +172,11 @@ public:
             if (type == RangeGridEventType::StopLoss) ++out.stopExits;
             if (type == RangeGridEventType::TakeProfit) ++out.targetExits;
             if (type == RangeGridEventType::RegimeUnwind) ++out.regimeUnwinds;
+            const auto eventTime = type == RangeGridEventType::EndOfDataUnwind
+                ? minuteBars.candles[barIndex].closeTimeMs
+                : minuteBars.candles[barIndex].openTimeMs;
             addEvent(type, p.levelIndex, barIndex,
-                minuteBars.candles[barIndex].openTimeMs, p.isLong,
+                eventTime, p.isLong,
                 exit, p.quantity, exitFee, p.funding, net, reason);
             p.open = false;
         };
@@ -249,6 +252,17 @@ public:
                     : (bar.open >= level.entry ? bar.open : level.entry);
                 const double fill = rawFill * (level.isLong ? 1.0 + slip : 1.0 - slip);
                 const double qty = level.quantity;
+                const bool fillGeometryValid = level.isLong
+                    ? (fill > level.stop && fill < level.target)
+                    : (fill < level.stop && fill > level.target);
+                if (!fillGeometryValid) {
+                    pending[k] = false;
+                    ++out.rejectedOrders;
+                    addEvent(RangeGridEventType::OrderRejected, k, i,
+                        bar.openTimeMs, level.isLong, fill, qty, 0.0,
+                        0.0, 0.0, "slippage_invalidated_level_geometry");
+                    continue;
+                }
                 const double notional = qty * fill;
                 const double stopFill = level.stop *
                     (level.isLong ? 1.0 - slip : 1.0 + slip);
