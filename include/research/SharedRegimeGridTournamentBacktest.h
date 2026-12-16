@@ -330,8 +330,14 @@ public:
         out.g2 = runGroup("G2_matrix_plus_sentiment", minuteOos, m15Prefix, h1Prefix,
             fundingOos, g2Signals, m15Prefix.candles, config.trainBars, config.testBars,
             folds, executionConfig);
-        if (!out.g0.valid || !out.g1.valid || !out.g2.valid)
-            return fail("one_or_more_shared_portfolio_groups_failed");
+        if (!out.g0.valid || !out.g1.valid || !out.g2.valid) {
+            out.valid = false;
+            out.error = "shared_group_failure";
+            if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
+            if (!out.g1.valid) out.error += ";G1=" + out.g1.error;
+            if (!out.g2.valid) out.error += ";G2=" + out.g2.error;
+            return out;
+        }
 
         out.folds = folds;
         out.oosStartTimeMs = startTime;
