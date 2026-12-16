@@ -257,8 +257,11 @@ public:
                 trade.maeR = trade.maePrice / initialStopDistance;
                 trade.mfeR = trade.mfePrice / initialStopDistance;
             }
-            const bool stopExit = std::string(reason) == "stop_loss" ||
-                std::string(reason) == "both_barriers_stop_first";
+            const std::string exitReason(reason);
+            const bool stopExit = exitReason == "stop_loss" ||
+                exitReason == "both_barriers_stop_first" ||
+                exitReason == "entry_bar_stop" ||
+                exitReason == "entry_bar_both_stop_first";
             if (stopExit) {
                 // rawPrice captures the market gap beyond the stop. Execution
                 // slippage is tracked separately in trade.exitSlippage.
