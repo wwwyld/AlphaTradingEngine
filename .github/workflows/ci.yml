@@ -43,6 +43,7 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Test trade visualizer
         run: |
+          echo "Validating multi-timeframe trade viewer"
           python3 -m py_compile scripts/generate_trade_visualizer.py scripts/prepare_btcusdt_history.py
           python3 -m unittest discover -s tests -p 'test_trade_visualizer.py' -v
 
