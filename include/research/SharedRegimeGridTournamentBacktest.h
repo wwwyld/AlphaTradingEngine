@@ -255,7 +255,7 @@ class SharedRegimeGridTournamentBacktest {
             fundingTraining, config);
         if (!replay.valid) return score;
         for (const auto& trade : replay.portfolio.execution.trades) {
-            if (trade.sleeve != SharedPortfolioSleeve::Grid) continue;
+            if (trade.sleeve != SharedPortfolioSleeve::DynamicGrid) continue;
             ++score.trades;
             score.netPnl += trade.netPnl;
             if (trade.netPnl > 0.0) score.winningNet += trade.netPnl;
