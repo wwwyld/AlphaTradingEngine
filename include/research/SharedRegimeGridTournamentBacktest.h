@@ -81,6 +81,8 @@ struct SharedRegimeGridTournamentResult {
     std::size_t trainingGridTrades = 0;
     double trainingGridNetPnl = 0.0;
     double trainingGridProfitFactor = 0.0;
+    std::size_t trainingGridCandidateCount = 0;
+    bool trainingGridScoredIndependently = false;
 };
 
 // Paired G0/G1/G2 replay. Strategy signals are generated once per group from
@@ -243,15 +245,17 @@ class SharedRegimeGridTournamentBacktest {
         const market::KlineSeries& m15Training,
         const market::KlineSeries& h1Training,
         const std::vector<market::Regime>& regimes,
-        const std::vector<BacktestSignal>& trendSignals,
         const std::vector<FundingEvent>& fundingTraining,
         SharedRegimeGridPortfolioBacktestConfig config) {
         GridCandidateScore score;
         score.candidate = candidate;
         config.bounds = candidate.bounds;
         config.grid = candidate.grid;
+        // Isolated grid account: preserve causal regime gating but prevent
+        // trend orders from consuming margin, risk budget, or execution capacity.
+        const std::vector<BacktestSignal> noTrendSignals(regimes.size());
         const auto replay = SharedRegimeGridPortfolioBacktest{}.runPrepared(
-            minuteTraining, m15Training, h1Training, regimes, trendSignals,
+            minuteTraining, m15Training, h1Training, regimes, noTrendSignals,
             fundingTraining, config);
         if (!replay.valid) return score;
         for (const auto& trade : replay.portfolio.execution.trades) {
@@ -389,45 +393,50 @@ public:
         std::vector<market::Regime> trainingRegimes(
             g1Signals.regimes.begin(),
             g1Signals.regimes.begin() + static_cast<std::ptrdiff_t>(config.trainBars));
-        std::vector<BacktestSignal> trainingTrendSignals(
-            g1Signals.trendSignals.begin(),
-            g1Signals.trendSignals.begin() + static_cast<std::ptrdiff_t>(config.trainBars));
         std::vector<FundingEvent> fundingTraining;
         for (const auto& event : funding)
             if (event.timestampMs <= trainingEndTime) fundingTraining.push_back(event);
         if (m15Training.candles.size() != config.trainBars ||
             trainingRegimes.size() != config.trainBars ||
-            trainingTrendSignals.size() != config.trainBars ||
             minuteTraining.candles.empty() || h1Training.candles.empty())
             return fail("grid_tuning_training_window_alignment_failed");
 
+        // Fixed 5 x 4 x 4 x 5 factorial tournament (400 candidates).
+        // Sizing, fees, slippage, funding model, RR hurdle, ATR period,
+        // risk cap and leverage remain frozen for every candidate.
+        const std::size_t lookbacks[] = {24, 36, 48, 72, 96};
+        const double minimumHeights[] = {1.5, 2.0, 2.5, 3.0};
+        const double stopBuffers[] = {0.25, 0.5, 0.75, 1.0};
+        const std::size_t intervalCounts[] = {4, 6, 8, 10, 12};
         std::vector<GridCandidate> candidates;
-        GridCandidate baseline{"baseline", config.base.bounds, config.base.grid};
-        candidates.push_back(baseline);
-        auto sixLevel = baseline;
-        sixLevel.name = "six_intervals";
-        sixLevel.grid.intervals = 6;
-        candidates.push_back(sixLevel);
-        auto longerBounds = baseline;
-        longerBounds.name = "longer_72h_bounds";
-        longerBounds.bounds.lookbackBars = 72;
-        longerBounds.bounds.minimumHeightAtr = 2.5;
-        longerBounds.grid.stopBufferAtr = 0.5;
-        candidates.push_back(longerBounds);
-        auto tighterBounds = baseline;
-        tighterBounds.name = "shorter_36h_bounds";
-        tighterBounds.bounds.lookbackBars = 36;
-        tighterBounds.bounds.minimumHeightAtr = 2.0;
-        tighterBounds.grid.intervals = 6;
-        tighterBounds.grid.stopBufferAtr = 0.5;
-        candidates.push_back(tighterBounds);
+        candidates.reserve(400);
+        for (const auto lookback : lookbacks) {
+            for (const auto minimumHeight : minimumHeights) {
+                for (const auto stopBuffer : stopBuffers) {
+                    for (const auto intervals : intervalCounts) {
+                        GridCandidate candidate{
+                            "lb" + std::to_string(lookback) +
+                            "_mh" + std::to_string(minimumHeight) +
+                            "_sb" + std::to_string(stopBuffer) +
+                            "_n" + std::to_string(intervals),
+                            config.base.bounds, config.base.grid};
+                        candidate.bounds.lookbackBars = lookback;
+                        candidate.bounds.minimumHeightAtr = minimumHeight;
+                        candidate.grid.minimumHeightAtr = minimumHeight;
+                        candidate.grid.stopBufferAtr = stopBuffer;
+                        candidate.grid.intervals = intervals;
+                        candidates.push_back(std::move(candidate));
+                    }
+                }
+            }
+        }
 
         GridCandidateScore selected;
         bool havePassingCandidate = false;
         for (const auto& candidate : candidates) {
             const auto score = scoreGridCandidate(
                 candidate, minuteTraining, m15Training, h1Training,
-                trainingRegimes, trainingTrendSignals, fundingTraining,
+                trainingRegimes, fundingTraining,
                 executionConfig);
             if (score.passed &&
                 (!havePassingCandidate ||
@@ -442,7 +451,7 @@ public:
             selected.candidate = baseline;
             selected = scoreGridCandidate(
                 baseline, minuteTraining, m15Training, h1Training,
-                trainingRegimes, trainingTrendSignals, fundingTraining,
+                trainingRegimes, fundingTraining,
                 executionConfig);
         }
         out.selectedGridCandidate = havePassingCandidate
@@ -451,6 +460,8 @@ public:
         out.trainingGridTrades = selected.trades;
         out.trainingGridNetPnl = selected.netPnl;
         out.trainingGridProfitFactor = selected.profitFactor;
+        out.trainingGridCandidateCount = candidates.size();
+        out.trainingGridScoredIndependently = true;
 
         auto tunedExecutionConfig = executionConfig;
         tunedExecutionConfig.bounds = selected.candidate.bounds;
