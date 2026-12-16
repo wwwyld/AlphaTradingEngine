@@ -100,10 +100,12 @@ public:
         }
         for (std::size_t i = 0; i < fundingEvents.size(); ++i) {
             const auto& e = fundingEvents[i];
-            if (e.timestampMs < 0 || !std::isfinite(e.markPrice) ||
-                e.markPrice <= 0.0 || !std::isfinite(e.fundingRate) ||
+            if (e.timestampMs < minuteBars.candles.front().openTimeMs ||
+                e.timestampMs > minuteBars.candles.back().closeTimeMs ||
+                !std::isfinite(e.markPrice) || e.markPrice <= 0.0 ||
+                !std::isfinite(e.fundingRate) ||
                 (i > 0 && e.timestampMs <= fundingEvents[i - 1].timestampMs)) {
-                out.error = "invalid_funding_event_series";
+                out.error = "invalid_or_out_of_window_funding_event";
                 return out;
             }
         }
@@ -147,6 +149,14 @@ public:
             e.netPnl = pnl; e.reason = reason;
             out.ledger.push_back(e);
         };
+        // Record the complete initial order book before replaying the first bar.
+        for (std::size_t k = 0; k < plan.levels.size(); ++k) {
+            const auto& level = plan.levels[k];
+            addEvent(RangeGridEventType::OrderPlaced, k, 0,
+                minuteBars.candles.front().openTimeMs, level.isLong,
+                level.entry, level.quantity, 0.0, 0.0, 0.0,
+                "initial_grid_order");
+        }
         auto openCount = [&]() {
             return static_cast<std::size_t>(std::count_if(
                 positions.begin(), positions.end(),
