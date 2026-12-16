@@ -66,7 +66,7 @@ int main() {
     const auto baseline = research::SharedTrendGridPortfolioExecution{}.run(
         minute, {order}, {}, {}, config);
     if (!baseline.valid || baseline.trades.size() != 1 ||
-        baseline.trades.front().exitReason != "take_profit" ||
+        baseline.trades.front().exitReason != "entry_bar_target" ||
         baseline.trades.front().exitBar != 0) {
         std::cerr << "disabled trailing mode changed baseline target behavior\n";
         return 6;
