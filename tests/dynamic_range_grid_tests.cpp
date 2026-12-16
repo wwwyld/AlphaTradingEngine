@@ -1,5 +1,6 @@
 #include "research/DynamicRangeGrid.h"
 #include "research/RangeGridSimulator.h"
+#include "research/RangeGridExecutionTimeline.h"
 
 #include <algorithm>
 #include <cmath>
@@ -260,6 +261,50 @@ int testSimulatorRejectsFundingInsideMinuteBar() {
     return 0;
 }
 
+
+int testExecutionTimelineUsesOnlyClosedSourceBars() {
+    market::KlineSeries minuteBars = makeMinuteSeries({
+        minute(14, 100.0, 101.0, 99.0, 100.0),
+        minute(15, 100.0, 101.0, 99.0, 100.0),
+        minute(29, 100.0, 101.0, 99.0, 100.0),
+        minute(30, 100.0, 101.0, 99.0, 100.0),
+        minute(59, 100.0, 101.0, 99.0, 100.0),
+        minute(60, 100.0, 101.0, 99.0, 100.0)});
+    market::KlineSeries m15;
+    m15.symbol = "BTCUSDT"; m15.interval = "15m";
+    for (int i = 0; i < 2; ++i) {
+        market::Candle c;
+        c.openTimeMs = static_cast<std::int64_t>(i) * 900000;
+        c.closeTimeMs = c.openTimeMs + 899999;
+        c.open = 100.0; c.high = 101.0; c.low = 99.0;
+        c.close = 100.0; c.volume = 1.0;
+        m15.candles.push_back(c);
+    }
+    market::KlineSeries h1;
+    h1.symbol = "BTCUSDT"; h1.interval = "1h";
+    market::Candle h;
+    h.openTimeMs = 0; h.closeTimeMs = 3599999;
+    h.open = 100.0; h.high = 101.0; h.low = 99.0;
+    h.close = 100.0; h.volume = 1.0;
+    h1.candles.push_back(h);
+
+    std::vector<research::RangeGridExecutionContext> timeline;
+    std::string error;
+    const auto regimes = std::vector<market::Regime>{
+        market::Regime::Range, market::Regime::Uptrend};
+    if (!research::buildRangeGridExecutionTimeline(
+            minuteBars, m15, h1, regimes, timeline, &error)) return 1;
+    if (timeline.size() != minuteBars.candles.size()) return 2;
+    if (timeline[0].closedM15Index != research::RangeGridExecutionContext::unavailableIndex ||
+        timeline[0].rangeActive) return 3;
+    if (timeline[1].closedM15Index != 0 || !timeline[1].rangeActive) return 4;
+    if (timeline[3].closedM15Index != 1 || timeline[3].rangeActive) return 5;
+    if (timeline[4].closedH1Index != research::RangeGridExecutionContext::unavailableIndex)
+        return 6;
+    if (timeline[5].closedH1Index != 0) return 7;
+    return 0;
+}
+
 }
 
 int main() {
@@ -298,6 +343,10 @@ int main() {
     }
     if (const int rc = testSimulatorRejectsFundingInsideMinuteBar()) {
         std::cerr << "testSimulatorRejectsFundingInsideMinuteBar failed: " << rc << "\n";
+        return 1;
+    }
+    if (const int rc = testExecutionTimelineUsesOnlyClosedSourceBars()) {
+        std::cerr << "testExecutionTimelineUsesOnlyClosedSourceBars failed: " << rc << "\\n";
         return 1;
     }
     std::cout << "dynamic_range_grid_tests: PASS\n";
