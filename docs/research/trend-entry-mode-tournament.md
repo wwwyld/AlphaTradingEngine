@@ -1,0 +1,34 @@
+# Trend entry-mode tournament (G8-G10)
+
+## Purpose
+
+Identify whether trend losses are primarily associated with pullback entries, breakout entries, or the combined condition. This is a controlled offline experiment, not a production strategy change.
+
+## Groups
+
+- G8: force PullbackOnly for every eligible trend-regime bar.
+- G9: force BreakoutOnly for every eligible trend-regime bar.
+- G10: force Combined for every eligible trend-regime bar.
+
+All three groups retain both long and short directions. They share the same causal regime stream, decision-matrix `allowEntry` gate and risk multiplier, minute execution data, grid configuration, initial equity (10,000 USDT), max risk fraction (1%), max gross leverage (1x), taker fee (0.05%), slippage assumption (2 bps), and funding events.
+
+The override bypasses only the decision matrix's choice between TrendPullback and TrendBreakout. It does not disable the decision matrix's `allowEntry` gate or alter regime classification.
+
+## Outputs
+
+Each group exports a trade ledger and a fold ledger, plus summary metrics: final equity, net return, maximum drawdown, trade count, win rate, profit factor, fees, slippage, funding, and trend/grid trade counts.
+
+Trade ledgers retain side and exit reason so long/short and stop/target/handoff attribution can be calculated independently.
+
+## Interpretation rules
+
+1. Compare net return, drawdown, profit factor, and fold consistency together; do not select by training PnL.
+2. Treat G8-G10 as a shared-account portfolio comparison. Different signal counts alter margin use and compounding, so also compare trade-level metrics by side.
+3. Do not interpret direction ablations as deployable strategies. Both directions remain enabled in G8-G10.
+4. Slippage is reported as execution cost and is already reflected in fill prices/gross PnL; never subtract it a second time.
+5. No live order submission is enabled by this experiment. PR #23 and PR #24 are not modified.
+6. This tournament does not yet prove correct position sizing versus actual stop distance; that is a separate follow-up audit.
+
+## Decision gate
+
+No entry mode becomes the new default solely because it wins this single historical window. Require positive net expectancy after costs, acceptable drawdown, stability across OOS folds and both market directions, and a separate stop-distance/position-risk audit before proposing a production change.
