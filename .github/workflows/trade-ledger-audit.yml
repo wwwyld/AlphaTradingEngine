@@ -6,7 +6,7 @@ on:
       - research/trade-ledger-audit-efficiency
   pull_request:
     branches:
-      - research/trend-entry-mode-tournament
+      - research/trend-trade-signal-attribution
 
 jobs:
   ledger-audit-tests:
