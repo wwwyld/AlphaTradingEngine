@@ -98,6 +98,14 @@ int testGridPlanFiltersEachLevelByNetRR() {
     const auto narrow = research::buildRangeGridPlan(bounds, config, costs);
     if (narrow.eligible || !narrow.levels.empty()) return 4;
     bounds.heightAtr = 10.0;
+    research::RangeGridCostModel excessiveCosts;
+    excessiveCosts.entryFeeRate = 0.02;
+    excessiveCosts.exitFeeRate = 0.02;
+    excessiveCosts.entrySlippageRate = 0.01;
+    excessiveCosts.exitSlippageRate = 0.01;
+    excessiveCosts.fundingCostRate = 0.01;
+    const auto costBlocked = research::buildRangeGridPlan(bounds, config, excessiveCosts);
+    if (costBlocked.eligible || !costBlocked.levels.empty()) return 5;
     config.minimumNetRewardRisk = 100.0;
     const auto rejected = research::buildRangeGridPlan(bounds, config, costs);
     if (rejected.eligible || !rejected.levels.empty()) return 3;
