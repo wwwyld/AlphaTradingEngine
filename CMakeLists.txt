@@ -175,6 +175,8 @@ add_test(NAME shared_trend_grid_portfolio_backtest_tests
 
 add_executable(shared_regime_grid_portfolio_backtest_tests
   tests/shared_regime_grid_portfolio_backtest_tests.cpp
+  src/research/TrendPullbackBreakoutStrategy.cpp
+  src/research/RangeMeanReversionStrategy.cpp
 )
 target_include_directories(shared_regime_grid_portfolio_backtest_tests PRIVATE include)
 add_test(NAME shared_regime_grid_portfolio_backtest_tests
