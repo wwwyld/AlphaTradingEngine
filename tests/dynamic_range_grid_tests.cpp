@@ -1,4 +1,5 @@
 #include "research/DynamicRangeGrid.h"
+#include "research/RangeGridSimulator.h"
 
 #include <cmath>
 #include <iostream>
@@ -98,6 +99,66 @@ int testGridPlanFiltersEachLevelByNetRR() {
     return 0;
 }
 
+
+market::KlineSeries makeMinuteSeries(const std::vector<market::Candle>& candles) {
+    market::KlineSeries series;
+    series.symbol = "BTCUSDT"; series.interval = "1m"; series.candles = candles;
+    return series;
+}
+market::Candle minute(std::int64_t index, double open, double high, double low, double close) {
+    market::Candle c;
+    c.openTimeMs = index * 60000; c.closeTimeMs = c.openTimeMs + 59999;
+    c.open = open; c.high = high; c.low = low; c.close = close; c.volume = 1.0;
+    return c;
+}
+research::RangeGridPlan oneLongPlan(double quantity = 0.1) {
+    research::RangeGridPlan plan; plan.eligible = true;
+    plan.levels.push_back({true, 100.0, 110.0, 95.0, quantity});
+    return plan;
+}
+int testSimulatorTargetAndStopPriority() {
+    research::RangeGridSimulator simulator;
+    const auto plan = oneLongPlan();
+    auto bars = makeMinuteSeries({
+        minute(0, 102.0, 103.0, 101.0, 102.0),
+        minute(1, 101.0, 105.0, 99.0, 104.0),
+        minute(2, 104.0, 111.0, 103.0, 110.0)});
+    auto result = simulator.run(bars, plan, {true, true, true});
+    if (!result.valid || result.fills != 1 || result.targetExits != 1 ||
+        result.stopExits != 0 || result.finalEquity <= result.initialEquity) return 1;
+    bars = makeMinuteSeries({
+        minute(0, 102.0, 103.0, 101.0, 102.0),
+        minute(1, 101.0, 111.0, 94.0, 105.0)});
+    result = simulator.run(bars, plan, {true, true});
+    if (!result.valid || result.fills != 1 || result.stopExits != 1 ||
+        result.targetExits != 0) return 2;
+    return 0;
+}
+int testSimulatorRegimeUnwindAndCancel() {
+    research::RangeGridPlan plan; plan.eligible = true;
+    plan.levels.push_back({true, 100.0, 110.0, 95.0, 0.1});
+    plan.levels.push_back({false, 110.0, 100.0, 115.0, 0.1});
+    const auto bars = makeMinuteSeries({
+        minute(0, 102.0, 103.0, 101.0, 102.0),
+        minute(1, 101.0, 105.0, 99.0, 103.0),
+        minute(2, 104.0, 106.0, 103.0, 105.0)});
+    research::RangeGridSimulator simulator;
+    const auto result = simulator.run(bars, plan, {true, true, false});
+    if (!result.valid || result.fills != 1 || result.cancelledOrders != 1 ||
+        result.regimeUnwinds != 1) return 1;
+    return 0;
+}
+int testSimulatorAggregateRiskLimit() {
+    research::RangeGridSimulator simulator;
+    const auto plan = oneLongPlan(20.0);
+    const auto bars = makeMinuteSeries({
+        minute(0, 101.0, 102.0, 99.0, 101.0),
+        minute(1, 101.0, 102.0, 99.0, 101.0)});
+    const auto result = simulator.run(bars, plan, {true, true});
+    if (!result.valid || result.fills != 0 || result.rejectedOrders != 1) return 1;
+    return 0;
+}
+
 }
 
 int main() {
@@ -112,6 +173,15 @@ int main() {
     }
     if (const int rc = testGridPlanFiltersEachLevelByNetRR()) {
         std::cerr << "testGridPlanFiltersEachLevelByNetRR failed: " << rc << "\\n"; return 1;
+    }
+    if (const int rc = testSimulatorTargetAndStopPriority()) {
+        std::cerr << "testSimulatorTargetAndStopPriority failed: " << rc << "\\n"; return 1;
+    }
+    if (const int rc = testSimulatorRegimeUnwindAndCancel()) {
+        std::cerr << "testSimulatorRegimeUnwindAndCancel failed: " << rc << "\\n"; return 1;
+    }
+    if (const int rc = testSimulatorAggregateRiskLimit()) {
+        std::cerr << "testSimulatorAggregateRiskLimit failed: " << rc << "\\n"; return 1;
     }
     std::cout << "dynamic_range_grid_tests: PASS\n";
     return 0;
