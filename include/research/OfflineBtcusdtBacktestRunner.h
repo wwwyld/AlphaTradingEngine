@@ -662,13 +662,36 @@ public:
             std::cerr << "[FAIL] requested range outside local data coverage\n";
             return 2;
         }
-        const auto trim = [&](market::KlineSeries& series) {
+        const auto trimToBacktestWindow = [&](market::KlineSeries& series) {
             series.candles.erase(std::remove_if(series.candles.begin(), series.candles.end(),
                 [&](const market::Candle& candle) {
                     return candle.closeTimeMs < startMs || candle.closeTimeMs > cutoff;
                 }), series.candles.end());
         };
-        trim(m1); trim(m15); trim(h1); trim(h4);
+        trimToBacktestWindow(m1);
+        trimToBacktestWindow(m15);
+
+        // Keep already-closed higher-timeframe candles before the requested
+        // backtest start as indicator warm-up only. They are not added to the
+        // 15m training/OOS timeline or the 1m execution ledger. Without this,
+        // a calendar-year run would initialize H1/H4 EMA state on Jan 1 and
+        // create an artificial cold-start regime during the first weeks.
+        const auto retainHigherTimeframeWarmup = [&](market::KlineSeries& series) {
+            const auto firstInWindow = std::lower_bound(
+                series.candles.begin(), series.candles.end(), startMs,
+                [](const market::Candle& candle, std::int64_t time) {
+                    return candle.closeTimeMs < time;
+                });
+            const auto warmupBegin = firstInWindow -
+                std::min<std::ptrdiff_t>(std::distance(series.candles.begin(), firstInWindow), 216);
+            series.candles.erase(series.candles.begin(), warmupBegin);
+            series.candles.erase(std::remove_if(series.candles.begin(), series.candles.end(),
+                [&](const market::Candle& candle) {
+                    return candle.closeTimeMs > cutoff;
+                }), series.candles.end());
+        };
+        retainHigherTimeframeWarmup(h1);
+        retainHigherTimeframeWarmup(h4);
         if (m1.candles.empty() || m15.candles.size() < 2 ||
             h1.candles.size() < 216 || h4.candles.size() < 216 ||
             m1.candles.front().openTimeMs > m15.candles.front().openTimeMs ||
