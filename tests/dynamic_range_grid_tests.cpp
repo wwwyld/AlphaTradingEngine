@@ -63,6 +63,41 @@ int testPerLevelNetRR() {
     if (research::assessRangeGridLevel(wrongSide, costs, 2.5).valid) return 3;
     return 0;
 }
+
+int testGridPlanFiltersEachLevelByNetRR() {
+    research::DynamicRangeBounds bounds;
+    bounds.valid = true;
+    bounds.support = 90.0;
+    bounds.resistance = 110.0;
+    bounds.height = 20.0;
+    bounds.atr = 2.0;
+    bounds.heightAtr = 10.0;
+    research::RangeGridCostModel costs;
+    costs.entryFeeRate = 0.0004;
+    costs.exitFeeRate = 0.0004;
+    costs.entrySlippageRate = 0.0002;
+    costs.exitSlippageRate = 0.0002;
+    costs.fundingCostRate = 0.0001;
+    research::RangeGridPlanConfig config;
+    config.intervals = 8;
+    config.stopBufferAtr = 0.25;
+    config.quantityPerLevel = 0.001;
+    config.minimumNetRewardRisk = 2.5;
+    config.minimumEligibleLevels = 2;
+    const auto plan = research::buildRangeGridPlan(bounds, config, costs);
+    if (!plan.eligible || plan.levels.size() < 2 ||
+        plan.proposedLevels != 7 ||
+        plan.rejectedLevels + plan.levels.size() != plan.proposedLevels) return 1;
+    for (const auto& level : plan.levels) {
+        const auto assessment = research::assessRangeGridLevel(level, costs, 2.5);
+        if (!assessment.eligible || assessment.netRewardRisk < 2.5) return 2;
+    }
+    config.minimumNetRewardRisk = 100.0;
+    const auto rejected = research::buildRangeGridPlan(bounds, config, costs);
+    if (rejected.eligible || !rejected.levels.empty()) return 3;
+    return 0;
+}
+
 }
 
 int main() {
