@@ -3,6 +3,7 @@
 #include "research/RangeGridExecutionTimeline.h"
 #include "research/RangeGridPlanLifecycle.h"
 #include "research/RangeGridPlanSchedule.h"
+#include "research/DynamicRangeGridSimulator.h"
 
 #include <algorithm>
 #include <cmath>
@@ -395,6 +396,56 @@ int testDynamicPlanScheduleUsesOnlyClosedH1AndUpdatesAtBoundaries() {
     return 0;
 }
 
+
+int testDynamicSimulatorPreservesInventoryAndFundingAcrossPlanRevisions() {
+    auto bars = makeMinuteSeries({
+        minute(0, 105.0, 106.0, 104.0, 105.0),
+        minute(1, 101.0, 102.0, 99.0, 101.0),
+        minute(2, 105.0, 109.0, 104.0, 108.0),
+        minute(3, 105.0, 109.0, 104.0, 108.0),
+        minute(4, 106.0, 108.0, 105.0, 107.0)
+    });
+    research::RangeGridPlan first;
+    first.eligible = true;
+    first.levels.push_back({true, 100.0, 120.0, 80.0, 0.1});
+    research::RangeGridPlan revised;
+    revised.eligible = true;
+    revised.levels.push_back({false, 110.0, 90.0, 125.0, 0.1});
+
+    std::vector<research::RangeGridScheduledPlan> schedule(3);
+    schedule[0].executionBarIndex = 0;
+    schedule[0].executionTimeMs = bars.candles[0].openTimeMs;
+    schedule[0].rangeActive = true;
+    schedule[0].plan = first;
+    schedule[1].executionBarIndex = 2;
+    schedule[1].executionTimeMs = bars.candles[2].openTimeMs;
+    schedule[1].rangeActive = true;
+    schedule[1].plan = revised;
+    schedule[2].executionBarIndex = 4;
+    schedule[2].executionTimeMs = bars.candles[4].openTimeMs;
+    schedule[2].rangeActive = false;
+
+    const std::vector<research::RangeGridFundingEvent> funding = {
+        {bars.candles[3].openTimeMs, 100.0, 0.001}
+    };
+    research::RangeGridSimulationConfig config;
+    config.takerFeeRate = 0.0;
+    config.slippageBps = 0.0;
+    research::DynamicRangeGridSimulator simulator;
+    const auto result = simulator.run(bars, schedule, funding, config);
+    if (!result.valid || result.fills != 1 || result.regimeUnwinds != 1 ||
+        result.cancelledOrders != 1 || result.totalFunding >= 0.0) return 1;
+    const auto unwind = std::find_if(result.ledger.begin(), result.ledger.end(),
+        [](const research::RangeGridLedgerEvent& e) {
+            return e.type == research::RangeGridEventType::RegimeUnwind;
+        });
+    if (unwind == result.ledger.end() || std::abs(unwind->price - 106.0) > 1e-9 ||
+        std::abs(unwind->funding - result.totalFunding) > 1e-9) return 2;
+    if (std::abs(result.finalEquity - (config.initialEquity + 0.1 * 6.0 +
+                                      result.totalFunding)) > 1e-8) return 3;
+    return 0;
+}
+
 }
 
 int main() {
@@ -445,6 +496,10 @@ int main() {
     }
     if (const int rc = testDynamicPlanScheduleUsesOnlyClosedH1AndUpdatesAtBoundaries()) {
         std::cerr << "testDynamicPlanScheduleUsesOnlyClosedH1AndUpdatesAtBoundaries failed: " << rc << "\\n";
+        return 1;
+    }
+    if (const int rc = testDynamicSimulatorPreservesInventoryAndFundingAcrossPlanRevisions()) {
+        std::cerr << "testDynamicSimulatorPreservesInventoryAndFundingAcrossPlanRevisions failed: " << rc << "\\n";
         return 1;
     }
     std::cout << "dynamic_range_grid_tests: PASS\n";
