@@ -11,6 +11,7 @@ on:
       - research/trend-entry-mode-tournament
       - research/trend-trade-signal-attribution
       - feat/backtest-trade-visualizer
+      - research/confirmed-breakout-pullback
   pull_request:
     branches:
       - main
