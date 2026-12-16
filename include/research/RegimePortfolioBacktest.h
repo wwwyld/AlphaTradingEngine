@@ -29,6 +29,10 @@ struct RegimeBacktestConfig {
     // Research-only: delay exits after valid-to-valid regime changes by N 15m bars.
     // Unknown remains fail-closed and exits immediately. Default preserves baseline.
     std::size_t transitionExitDelayBars = 0;
+    // Targeted experiment: delay only Downtrend -> Range exits.
+    // Every other valid-to-valid transition retains immediate exit unless
+    // the generic research delay above is explicitly enabled.
+    std::size_t downtrendToRangeExitDelayBars = 0;
 };
 
 enum class BacktestSetup { Unknown, TrendCombined, TrendPullback, TrendBreakout, RangeMeanReversion };
@@ -256,11 +260,17 @@ public:
             } else if (position.open && i > 0 &&
                        regimes[i - 1] != position.regime &&
                        !position.transitionExitPending) {
-                if (config.transitionExitDelayBars == 0) {
+                std::size_t delayBars = config.transitionExitDelayBars;
+                if (position.regime == market::Regime::Downtrend &&
+                    regimes[i - 1] == market::Regime::Range &&
+                    config.downtrendToRangeExitDelayBars > 0) {
+                    delayBars = config.downtrendToRangeExitDelayBars;
+                }
+                if (delayBars == 0) {
                     closePosition(i, bar.open, "regime_transition", false, false);
                 } else {
                     position.transitionExitPending = true;
-                    position.transitionExitBar = i + config.transitionExitDelayBars;
+                    position.transitionExitBar = i + delayBars;
                 }
             }
             if (position.open && position.transitionExitPending &&
