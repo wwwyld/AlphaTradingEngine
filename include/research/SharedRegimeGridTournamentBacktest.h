@@ -322,7 +322,7 @@ public:
         executionConfig.estimatedGridFundingCostRate = out.estimatedGridFundingCostRate;
         executionConfig.execution.initialEquity = config.base.execution.initialEquity;
         out.g0 = runGroup("G0_no_matrix", minuteOos, m15Prefix, h1Prefix,
-            fundingOos, g0Signals, m15Prefix.candles, trainBars, testBars,
+            fundingOos, g0Signals, m15Prefix.candles, config.trainBars, config.testBars,
             folds, executionConfig);
         out.g1 = runGroup("G1_matrix", minuteOos, m15Prefix, h1Prefix,
             fundingOos, g1Signals, m15Prefix.candles, trainBars, testBars,
