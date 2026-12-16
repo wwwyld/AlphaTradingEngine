@@ -117,7 +117,7 @@ public:
         if (it == orders_.end() || !it->pending) return false;
         it->pending = false;
         it->positionOpen = true;
-        if (event) *event = {RangeGridLifecycleEventType::PositionOpened,
+        if (event) *event = RangeGridLifecycleEvent{RangeGridLifecycleEventType::PositionOpened,
                              orderId, barIndex, timestampMs, it->level};
         return true;
     }
@@ -128,7 +128,7 @@ public:
         auto it = find(orderId);
         if (it == orders_.end() || !it->positionOpen) return false;
         it->positionOpen = false;
-        if (event) *event = {RangeGridLifecycleEventType::PositionClosed,
+        if (event) *event = RangeGridLifecycleEvent{RangeGridLifecycleEventType::PositionClosed,
                              orderId, barIndex, timestampMs, it->level};
         return true;
     }
@@ -157,7 +157,7 @@ private:
                near(a.quantity, b.quantity);
     }
 
-    auto find(std::uint64_t id) {
+    std::vector<RangeGridLifecycleOrder>::iterator find(std::uint64_t id) {
         return std::find_if(orders_.begin(), orders_.end(),
             [&](const RangeGridLifecycleOrder& o) { return o.id == id; });
     }
