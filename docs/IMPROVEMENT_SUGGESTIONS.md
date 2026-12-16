@@ -86,3 +86,16 @@
 - ✅ 已落地：切换期间缓冲队列与按序回放。
 - ⏭️ 下一步建议：为回放链路增加容量告警和落盘持久化。
 
+
+
+## Shared trend-grid execution note
+
+Funding settlements that occur inside a 1-minute candle are applied at the next executable 1-minute open. Events earlier than the execution window or with no subsequent executable bar are rejected. Historical funding remains charged; this only resolves timestamp granularity.
+
+
+## Grid-only OOS isolation
+
+The shared tournament now adds G3_grid_only: it replays the same OOS minute bars, causal regime timeline, dynamic H1 range plans, funding events, fees, slippage and shared execution constraints, but suppresses trend-sleeve signals. This isolates the grid sleeve's standalone contribution and removes trend-sleeve competition for the shared risk budget. It is diagnostic only; it does not change G0/G1/G2.
+
+
+Grid-only OOS report contract: G3_grid_only_trades.csv and G3_grid_only_folds.csv are required artifacts alongside G0-G2. The summary report must include G3 final equity, net return, drawdown, PF, costs, and consecutive losses.

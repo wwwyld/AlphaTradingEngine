@@ -5,6 +5,7 @@
 #include "research/RegimeStrategyBacktest.h"
 #include "research/RegimeWalkForwardBacktest.h"
 #include "research/DynamicRangeGridWalkForwardBacktest.h"
+#include "research/SharedRegimeGridTournamentBacktest.h"
 
 #include <algorithm>
 #include <cmath>
@@ -507,12 +508,24 @@ class OfflineBtcusdtBacktestRunner {
 
 public:
     static int run(std::int64_t startMs, std::int64_t requestedEndMs,
-                   const std::string& directory) {
+                   const std::string& directory, bool sharedTournamentOnly = false) {
         const auto path = [&](const char* name) {
             return (std::filesystem::path(directory) / name).string();
         };
         market::KlineSeries m1, m15, h1, h4;
         std::string error;
+        if (sharedTournamentOnly &&
+            !std::filesystem::exists(path("BTCUSDT_1m.csv"))) {
+            std::cerr << "[FAIL] missing local 1m cache; first run "
+                      << "bash scripts/materialize_btcusdt_1m_cache.sh\n";
+            return 3;
+        }
+        if (sharedTournamentOnly &&
+            !std::filesystem::exists(path("daily_sentiment_factors.csv"))) {
+            std::cerr << "[FAIL] missing local sentiment factors; first run "
+                      << "bash scripts/materialize_btcusdt_1m_cache.sh\n";
+            return 11;
+        }
         if (!exchange::KlineCsvCache::load(path("BTCUSDT_1m.csv"), m1, &error) ||
             !exchange::KlineCsvCache::load(path("BTCUSDT_15m.csv"), m15, &error) ||
             !exchange::KlineCsvCache::load(path("BTCUSDT_1h.csv"), h1, &error) ||
@@ -664,6 +677,134 @@ public:
         if (funding.empty()) {
             std::cerr << "[FAIL] no local funding events in requested range\n";
             return 4;
+        }
+
+        if (sharedTournamentOnly) {
+            SharedRegimeGridTournamentConfig tournamentConfig;
+            tournamentConfig.trainBars = 6U * 30U * 96U;
+            tournamentConfig.testBars = 30U * 96U;
+            tournamentConfig.maxFolds = 30;
+            tournamentConfig.base.execution.initialEquity = 10000.0;
+            tournamentConfig.base.execution.maxRiskFraction = 0.01;
+            tournamentConfig.base.execution.maxGrossLeverage = 1.0;
+            tournamentConfig.base.execution.takerFeeRate = 0.0005;
+            tournamentConfig.base.execution.slippageBps = 2.0;
+            tournamentConfig.base.strategy.sentimentSeries = sentimentSeries;
+
+            const auto tournament = SharedRegimeGridTournamentBacktest{}.run(
+                m1, m15, h1, h4, funding, tournamentConfig);
+            if (!tournament.valid) {
+                std::cerr << "[FAIL] shared G0/G1/G2 tournament: "
+                          << tournament.error << "\n";
+                return 30;
+            }
+
+            const auto oosStartIndex = tournamentConfig.trainBars;
+            const auto oosEndIndex = oosStartIndex +
+                tournament.folds * tournamentConfig.testBars;
+            const auto oosStartTime = m15.candles[oosStartIndex].openTimeMs;
+            const auto oosEndTime = m15.candles[oosEndIndex - 1].closeTimeMs;
+            market::KlineSeries minuteOos{m1.symbol, m1.interval, {}};
+            const auto minuteBegin = std::lower_bound(
+                m1.candles.begin(), m1.candles.end(), oosStartTime,
+                [](const market::Candle& candle, std::int64_t time) {
+                    return candle.openTimeMs < time;
+                });
+            const auto minuteEnd = std::upper_bound(
+                minuteBegin, m1.candles.end(), oosEndTime,
+                [](std::int64_t time, const market::Candle& candle) {
+                    return time < candle.openTimeMs;
+                });
+            minuteOos.candles.assign(minuteBegin, minuteEnd);
+
+            const auto writeGroup = [&](const SharedRegimeGridTournamentGroup& group) {
+                const auto tradePath = path((group.name + "_trades.csv").c_str());
+                std::ofstream tradesOut(tradePath);
+                if (!tradesOut) return false;
+                tradesOut << "group,position_id,source_order_id,sleeve,side,entry_time_ms,exit_time_ms,quantity,entry_price,exit_price,gross_pnl_usdt,fees_usdt,funding_usdt,net_pnl_usdt,entry_slippage_usdt,exit_slippage_usdt,total_slippage_usdt,exit_reason\n";
+                tradesOut << std::setprecision(12);
+                for (const auto& trade : group.tradeLedger) {
+                    if (trade.entryBar >= minuteOos.candles.size() ||
+                        trade.exitBar >= minuteOos.candles.size()) return false;
+                    tradesOut << group.name << ',' << trade.positionId << ','
+                        << trade.sourceOrderId << ','
+                        << (trade.sleeve == SharedPortfolioSleeve::Trend ? "trend" : "dynamic_grid") << ','
+                        << (trade.side == SharedPortfolioSide::Long ? "long" : "short") << ','
+                        << minuteOos.candles[trade.entryBar].openTimeMs << ','
+                        << minuteOos.candles[trade.exitBar].openTimeMs << ','
+                        << trade.quantity << ',' << trade.entryPrice << ','
+                        << trade.exitPrice << ',' << trade.grossPnl << ','
+                        << trade.fees << ',' << trade.funding << ','
+                        << trade.netPnl << ',' << trade.entrySlippage << ','
+                        << trade.exitSlippage << ',' << trade.totalSlippage << ','
+                        << trade.exitReason << '\n';
+                }
+                tradesOut.flush();
+                if (!tradesOut.good()) return false;
+
+                const auto foldPath = path((group.name + "_folds.csv").c_str());
+                std::ofstream foldsOut(foldPath);
+                if (!foldsOut) return false;
+                foldsOut << "fold,start_time_ms,end_time_ms,trades,wins,fees_usdt,slippage_usdt,funding_usdt,closed_trade_net_pnl_usdt\n";
+                foldsOut << std::setprecision(12);
+                for (std::size_t i = 0; i < group.foldLedger.size(); ++i) {
+                    const auto& fold = group.foldLedger[i];
+                    foldsOut << i + 1 << ',' << fold.startTimeMs << ','
+                        << fold.endTimeMs << ',' << fold.trades << ','
+                        << fold.wins << ',' << fold.fees << ','
+                        << fold.slippage << ',' << fold.funding << ',' << fold.netPnl << '\n';
+                }
+                foldsOut.flush();
+                return static_cast<bool>(foldsOut);
+            };
+            if (!writeGroup(tournament.g0) || !writeGroup(tournament.g1) ||
+                !writeGroup(tournament.g2) || !writeGroup(tournament.matrixGridTuned) ||
+                !writeGroup(tournament.sentimentGridTuned)) {
+                std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
+                return 31;
+            }
+
+            const auto printGroup = [](const SharedRegimeGridTournamentGroup& group) {
+                std::cout << group.name << "_final_equity_usdt: " << group.finalEquity << "\n"
+                    << group.name << "_net_return_pct: " << group.netReturn * 100.0 << "\n"
+                    << group.name << "_max_drawdown_pct: " << group.maxDrawdown * 100.0 << "\n"
+                    << group.name << "_trades: " << group.trades << "\n"
+                    << group.name << "_win_rate_pct: " << group.winRate * 100.0 << "\n"
+                    << group.name << "_profit_factor: " << group.profitFactor << "\n"
+                    << group.name << "_fees_usdt: " << group.fees << "\n"
+                    << group.name << "_slippage_usdt: " << group.slippage << "\n"
+                    << group.name << "_funding_usdt: " << group.funding << "\n"
+                    << group.name << "_trend_trades: " << group.trendTrades << "\n"
+                    << group.name << "_grid_trades: " << group.gridTrades << "\n"
+                    << group.name << "_max_consecutive_losses: " << group.maxConsecutiveLosses << "\n"
+                    << group.name << "_regime_transitions: " << group.regimeTransitions << "\n"
+                    << group.name << "_eligible_grid_revisions: " << group.eligibleGridRevisions << "\n";
+            };
+            std::cout << std::setprecision(12)
+                << "shared_tournament_folds: " << tournament.folds << "\n"
+                << "shared_tournament_oos_start_ms: " << tournament.oosStartTimeMs << "\n"
+                << "shared_tournament_oos_end_ms: " << tournament.oosEndTimeMs << "\n"
+                << "shared_tournament_initial_equity_usdt: 10000\n"
+                << "shared_tournament_grid_funding_drag_estimate: "
+                << tournament.estimatedGridFundingCostRate << "\n"
+                << "grid_selected_from_training: " << tournament.selectedGridCandidate << "\n"
+                << "grid_training_gate_passed: "
+                << (tournament.gridCandidatePassedTrainingGate ? "yes" : "no") << "\n"
+                << "grid_training_trades: " << tournament.trainingGridTrades << "\n"
+                << "grid_training_net_pnl_usdt: " << tournament.trainingGridNetPnl << "\n"
+                << "grid_training_profit_factor: " << tournament.trainingGridProfitFactor << "\n";
+            printGroup(tournament.g0);
+            printGroup(tournament.g1);
+            printGroup(tournament.g2);
+            printGroup(tournament.matrixGridTuned);
+            printGroup(tournament.sentimentGridTuned);
+            std::cout << "trade_ledgers: " << directory
+                      << "/G0_no_matrix_trades.csv, "
+                      << directory << "/G1_matrix_trades.csv, "
+                      << directory << "/G2_matrix_plus_sentiment_trades.csv, "
+                      << directory << "/G4_matrix_grid_tuned_trades.csv, "
+                      << directory << "/G5_matrix_sentiment_grid_tuned_trades.csv\n";
+            return 0;
         }
 
         // Three controlled groups use identical candles, funding, costs and portfolio constraints.

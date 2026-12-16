@@ -2,9 +2,14 @@ name: C++ CI
 
 on:
   push:
-    branches: [ main, feat/market-regime-transition-v1 ]
+    branches:
+      - main
+      - feat/market-regime-transition-v1
+      - feat/shared-trend-grid-portfolio-contract
   pull_request:
-    branches: [ main ]
+    branches:
+      - main
+      - feat/market-regime-transition-v1
 
 jobs:
   build-and-test:
@@ -83,3 +88,53 @@ jobs:
             data/cache/
           if-no-files-found: warn
           retention-days: 14
+
+  shared-portfolio-tournament:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[run-shared-tournament]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          for source in /etc/apt/sources.list.d/*; do
+            if [ -f "$source" ] && grep -q "packages.microsoft.com" "$source"; then
+              sudo rm -f "$source"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev unzip
+      - name: Materialize committed 1m archives and sentiment factors offline
+        run: bash scripts/materialize_btcusdt_1m_cache.sh
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Run full matrix baseline and train-selected grid variants on local data only
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          ./build/binance_trader --shared-portfolio-tournament \
+            --start-ms=1701388800000 \
+            --cache-dir=data/historical/binance_um/BTCUSDT \
+            2>&1 | tee reports/shared-portfolio-tournament.txt
+      - name: Upload shared tournament reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shared-portfolio-tournament
+          path: |
+            reports/shared-portfolio-tournament.txt
+            data/historical/binance_um/BTCUSDT/G0_no_matrix_trades.csv
+            data/historical/binance_um/BTCUSDT/G0_no_matrix_folds.csv
+            data/historical/binance_um/BTCUSDT/G1_matrix_trades.csv
+            data/historical/binance_um/BTCUSDT/G1_matrix_folds.csv
+            data/historical/binance_um/BTCUSDT/G2_matrix_plus_sentiment_trades.csv
+            data/historical/binance_um/BTCUSDT/G2_matrix_plus_sentiment_folds.csv
+            data/historical/binance_um/BTCUSDT/G4_matrix_grid_tuned_trades.csv
+            data/historical/binance_um/BTCUSDT/G4_matrix_grid_tuned_folds.csv
+            data/historical/binance_um/BTCUSDT/G5_matrix_sentiment_grid_tuned_trades.csv
+            data/historical/binance_um/BTCUSDT/G5_matrix_sentiment_grid_tuned_folds.csv
+            data/historical/binance_um/BTCUSDT/daily_sentiment_factors.csv
+          if-no-files-found: warn
+          retention-days: 30
