@@ -73,6 +73,16 @@ int main() {
         invalidBars, {}, {}, {}, cfg);
     if (invalid.valid) return 4;
 
+    auto malformedOrder = orders.front();
+    malformedOrder.targetPrice = std::nan("");
+    const auto badOrder = research::SharedTrendGridPortfolioExecution{}.run(
+        bars(), {malformedOrder}, regimes, {}, cfg);
+    if (badOrder.valid) return 5;
+
+    const auto unalignedFunding = research::SharedTrendGridPortfolioExecution{}.run(
+        bars(), {}, {}, {{30000, 100.0, 0.0001}}, cfg);
+    if (unalignedFunding.valid) return 6;
+
     std::cout << "shared trend-grid execution tests passed\n";
     return 0;
 }
