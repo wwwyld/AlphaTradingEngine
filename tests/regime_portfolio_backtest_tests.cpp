@@ -128,7 +128,7 @@ int main() {
     if (!delayedTransition.valid || delayedTransition.trades != 1 ||
         delayedTransition.ledger.front().exitBar != 3 ||
         delayedTransition.ledger.front().exitReason != "regime_transition") {
-        std::cerr << "two-bar delayed transition exit failed\\n";
+        std::cerr << "one-bar delayed transition exit failed\\n";
         return 10;
     }
 
