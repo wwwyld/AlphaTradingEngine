@@ -52,9 +52,15 @@ int main() {
         [](const research::SharedPortfolioExecutionTrade& t) {
             return t.sleeve == research::SharedPortfolioSleeve::DynamicGrid;
         });
+    const auto trendIt = std::find_if(result.trades.begin(), result.trades.end(),
+        [](const research::SharedPortfolioExecutionTrade& t) {
+            return t.sleeve == research::SharedPortfolioSleeve::Trend;
+        });
     if (gridIt == result.trades.end() || !near(gridIt->quantity, 20.0) ||
         !near(gridIt->funding, -2.0) || !near(result.totalFunding, -4.0) ||
-        result.ledger.empty()) return 2;
+        trendIt == result.trades.end() ||
+        trendIt->exitReason != "trend_regime_handoff" ||
+        result.regimeUnwinds != 2 || result.ledger.empty()) return 2;
 
     // A range-only resting limit is cancelled on the first non-Range regime.
     std::vector<research::SharedPortfolioEntryOrder> pending{
