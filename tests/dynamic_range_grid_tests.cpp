@@ -4,6 +4,7 @@
 #include "research/RangeGridPlanLifecycle.h"
 #include "research/RangeGridPlanSchedule.h"
 #include "research/DynamicRangeGridSimulator.h"
+#include "research/DynamicRangeGridWalkForwardBacktest.h"
 
 #include <algorithm>
 #include <cmath>
@@ -471,6 +472,59 @@ int testDynamicSimulatorPreservesInventoryAndFundingAcrossPlanRevisions() {
 
 }
 
+
+int testDynamicGridWalkForwardRunsIndependentOosFold() {
+    market::KlineSeries m1{"BTCUSDT", "1m", {}};
+    market::KlineSeries m15{"BTCUSDT", "15m", {}};
+    market::KlineSeries h1{"BTCUSDT", "1h", {}};
+    const std::int64_t hour = 3600000;
+    for (int i = 0; i < 196; ++i) {
+        market::Candle c;
+        c.openTimeMs = static_cast<std::int64_t>(i) * 15 * 60000;
+        c.closeTimeMs = c.openTimeMs + 15 * 60000 - 1;
+        c.open = c.close = 100.0; c.high = 101.0; c.low = 99.0; c.volume = 1.0;
+        m15.candles.push_back(c);
+    }
+    for (int i = 0; i < 48; ++i) {
+        market::Candle c;
+        c.openTimeMs = static_cast<std::int64_t>(i) * hour;
+        c.closeTimeMs = c.openTimeMs + hour - 1;
+        c.open = c.close = 100.0;
+        c.high = i == 0 ? 110.0 : 105.0;
+        c.low = i == 0 ? 90.0 : 95.0;
+        c.volume = 1.0;
+        h1.candles.push_back(c);
+    }
+    for (int i = 0; i < 60; ++i) {
+        market::Candle c;
+        c.openTimeMs = 48 * hour + static_cast<std::int64_t>(i) * 60000;
+        c.closeTimeMs = c.openTimeMs + 59999;
+        c.open = c.close = 100.0; c.high = 102.0; c.low = 98.0; c.volume = 1.0;
+        m1.candles.push_back(c);
+    }
+    research::RegimeWalkForwardResult regimes;
+    regimes.valid = true;
+    research::RegimeWalkForwardFold regimeFold;
+    regimeFold.testStart = 192;
+    regimeFold.testEnd = 196;
+    regimeFold.testRegimes.assign(196, market::Regime::Range);
+    regimes.ledger.push_back(regimeFold);
+    research::DynamicRangeGridWalkForwardConfig config;
+    config.bounds = {48, 14, 2.0};
+    config.plan.intervals = 10;
+    config.plan.minimumHeightAtr = 2.0;
+    config.plan.minimumEligibleLevels = 2;
+    const auto result = research::DynamicRangeGridWalkForwardBacktest{}.run(
+        m1, m15, h1, {}, regimes, config);
+    if (!result.valid || result.folds != 1 || result.fills != 0) return 1;
+    if (std::abs(result.initialEquity - 10000.0) > 1e-9 ||
+        std::abs(result.finalEquity - 10000.0) > 1e-9) return 2;
+    if (result.ledger.size() != 1 ||
+        result.ledger.front().testStart != 192 ||
+        result.ledger.front().testEnd != 196) return 3;
+    return 0;
+}
+
 int main() {
     if (const int rc = testCausalClosedPrefix()) {
         std::cerr << "testCausalClosedPrefix failed: " << rc << "\n"; return 1;
@@ -527,6 +581,10 @@ int main() {
     }
     if (const int rc = testDynamicSimulatorPreservesInventoryAndFundingAcrossPlanRevisions()) {
         std::cerr << "testDynamicSimulatorPreservesInventoryAndFundingAcrossPlanRevisions failed: " << rc << "\\n";
+        return 1;
+    }
+    if (const int rc = testDynamicGridWalkForwardRunsIndependentOosFold()) {
+        std::cerr << "testDynamicGridWalkForwardRunsIndependentOosFold failed: " << rc << "\\n";
         return 1;
     }
     std::cout << "dynamic_range_grid_tests: PASS\n";
