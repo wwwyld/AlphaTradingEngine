@@ -517,13 +517,13 @@ public:
         if (sharedTournamentOnly &&
             !std::filesystem::exists(path("BTCUSDT_1m.csv"))) {
             std::cerr << "[FAIL] missing local 1m cache; first run "
-                      << "bash scripts/materialize_btcusdt_1m_cache.sh\\n";
+                      << "bash scripts/materialize_btcusdt_1m_cache.sh\n";
             return 3;
         }
         if (sharedTournamentOnly &&
             !std::filesystem::exists(path("daily_sentiment_factors.csv"))) {
             std::cerr << "[FAIL] missing local sentiment factors; first run "
-                      << "bash scripts/materialize_btcusdt_1m_cache.sh\\n";
+                      << "bash scripts/materialize_btcusdt_1m_cache.sh\n";
             return 11;
         }
         if (!exchange::KlineCsvCache::load(path("BTCUSDT_1m.csv"), m1, &error) ||
