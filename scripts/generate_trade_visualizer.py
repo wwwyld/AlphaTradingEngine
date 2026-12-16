@@ -17,8 +17,7 @@ def read_candles(path):
         interval=market.split(",",1)[1]
         for n,line in enumerate(f,3):
             if not line.strip(): continue
-            v=line.rstrip("\r
-").split(",")
+            v=line.rstrip("\r\n").split(",")
             if len(v)<7: raise ValueError(f"Invalid candle row {n}")
             c={"time":int(v[0])//1000,"open":float(v[2]),"high":float(v[3]),"low":float(v[4]),"close":float(v[5]),"volume":float(v[6])}
             if not all(math.isfinite(c[k]) for k in ("open","high","low","close","volume")): raise ValueError(f"Non-finite candle row {n}")
