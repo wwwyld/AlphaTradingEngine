@@ -74,6 +74,7 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup g0;
     SharedRegimeGridTournamentGroup g1;
     SharedRegimeGridTournamentGroup g2;
+    SharedRegimeGridTournamentGroup gridOnly;
 };
 
 // Paired G0/G1/G2 replay. Strategy signals are generated once per group from
@@ -317,6 +318,11 @@ public:
         const auto g2Signals = generate(true, true);
         if (!g0Signals.valid || !g1Signals.valid || !g2Signals.valid)
             return fail("one_or_more_group_signal_generators_failed");
+        auto gridOnlySignals = g0Signals;
+        // Isolate the range grid from trend orders while preserving the exact
+        // same causal regime timeline, H1 bounds, funding and execution costs.
+        gridOnlySignals.trendSignals.assign(
+            gridOnlySignals.trendSignals.size(), BacktestSignal{});
 
         auto executionConfig = config.base;
         executionConfig.estimatedGridFundingCostRate = out.estimatedGridFundingCostRate;
@@ -330,12 +336,16 @@ public:
         out.g2 = runGroup("G2_matrix_plus_sentiment", minuteOos, m15Prefix, h1Prefix,
             fundingOos, g2Signals, m15Prefix.candles, config.trainBars, config.testBars,
             folds, executionConfig);
-        if (!out.g0.valid || !out.g1.valid || !out.g2.valid) {
+        out.gridOnly = runGroup("G3_grid_only", minuteOos, m15Prefix, h1Prefix,
+            fundingOos, gridOnlySignals, m15Prefix.candles, config.trainBars, config.testBars,
+            folds, executionConfig);
+        if (!out.g0.valid || !out.g1.valid || !out.g2.valid || !out.gridOnly.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
             if (!out.g1.valid) out.error += ";G1=" + out.g1.error;
             if (!out.g2.valid) out.error += ";G2=" + out.g2.error;
+            if (!out.gridOnly.valid) out.error += ";G3=" + out.gridOnly.error;
             return out;
         }
 
