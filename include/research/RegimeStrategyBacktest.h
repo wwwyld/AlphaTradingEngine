@@ -142,7 +142,7 @@ public:
         auto pullbackSignals = pullbackTrend.generate(m15, h1, h4);
         auto breakoutSignals = breakoutTrend.generate(m15, h1, h4);
         auto baselineSignals = baselineTrend.generate(m15, h1, h4);
-        const auto confirmedRetestSignals = confirmedRetestTrend.generate(m15, h1, h4);
+        auto confirmedRetestSignals = confirmedRetestTrend.generate(m15, h1, h4);
         std::vector<BacktestSignal> trendSignals(m15.candles.size());
         std::vector<BacktestSetup> setups(m15.candles.size(), BacktestSetup::Unknown);
         auto rangeSignals = range.generate(m15, h1, h4);
