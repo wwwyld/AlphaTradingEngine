@@ -166,4 +166,68 @@ inline RangeGridLevelAssessment assessRangeGridLevel(
     return out;
 }
 
+
+struct RangeGridPlanConfig {
+    std::size_t intervals = 8;
+    double stopBufferAtr = 0.25;
+    double quantityPerLevel = 0.001;
+    double minimumNetRewardRisk = 2.5;
+    std::size_t minimumEligibleLevels = 2;
+};
+
+struct RangeGridPlan {
+    bool eligible = false;
+    std::vector<RangeGridLevelCandidate> levels;
+    std::size_t rejectedLevels = 0;
+    std::size_t proposedLevels = 0;
+};
+
+inline RangeGridPlan buildRangeGridPlan(
+    const DynamicRangeBounds& bounds,
+    const RangeGridPlanConfig& config,
+    const RangeGridCostModel& costs) {
+    RangeGridPlan plan;
+    if (!bounds.valid || bounds.height <= 0.0 || bounds.atr <= 0.0 ||
+        config.intervals < 2 || !std::isfinite(config.stopBufferAtr) ||
+        config.stopBufferAtr <= 0.0 ||
+        !std::isfinite(config.quantityPerLevel) || config.quantityPerLevel <= 0.0 ||
+        !std::isfinite(config.minimumNetRewardRisk) ||
+        config.minimumNetRewardRisk <= 0.0 || config.minimumEligibleLevels == 0)
+        return plan;
+
+    const double spacing = bounds.height / static_cast<double>(config.intervals);
+    const double midpoint = (bounds.support + bounds.resistance) * 0.5;
+    const double stopBuffer = bounds.atr * config.stopBufferAtr;
+    if (!std::isfinite(spacing) || spacing <= 0.0 ||
+        !std::isfinite(stopBuffer) || stopBuffer <= 0.0) return plan;
+
+    for (std::size_t i = 1; i < config.intervals; ++i) {
+        const double entry = bounds.support + spacing * static_cast<double>(i);
+        RangeGridLevelCandidate candidate;
+        candidate.entry = entry;
+        candidate.quantity = config.quantityPerLevel;
+        if (entry < midpoint) {
+            candidate.isLong = true;
+            candidate.target = bounds.resistance;
+            candidate.stop = bounds.support - stopBuffer;
+        } else if (entry > midpoint) {
+            candidate.isLong = false;
+            candidate.target = bounds.support;
+            candidate.stop = bounds.resistance + stopBuffer;
+        } else {
+            ++plan.proposedLevels;
+            ++plan.rejectedLevels;
+            continue;
+        }
+        ++plan.proposedLevels;
+        const auto assessment = assessRangeGridLevel(
+            candidate, costs, config.minimumNetRewardRisk);
+        if (assessment.eligible) plan.levels.push_back(candidate);
+        else ++plan.rejectedLevels;
+    }
+    plan.eligible = plan.levels.size() >= config.minimumEligibleLevels;
+    if (!plan.eligible) plan.levels.clear();
+    return plan;
+}
+
 } // namespace research
