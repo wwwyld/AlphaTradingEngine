@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -161,6 +162,10 @@ class SharedRegimeGridTournamentBacktest {
         double losingNet = 0.0;
         std::size_t consecutiveLosses = 0;
         for (const auto& trade : out.tradeLedger) {
+            if (trade.exitBar >= minuteOos.candles.size()) {
+                out.error = "trade_exit_bar_out_of_oos_range";
+                return out;
+            }
             if (trade.sleeve == SharedPortfolioSleeve::Trend) ++out.trendTrades;
             else ++out.gridTrades;
             if (trade.netPnl > 0.0) {
@@ -258,6 +263,7 @@ public:
             auto strategy = config.base.strategy;
             strategy.useDecisionMatrix = matrix;
             strategy.signalsOnly = true;
+            strategy.tradeStartTimeMs = 0;
             if (!sentiment) strategy.sentimentSeries.clear();
             return RegimeStrategyBacktest{}.run(
                 m15Prefix, h1Prefix, h4Prefix, fundingOos, strategy);
