@@ -245,6 +245,27 @@ public:
         std::uint64_t nextPositionId = 1;
         for (std::size_t barIndex = 0; barIndex < n; ++barIndex) {
             const auto& bar = minuteBars.candles[barIndex];
+            while (fundingCursor < funding.size() &&
+                   funding[fundingCursor].timestampMs <= bar.openTimeMs) {
+                const auto& f = funding[fundingCursor++];
+                for (auto& p : positions) if (p.account.quantity > 0.0 &&
+                    f.timestampMs >= minuteBars.candles[p.entryBar].openTimeMs) {
+                    const double signedQty = p.account.side == SharedPortfolioSide::Long
+                        ? p.account.quantity : -p.account.quantity;
+                    const double payment = -signedQty * f.markPrice * f.fundingRate;
+                    p.fundingPaid += payment; account.realizedEquity += payment;
+                    out.totalFunding += payment;
+                    refreshAccount(bar.open);
+                    SharedPortfolioLedgerEvent e;
+                    e.timestampMs = f.timestampMs;
+                    e.type = SharedPortfolioEventType::FundingCharged;
+                    e.sleeve = p.account.sleeve; e.positionId = p.account.positionId;
+                    e.price = f.markPrice; e.quantity = p.account.quantity;
+                    e.funding = payment; e.reason = "funding_settled";
+                    if (!emit(std::move(e))) return fail("shared_ledger_append_failed");
+                }
+            }
+
             while (regimeCursor < regimes.size() &&
                    regimes[regimeCursor].executionBar == barIndex) {
                 const auto nextRegime = regimes[regimeCursor++].regime;
@@ -270,27 +291,6 @@ public:
                                                    "range_regime_unwind", true))
                                     return fail("shared_ledger_append_failed");
                     }
-                }
-            }
-
-            while (fundingCursor < funding.size() &&
-                   funding[fundingCursor].timestampMs <= bar.openTimeMs) {
-                const auto& f = funding[fundingCursor++];
-                for (auto& p : positions) if (p.account.quantity > 0.0 &&
-                    f.timestampMs >= minuteBars.candles[p.entryBar].openTimeMs) {
-                    const double signedQty = p.account.side == SharedPortfolioSide::Long
-                        ? p.account.quantity : -p.account.quantity;
-                    const double payment = -signedQty * f.markPrice * f.fundingRate;
-                    p.fundingPaid += payment; account.realizedEquity += payment;
-                    out.totalFunding += payment;
-                    refreshAccount(bar.open);
-                    SharedPortfolioLedgerEvent e;
-                    e.timestampMs = f.timestampMs;
-                    e.type = SharedPortfolioEventType::FundingCharged;
-                    e.sleeve = p.account.sleeve; e.positionId = p.account.positionId;
-                    e.price = f.markPrice; e.quantity = p.account.quantity;
-                    e.funding = payment; e.reason = "funding_settled";
-                    if (!emit(std::move(e))) return fail("shared_ledger_append_failed");
                 }
             }
 
