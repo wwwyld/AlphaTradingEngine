@@ -1,5 +1,6 @@
 #include "research/SharedTrendGridPortfolioExecution.h"
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 
@@ -33,7 +34,7 @@ int main() {
          research::SharedPortfolioOrderKind::MarketAtOpen, 20.0, 0.0, 97.0, 110.0, false},
         {2, 1, research::SharedPortfolioSleeve::DynamicGrid,
          research::SharedPortfolioSide::Long,
-         research::SharedPortfolioOrderKind::Limit, 20.0, 100.0, 98.0, 105.0, true}
+         research::SharedPortfolioOrderKind::Limit, 50.0, 100.0, 98.0, 105.0, true}
     };
     std::vector<research::SharedPortfolioRegimePoint> regimes{
         {0, market::Regime::Uptrend}, {1, market::Regime::Range},
@@ -47,9 +48,12 @@ int main() {
                   << result.error << "\n";
         return 1;
     }
-    const auto grid = result.trades[1];
-    if (grid.sleeve != research::SharedPortfolioSleeve::DynamicGrid ||
-        grid.quantity > 20.0 || result.ledger.empty()) return 2;
+    const auto gridIt = std::find_if(result.trades.begin(), result.trades.end(),
+        [](const research::SharedPortfolioExecutionTrade& t) {
+            return t.sleeve == research::SharedPortfolioSleeve::DynamicGrid;
+        });
+    if (gridIt == result.trades.end() || !near(gridIt->quantity, 20.0) ||
+        result.ledger.empty()) return 2;
 
     // A range-only resting limit is cancelled on the first non-Range regime.
     std::vector<research::SharedPortfolioEntryOrder> pending{
