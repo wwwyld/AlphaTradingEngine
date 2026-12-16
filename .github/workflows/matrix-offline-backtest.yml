@@ -28,6 +28,13 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build --parallel 2
 
+      - name: Build local 1m and derived kline caches from committed archives
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_btcusdt_history.py
+          test -s data/historical/binance_um/BTCUSDT/BTCUSDT_1m.csv
+          test -s data/historical/binance_um/BTCUSDT/funding_events.csv
+
       - name: Generate historical BTC sentiment factors
         run: |
           set -euo pipefail
