@@ -63,6 +63,18 @@ public:
         };
 
         std::uint64_t nextOrderId = 1;
+        for (const auto& revision : gridSchedule) {
+            if (revision.executionBarIndex >= minuteBars.candles.size() ||
+                revision.executionTimeMs !=
+                    minuteBars.candles[revision.executionBarIndex].openTimeMs)
+                return fail("invalid_grid_schedule_for_shared_adapter");
+            // The schedule is built from the causal M15/H1 execution timeline.
+            // Preserve its initial Range state even when the first M15 close
+            // occurs after minute bar zero.
+            if (revision.rangeActive) {
+                out.regimes.push_back({revision.executionBarIndex, market::Regime::Range});
+            }
+        }
         for (std::size_t i = 0; i < m15.candles.size(); ++i) {
             const auto actionable = nextMinuteOpen(m15.candles[i].closeTimeMs + 1);
             if (actionable == minuteBars.candles.end()) continue;
