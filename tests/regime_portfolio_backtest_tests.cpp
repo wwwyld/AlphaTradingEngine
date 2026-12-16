@@ -132,6 +132,45 @@ int main() {
         return 10;
     }
 
+    // Targeted experiment: only Downtrend -> Range may receive a delay.
+    // Build a short position, confirm Range at bar 2, then exit one bar later.
+    auto targetedBars = makeBars({
+        {0, 899999, 100.0, 101.0, 99.0, 100.0, 10.0},
+        {900000, 1799999, 100.0, 102.0, 99.0, 101.0, 10.0},
+        {1800000, 2699999, 101.0, 103.0, 100.0, 102.0, 10.0},
+        {2700000, 3599999, 102.0, 104.0, 101.0, 103.0, 10.0},
+        {3600000, 4499999, 103.0, 104.0, 102.0, 103.0, 10.0}
+    });
+    std::vector<market::Regime> targetedRegimes(5, market::Regime::Downtrend);
+    targetedRegimes[2] = market::Regime::Range;
+    targetedRegimes[3] = market::Regime::Range;
+    targetedRegimes[4] = market::Regime::Range;
+    std::vector<research::BacktestSignal> targetedDown(5), targetedUp(5), targetedRange(5);
+    targetedDown[0] = {research::TradeSide::Short, 110.0, 90.0, true};
+    auto targetedConfig = config;
+    targetedConfig.downtrendToRangeExitDelayBars = 1;
+    const auto targetedExit = research::RegimePortfolioBacktest{}.run(
+        targetedBars, targetedRegimes, targetedUp, targetedDown, targetedRange, {}, targetedConfig);
+    if (!targetedExit.valid || targetedExit.trades != 1 ||
+        targetedExit.ledger.front().exitBar != 4 ||
+        targetedExit.ledger.front().exitReason != "regime_transition") {
+        std::cerr << "targeted downtrend-to-range one-bar delay failed\\n";
+        return 12;
+    }
+
+    // The targeted rule must not delay a Downtrend -> Uptrend reversal.
+    auto reversalRegimes = targetedRegimes;
+    reversalRegimes[2] = market::Regime::Uptrend;
+    reversalRegimes[3] = market::Regime::Uptrend;
+    reversalRegimes[4] = market::Regime::Uptrend;
+    const auto reversalImmediate = research::RegimePortfolioBacktest{}.run(
+        targetedBars, reversalRegimes, targetedUp, targetedDown, targetedRange, {}, targetedConfig);
+    if (!reversalImmediate.valid || reversalImmediate.trades != 1 ||
+        reversalImmediate.ledger.front().exitBar != 3) {
+        std::cerr << "targeted delay must not affect opposite-trend reversal\\n";
+        return 13;
+    }
+
     // Unknown regime is fail-closed and drains an existing position at the
     // next open, with no new entry permitted in the unknown state.
     auto unknownRegimes = regimes;
