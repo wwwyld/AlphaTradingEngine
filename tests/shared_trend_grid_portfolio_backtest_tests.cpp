@@ -66,6 +66,37 @@ int main() {
         traded.execution.finalEquity <= config.initialEquity)
         return 3;
 
+    // End-to-end range grid limit fill, shared funding settlement and TP.
+    auto gridMinute = minute;
+    gridMinute.candles[5].high = 131.0;
+    research::RangeGridScheduledPlan gridRevision;
+    gridRevision.executionBarIndex = 0;
+    gridRevision.executionTimeMs = gridMinute.candles[0].openTimeMs;
+    gridRevision.rangeActive = true;
+    gridRevision.plan.eligible = true;
+    research::RangeGridLevelCandidate gridLevel;
+    gridLevel.isLong = true;
+    gridLevel.entry = 100.0;
+    gridLevel.stop = 90.0;
+    gridLevel.target = 130.0;
+    gridLevel.quantity = 0.001;
+    gridRevision.plan.levels.push_back(gridLevel);
+    const std::vector<research::RangeGridScheduledPlan> gridSchedule{gridRevision};
+    const std::vector<research::SharedPortfolioFundingPoint> funding{
+        {120000, 100.0, 0.001}
+    };
+    const auto gridded = research::SharedTrendGridPortfolioBacktest{}.run(
+        gridMinute, m15, regimes, up, down, gridSchedule, funding, config);
+    if (!gridded.valid || gridded.adapted.gridOrders != 1 ||
+        gridded.execution.acceptedEntries != 1 ||
+        gridded.execution.trades.size() != 1 ||
+        gridded.execution.trades.front().sleeve != research::SharedPortfolioSleeve::DynamicGrid ||
+        gridded.execution.trades.front().exitReason != "take_profit" ||
+        gridded.execution.totalFunding >= 0.0 ||
+        gridded.execution.totalFees <= 0.0 ||
+        gridded.execution.trades.front().netPnl <= 0.0)
+        return 4;
+
     std::cout << "shared trend-grid portfolio backtest tests passed\n";
     return 0;
 }
