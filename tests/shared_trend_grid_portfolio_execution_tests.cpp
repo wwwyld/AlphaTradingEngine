@@ -36,6 +36,10 @@ int main() {
          research::SharedPortfolioSide::Long,
          research::SharedPortfolioOrderKind::Limit, 50.0, 100.0, 98.0, 105.0, true}
     };
+    orders[0].signalFeatures = {
+        100.0, 2.0, 99.0, 101.0, 100.0, 103.0, 102.0,
+        105.0, 95.0, 96.0, 104.0, 0.5, 1.5, 3.0, true, true
+    };
     std::vector<research::SharedPortfolioRegimePoint> regimes{
         {0, market::Regime::Range}, {1, market::Regime::Range},
         {3, market::Regime::Uptrend}
@@ -67,6 +71,14 @@ int main() {
         !near(trendIt->maeR, 1.0 / 3.0) ||
         !near(trendIt->mfeR, 1.0) ||
         !near(trendIt->stopGapLossUsdt, 0.0) ||
+        !near(trendIt->signalFeatures.signalClose, 100.0) ||
+        !near(trendIt->signalFeatures.strategyAtr, 2.0) ||
+        !near(trendIt->signalFeatures.h1FastEma, 101.0) ||
+        !near(trendIt->signalFeatures.h4SlowEma, 102.0) ||
+        !near(trendIt->signalFeatures.breakoutDistanceAtr, 0.5) ||
+        !near(trendIt->signalFeatures.stopDistanceAtr, 1.5) ||
+        !trendIt->signalFeatures.pullbackDetected ||
+        !trendIt->signalFeatures.breakoutConfirmed ||
         result.regimeUnwinds != 2 || result.ledger.empty()) return 2;
 
     // A gap through the theoretical stop is measured separately from PnL.
