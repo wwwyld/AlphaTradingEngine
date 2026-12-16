@@ -70,7 +70,7 @@ input,select,button{background:#0b1423;border:1px solid #30435e;color:var(--text
 <script>
 const CANDLES=__CANDLES__,TRADES=__TRADES__;
 const money=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const esc=s=>String(s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const date=ms=>new Date(ms).toISOString().replace('T',' ').slice(0,16)+' UTC';
 const el=id=>document.getElementById(id), chartBox=el('chart');
 const chart=LightweightCharts.createChart(chartBox,{width:chartBox.clientWidth,height:570,layout:{background:{color:'#111c2e'},textColor:'#b9c8dc'},grid:{vertLines:{color:'#1d2b40'},horzLines:{color:'#1d2b40'}},timeScale:{timeVisible:true,borderColor:'#2b3d55'},rightPriceScale:{borderColor:'#2b3d55'}});
