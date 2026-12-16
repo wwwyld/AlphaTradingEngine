@@ -53,7 +53,7 @@ int testPerLevelNetRR() {
     costs.entrySlippageRate = 0.0002;
     costs.exitSlippageRate = 0.0002;
     costs.fundingCostRate = 0.0001;
-    research::RangeGridLevelCandidate good{true, 100.0, 110.0, 96.0, 1.0};
+    research::RangeGridLevelCandidate good{true, 100.0, 112.0, 96.0, 1.0};
     const auto pass = research::assessRangeGridLevel(good, costs, 2.5);
     if (!pass.valid || !pass.eligible || pass.netRewardRisk < 2.5) return 1;
     research::RangeGridLevelCandidate poor{true, 100.0, 105.0, 96.0, 1.0};
