@@ -328,6 +328,14 @@ public:
                         trendSignals[i] = breakoutSignals[i];
                         if (trendSignals[i].valid) setups[i] = BacktestSetup::TrendBreakout;
                         break;
+                    case TrendEntryMode::ConfirmedBreakoutPullback: {
+                        auto confirmedConfig = config.trend;
+                        confirmedConfig.entryMode = TrendEntryMode::ConfirmedBreakoutPullback;
+                        const auto confirmedSignals = TrendPullbackBreakoutStrategy(confirmedConfig).generate(m15, h1, h4);
+                        trendSignals[i] = confirmedSignals[i];
+                        if (trendSignals[i].valid) setups[i] = BacktestSetup::TrendBreakout;
+                        break;
+                    }
                     case TrendEntryMode::Combined:
                     default:
                         trendSignals[i] = baselineSignals[i];
