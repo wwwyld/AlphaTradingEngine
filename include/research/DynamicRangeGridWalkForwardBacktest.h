@@ -17,7 +17,10 @@ struct DynamicRangeGridWalkForwardConfig {
     DynamicRangeBoundsConfig bounds;
     RangeGridPlanConfig plan;
     RangeGridSimulationConfig simulation;
+    // Explicit override; zero uses a causal estimate from prior funding observations.
     double estimatedFundingCostRate = 0.0;
+    std::int64_t fundingLookbackMs = 30LL * 24LL * 60LL * 60LL * 1000LL;
+    double estimatedHoldingHours = 24.0;
 };
 
 struct DynamicRangeGridWalkForwardFold {
@@ -83,8 +86,18 @@ public:
             regimeWfo.ledger.empty() || !std::isfinite(out.initialEquity) ||
             out.initialEquity <= 0.0 ||
             !std::isfinite(config.estimatedFundingCostRate) ||
-            config.estimatedFundingCostRate < 0.0)
+            config.estimatedFundingCostRate < 0.0 ||
+            config.fundingLookbackMs <= 0 ||
+            !std::isfinite(config.estimatedHoldingHours) ||
+            config.estimatedHoldingHours <= 0.0)
             return fail("invalid_dynamic_grid_walk_forward_input");
+        for (std::size_t i = 0; i < funding.size(); ++i) {
+            if (funding[i].timestampMs <= 0 ||
+                !std::isfinite(funding[i].markPrice) || funding[i].markPrice <= 0.0 ||
+                !std::isfinite(funding[i].fundingRate) ||
+                (i > 0 && funding[i].timestampMs <= funding[i - 1].timestampMs))
+                return fail("invalid_or_unordered_wfo_funding_events");
+        }
 
         const auto prefix = [](const market::KlineSeries& source,
                                std::int64_t endTime) {
@@ -141,12 +154,41 @@ public:
                     regimeFold.testRegimes, timeline, &error))
                 return fail("dynamic_grid_execution_timeline_failed");
 
+            double fundingCostRate = config.estimatedFundingCostRate;
+            if (fundingCostRate == 0.0) {
+                const std::int64_t historyStart = startTime > config.fundingLookbackMs
+                    ? startTime - config.fundingLookbackMs : 0;
+                const auto historyBegin = std::lower_bound(
+                    funding.begin(), funding.end(), historyStart,
+                    [](const FundingEvent& event, std::int64_t time) {
+                        return event.timestampMs < time;
+                    });
+                const auto historyEnd = std::lower_bound(
+                    funding.begin(), funding.end(), startTime,
+                    [](const FundingEvent& event, std::int64_t time) {
+                        return event.timestampMs < time;
+                    });
+                const auto observations = static_cast<std::size_t>(
+                    std::distance(historyBegin, historyEnd));
+                if (observations < 3)
+                    return fail("insufficient_prior_funding_history_for_grid_rr");
+                double absoluteRateSum = 0.0;
+                for (auto it = historyBegin; it != historyEnd; ++it)
+                    absoluteRateSum += std::abs(it->fundingRate);
+                const double meanAbsoluteRate =
+                    absoluteRateSum / static_cast<double>(observations);
+                fundingCostRate = meanAbsoluteRate *
+                    (config.estimatedHoldingHours / 8.0);
+                if (!std::isfinite(fundingCostRate))
+                    return fail("invalid_historical_funding_cost_estimate");
+            }
+
             RangeGridCostModel costs;
             costs.entryFeeRate = config.simulation.takerFeeRate;
             costs.exitFeeRate = config.simulation.takerFeeRate;
             costs.entrySlippageRate = config.simulation.slippageBps / 10000.0;
             costs.exitSlippageRate = config.simulation.slippageBps / 10000.0;
-            costs.fundingCostRate = config.estimatedFundingCostRate;
+            costs.fundingCostRate = fundingCostRate;
 
             std::vector<RangeGridScheduledPlan> schedule;
             if (!buildRangeGridPlanSchedule(
