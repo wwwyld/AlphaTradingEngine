@@ -817,6 +817,49 @@ public:
             return 30;
         }
 
+        // Exit-delay ablation: compare baseline with fixed 1h/2h delays.
+        // Run both Group-7 and Group-11 under identical rolling OOS windows.
+        RegimeWalkForwardConfig group7Delay1hConfig;
+        group7Delay1hConfig.base = noRangeMeanReversionConfig;
+        group7Delay1hConfig.base.portfolio.transitionExitDelayBars = 4;
+        const auto group7Delay1h = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, group7Delay1hConfig);
+        if (!group7Delay1h.valid) {
+            std::cerr << "[FAIL] Group-7 1h transition-delay WFO failed: "
+                      << group7Delay1h.error << "\\n";
+            return 40;
+        }
+        RegimeWalkForwardConfig group7Delay2hConfig;
+        group7Delay2hConfig.base = noRangeMeanReversionConfig;
+        group7Delay2hConfig.base.portfolio.transitionExitDelayBars = 8;
+        const auto group7Delay2h = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, group7Delay2hConfig);
+        if (!group7Delay2h.valid) {
+            std::cerr << "[FAIL] Group-7 2h transition-delay WFO failed: "
+                      << group7Delay2h.error << "\\n";
+            return 41;
+        }
+        RegimeWalkForwardConfig group11Delay1hConfig;
+        group11Delay1hConfig.base = greedDowntrendPullbackConfig;
+        group11Delay1hConfig.base.portfolio.transitionExitDelayBars = 4;
+        const auto group11Delay1h = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, group11Delay1hConfig);
+        if (!group11Delay1h.valid) {
+            std::cerr << "[FAIL] Group-11 1h transition-delay WFO failed: "
+                      << group11Delay1h.error << "\\n";
+            return 42;
+        }
+        RegimeWalkForwardConfig group11Delay2hConfig;
+        group11Delay2hConfig.base = greedDowntrendPullbackConfig;
+        group11Delay2hConfig.base.portfolio.transitionExitDelayBars = 8;
+        const auto group11Delay2h = RegimeWalkForwardBacktest{}.run(
+            m15, h1, h4, funding, group11Delay2hConfig);
+        if (!group11Delay2h.valid) {
+            std::cerr << "[FAIL] Group-11 2h transition-delay WFO failed: "
+                      << group11Delay2h.error << "\\n";
+            return 43;
+        }
+
         RegimeWalkForwardConfig greedCostStress15WalkConfig;
         greedCostStress15WalkConfig.base = greedCostStress15Config;
         const auto greedCostStress15WalkForward = RegimeWalkForwardBacktest{}.run(
@@ -889,6 +932,22 @@ public:
                 "group11", greedDowntrendPullbackWalkForward, m15)) {
             std::cerr << "[FAIL] unable to write walk-forward fold ledgers\\n";
             return 16;
+        }
+
+        if (!writeWalkForwardLedger(
+                (std::filesystem::path("reports") / "group7_delay1h_walk_forward_folds.csv").string(),
+                "group7_delay1h", group7Delay1h, m15) ||
+            !writeWalkForwardLedger(
+                (std::filesystem::path("reports") / "group7_delay2h_walk_forward_folds.csv").string(),
+                "group7_delay2h", group7Delay2h, m15) ||
+            !writeWalkForwardLedger(
+                (std::filesystem::path("reports") / "group11_delay1h_walk_forward_folds.csv").string(),
+                "group11_delay1h", group11Delay1h, m15) ||
+            !writeWalkForwardLedger(
+                (std::filesystem::path("reports") / "group11_delay2h_walk_forward_folds.csv").string(),
+                "group11_delay2h", group11Delay2h, m15)) {
+            std::cerr << "[FAIL] unable to write transition-delay OOS fold ledgers\\n";
+            return 44;
         }
 
         if (!writeWalkForwardTransitionLedger(
