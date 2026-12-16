@@ -104,6 +104,10 @@ int main() {
         !tournament.matrixGridTuned.valid ||
         !tournament.sentimentGridTuned.valid ||
         tournament.selectedGridCandidate.empty() ||
+        tournament.trainingGridCandidateCount != 400 ||
+        !tournament.trainingGridScoredIndependently ||
+        tournament.trainingGridCandidateCount != 400 ||
+        !tournament.trainingGridScoredIndependently ||
         tournament.g0.finalEquity != 10000.0 ||
         tournament.g1.finalEquity != 10000.0 ||
         tournament.g2.finalEquity != 10000.0 ||
