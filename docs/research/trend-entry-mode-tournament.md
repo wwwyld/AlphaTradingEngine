@@ -2,6 +2,11 @@
 
 ## Purpose
 
+## Validation execution
+
+The offline matrix workflow is gated by the `[run-matrix-backtest]` commit-message marker. A skipped workflow is not a passing backtest. Any change affecting experiment behavior or trade-ledger diagnostics must be followed by a marked push so the complete local-history build, sentiment preparation, and walk-forward matrix run execute against that exact commit.
+
+
 Identify whether trend losses are primarily associated with pullback entries, breakout entries, or the combined condition. This is a controlled offline experiment, not a production strategy change.
 
 ## Groups
