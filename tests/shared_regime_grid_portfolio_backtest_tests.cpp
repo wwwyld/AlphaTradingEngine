@@ -79,14 +79,27 @@ int main() {
         pipeline.portfolio.execution.finalEquity != 10000.0)
         return 2;
 
-    research::SharedRegimeGridTournamentConfig tournamentConfig;
-    tournamentConfig.trainBars = 10;
-    tournamentConfig.testBars = 5;
+    research::SharedRegimeGridTournamentConfig insufficientConfig;
+    insufficientConfig.trainBars = 500;
+    insufficientConfig.testBars = 5;
     const auto insufficient = research::SharedRegimeGridTournamentBacktest{}.run(
-        minuteFull, m15Full, h1Full, h4Full, {}, tournamentConfig);
+        minuteFull, m15Full, h1Full, h4Full, {}, insufficientConfig);
     if (insufficient.valid ||
         insufficient.error != "invalid_or_insufficient_tournament_input")
         return 3;
+
+    research::SharedRegimeGridTournamentConfig tournamentConfig;
+    tournamentConfig.trainBars = 10;
+    tournamentConfig.testBars = 5;
+    tournamentConfig.maxFolds = 2;
+    const auto tournament = research::SharedRegimeGridTournamentBacktest{}.run(
+        minuteFull, m15Full, h1Full, h4Full, {}, tournamentConfig);
+    if (!tournament.valid || tournament.folds != 2 ||
+        !tournament.g0.valid || !tournament.g1.valid || !tournament.g2.valid ||
+        tournament.g0.finalEquity != 10000.0 ||
+        tournament.g1.finalEquity != 10000.0 ||
+        tournament.g2.finalEquity != 10000.0)
+        return 4;
 
     std::cout << "shared regime-grid portfolio backtest tests passed\\n";
     return 0;
