@@ -182,6 +182,7 @@ class OfflineBtcusdtBacktestRunner {
     }
 
 
+    // Each row records only information available at the closed H1 decision time.
     static bool writeWalkForwardTransitionLedger(
         const std::string& file, const char* group,
         const RegimeWalkForwardResult& result) {
