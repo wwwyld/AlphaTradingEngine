@@ -153,6 +153,7 @@ public:
                 candidateConfig.tradeStartTimeMs = trainStartTime;
                 candidateConfig.portfolio.initialEquity = out.initialEquity;
                 candidateConfig.portfolio.transitionExitDelayBars = 0;
+                candidateConfig.portfolio.downtrendToRangeExitDelayBars = 0;
                 const auto trained = RegimeStrategyBacktest{}.run(
                     train15, train1h, train4h, trainFunding, candidateConfig);
                 if (!trained.valid) {
@@ -167,6 +168,8 @@ public:
                     auto candidateConfig = candidates[candidate];
                     candidateConfig.tradeStartTimeMs = trainStartTime;
                     candidateConfig.portfolio.initialEquity = out.initialEquity;
+                    candidateConfig.portfolio.transitionExitDelayBars = 0;
+                    candidateConfig.portfolio.downtrendToRangeExitDelayBars = 0;
                     const auto trained = RegimeStrategyBacktest{}.run(
                         train15, train1h, train4h, trainFunding, candidateConfig);
                     if (!trained.valid) continue;
