@@ -72,7 +72,7 @@ One append-only, timestamp-ordered portfolio ledger must contain, at minimum:
 - signal/decision: source sleeve, regime, decision candle close, actionable timestamp, strategy/setup, reason and relevant feature snapshot;
 - order lifecycle: placed, resized, blocked, filled, cancelled, rejected;
 - position lifecycle: entry, stop, target, regime unwind, end-of-data unwind;
-- cost events: entry/exit fee, entry/exit slippage, every funding settlement;
+- cost events: entry/exit fee, entry/exit slippage, every funding settlement; closed trades report entry slippage, exit slippage and their total separately in quote currency;
 - account snapshots: cash/equity, realized PnL, unrealized PnL, open risk, gross notional, margin headroom and drawdown.
 
 Every close must reconcile: `netPnl = grossPnl - entryFee - exitFee + signedFunding - any separately itemized costs`. Funding cash is booked once at settlement and must not be added again to equity at close.
