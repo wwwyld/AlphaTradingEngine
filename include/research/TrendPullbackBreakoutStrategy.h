@@ -5,7 +5,7 @@
 #include <vector>
 
 namespace research {
-enum class TrendEntryMode { Combined, PullbackOnly, BreakoutOnly };
+enum class TrendEntryMode { Combined, PullbackOnly, BreakoutOnly, ConfirmedBreakoutPullback };
 struct TrendPullbackBreakoutConfig {
     std::size_t trendFastEma = 20;
     std::size_t trendSlowEma = 50;
@@ -13,6 +13,10 @@ struct TrendPullbackBreakoutConfig {
     std::size_t atrPeriod = 14;
     std::size_t pullbackLookback = 8;
     std::size_t breakoutLookback = 20;
+    // Maximum 15m candles allowed between confirmed breakout and retest confirmation.
+    std::size_t breakoutRetestMaxWaitBars = 8;
+    // Retest proximity and structural invalidation are ATR-scaled.
+    double breakoutRetestToleranceAtr = 0.25;
     double atrStopMultiplier = 1.5;
     double rewardRisk = 2.5;
     double minAtrPercent = 0.001;
