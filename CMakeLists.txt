@@ -135,3 +135,7 @@ add_test(NAME kline_csv_cache_tests COMMAND kline_csv_cache_tests)
 add_executable(sentiment_index_tests tests/sentiment_index_tests.cpp)
 target_include_directories(sentiment_index_tests PRIVATE include)
 add_test(NAME sentiment_index_tests COMMAND sentiment_index_tests)
+
+add_executable(dynamic_range_grid_tests tests/dynamic_range_grid_tests.cpp)
+target_include_directories(dynamic_range_grid_tests PRIVATE include)
+add_test(NAME dynamic_range_grid_tests COMMAND dynamic_range_grid_tests)
