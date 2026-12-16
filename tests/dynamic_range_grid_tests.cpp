@@ -220,7 +220,11 @@ int main() {
     if (const int rc = testSimulatorRegimeUnwindAndCancel()) {
         std::cerr << "testSimulatorRegimeUnwindAndCancel failed: " << rc << "\\n"; return 1;
     }
-    if (const int rc = testSimulatorTakeProfitRearmAndLifecycleLatch()) {\n        std::cerr << "testSimulatorTakeProfitRearmAndLifecycleLatch failed: " << rc << "\\n"; return 1;\n    }\n    if (const int rc = testSimulatorAggregateRiskLimit()) {
+    if (const int rc = testSimulatorTakeProfitRearmAndLifecycleLatch()) {
+        std::cerr << "testSimulatorTakeProfitRearmAndLifecycleLatch failed: " << rc << "\\n";
+        return 1;
+    }
+    if (const int rc = testSimulatorAggregateRiskLimit()) {
         std::cerr << "testSimulatorAggregateRiskLimit failed: " << rc << "\\n"; return 1;
     }
     std::cout << "dynamic_range_grid_tests: PASS\n";
