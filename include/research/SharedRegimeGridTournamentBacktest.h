@@ -17,6 +17,8 @@ struct SharedRegimeGridTournamentConfig {
     std::size_t trainBars = 6U * 30U * 96U;
     std::size_t testBars = 30U * 96U;
     std::size_t maxFolds = 30;
+    std::int64_t fundingLookbackMs = 30LL * 24LL * 60LL * 60LL * 1000LL;
+    double estimatedHoldingHours = 24.0;
     SharedRegimeGridPortfolioBacktestConfig base;
 };
 
@@ -65,6 +67,7 @@ struct SharedRegimeGridTournamentResult {
     std::size_t folds = 0;
     std::int64_t oosStartTimeMs = 0;
     std::int64_t oosEndTimeMs = 0;
+    double estimatedGridFundingCostRate = 0.0;
     SharedRegimeGridTournamentGroup g0;
     SharedRegimeGridTournamentGroup g1;
     SharedRegimeGridTournamentGroup g2;
@@ -226,7 +229,10 @@ public:
             h4.interval != "4h" || minuteBars.symbol != m15.symbol ||
             minuteBars.symbol != h1.symbol || minuteBars.symbol != h4.symbol ||
             config.trainBars == 0 || config.testBars == 0 ||
-            config.maxFolds == 0 || m15.candles.size() < config.trainBars + config.testBars)
+            config.maxFolds == 0 || config.fundingLookbackMs <= 0 ||
+            !std::isfinite(config.estimatedHoldingHours) ||
+            config.estimatedHoldingHours <= 0.0 ||
+            m15.candles.size() < config.trainBars + config.testBars)
             return fail("invalid_or_insufficient_tournament_input");
 
         const std::size_t folds = std::min(
@@ -237,6 +243,31 @@ public:
         const std::size_t oosEndIndex = oosStartIndex + folds * config.testBars;
         const auto startTime = m15.candles[oosStartIndex].openTimeMs;
         const auto endTime = m15.candles[oosEndIndex - 1].closeTimeMs;
+        const auto fundingHistoryStart = startTime > config.fundingLookbackMs
+            ? startTime - config.fundingLookbackMs : 0;
+        const auto fundingHistoryBegin = std::lower_bound(
+            funding.begin(), funding.end(), fundingHistoryStart,
+            [](const FundingEvent& event, std::int64_t time) {
+                return event.timestampMs < time;
+            });
+        const auto fundingHistoryEnd = std::lower_bound(
+            funding.begin(), funding.end(), startTime,
+            [](const FundingEvent& event, std::int64_t time) {
+                return event.timestampMs < time;
+            });
+        const auto fundingObservations = static_cast<std::size_t>(
+            std::distance(fundingHistoryBegin, fundingHistoryEnd));
+        if (fundingObservations < 3)
+            return fail("insufficient_pre_oos_funding_history_for_grid_rr");
+        double absoluteFundingRateSum = 0.0;
+        for (auto it = fundingHistoryBegin; it != fundingHistoryEnd; ++it)
+            absoluteFundingRateSum += std::abs(it->fundingRate);
+        out.estimatedGridFundingCostRate =
+            absoluteFundingRateSum / static_cast<double>(fundingObservations) *
+            (config.estimatedHoldingHours / 8.0);
+        if (!std::isfinite(out.estimatedGridFundingCostRate) ||
+            out.estimatedGridFundingCostRate < 0.0)
+            return fail("invalid_pre_oos_grid_funding_cost_estimate");
 
         const auto m15Prefix = prefix(m15, endTime);
         const auto h1Prefix = prefix(h1, endTime);
@@ -275,6 +306,7 @@ public:
             return fail("one_or_more_group_signal_generators_failed");
 
         auto executionConfig = config.base;
+        executionConfig.estimatedGridFundingCostRate = out.estimatedGridFundingCostRate;
         executionConfig.execution.initialEquity = config.base.execution.initialEquity;
         out.g0 = runGroup("G0_no_matrix", minuteOos, m15Prefix, h1Prefix,
             fundingOos, g0Signals, m15Prefix.candles, trainBars, testBars,
