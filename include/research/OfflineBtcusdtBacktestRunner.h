@@ -684,7 +684,7 @@ public:
                 m1, m15, h1, h4, funding, tournamentConfig);
             if (!tournament.valid) {
                 std::cerr << "[FAIL] shared G0/G1/G2 tournament: "
-                          << tournament.error << "\\n";
+                          << tournament.error << "\n";
                 return 30;
             }
 
@@ -710,7 +710,7 @@ public:
                 const auto tradePath = path((group.name + "_trades.csv").c_str());
                 std::ofstream tradesOut(tradePath);
                 if (!tradesOut) return false;
-                tradesOut << "group,position_id,source_order_id,sleeve,side,entry_time_ms,exit_time_ms,quantity,entry_price,exit_price,gross_pnl_usdt,fees_usdt,funding_usdt,net_pnl_usdt,exit_reason\\n";
+                tradesOut << "group,position_id,source_order_id,sleeve,side,entry_time_ms,exit_time_ms,quantity,entry_price,exit_price,gross_pnl_usdt,fees_usdt,funding_usdt,net_pnl_usdt,exit_reason\n";
                 tradesOut << std::setprecision(12);
                 for (const auto& trade : group.tradeLedger) {
                     if (trade.entryBar >= minuteOos.candles.size() ||
@@ -724,7 +724,7 @@ public:
                         << trade.quantity << ',' << trade.entryPrice << ','
                         << trade.exitPrice << ',' << trade.grossPnl << ','
                         << trade.fees << ',' << trade.funding << ','
-                        << trade.netPnl << ',' << trade.exitReason << '\\n';
+                        << trade.netPnl << ',' << trade.exitReason << '\n';
                 }
                 tradesOut.flush();
                 if (!tradesOut.good()) return false;
@@ -732,52 +732,52 @@ public:
                 const auto foldPath = path((group.name + "_folds.csv").c_str());
                 std::ofstream foldsOut(foldPath);
                 if (!foldsOut) return false;
-                foldsOut << "fold,start_time_ms,end_time_ms,trades,wins,fees_usdt,funding_usdt,closed_trade_net_pnl_usdt\\n";
+                foldsOut << "fold,start_time_ms,end_time_ms,trades,wins,fees_usdt,funding_usdt,closed_trade_net_pnl_usdt\n";
                 foldsOut << std::setprecision(12);
                 for (std::size_t i = 0; i < group.foldLedger.size(); ++i) {
                     const auto& fold = group.foldLedger[i];
                     foldsOut << i + 1 << ',' << fold.startTimeMs << ','
                         << fold.endTimeMs << ',' << fold.trades << ','
                         << fold.wins << ',' << fold.fees << ','
-                        << fold.funding << ',' << fold.netPnl << '\\n';
+                        << fold.funding << ',' << fold.netPnl << '\n';
                 }
                 foldsOut.flush();
                 return static_cast<bool>(foldsOut);
             };
             if (!writeGroup(tournament.g0) || !writeGroup(tournament.g1) ||
                 !writeGroup(tournament.g2)) {
-                std::cerr << "[FAIL] unable to write shared tournament ledgers\\n";
+                std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
                 return 31;
             }
 
             const auto printGroup = [](const SharedRegimeGridTournamentGroup& group) {
-                std::cout << group.name << "_final_equity_usdt: " << group.finalEquity << "\\n"
-                    << group.name << "_net_return_pct: " << group.netReturn * 100.0 << "\\n"
-                    << group.name << "_max_drawdown_pct: " << group.maxDrawdown * 100.0 << "\\n"
-                    << group.name << "_trades: " << group.trades << "\\n"
-                    << group.name << "_win_rate_pct: " << group.winRate * 100.0 << "\\n"
-                    << group.name << "_profit_factor: " << group.profitFactor << "\\n"
-                    << group.name << "_fees_usdt: " << group.fees << "\\n"
-                    << group.name << "_funding_usdt: " << group.funding << "\\n"
-                    << group.name << "_trend_trades: " << group.trendTrades << "\\n"
-                    << group.name << "_grid_trades: " << group.gridTrades << "\\n"
-                    << group.name << "_max_consecutive_losses: " << group.maxConsecutiveLosses << "\\n"
-                    << group.name << "_regime_transitions: " << group.regimeTransitions << "\\n"
-                    << group.name << "_eligible_grid_revisions: " << group.eligibleGridRevisions << "\\n";
+                std::cout << group.name << "_final_equity_usdt: " << group.finalEquity << "\n"
+                    << group.name << "_net_return_pct: " << group.netReturn * 100.0 << "\n"
+                    << group.name << "_max_drawdown_pct: " << group.maxDrawdown * 100.0 << "\n"
+                    << group.name << "_trades: " << group.trades << "\n"
+                    << group.name << "_win_rate_pct: " << group.winRate * 100.0 << "\n"
+                    << group.name << "_profit_factor: " << group.profitFactor << "\n"
+                    << group.name << "_fees_usdt: " << group.fees << "\n"
+                    << group.name << "_funding_usdt: " << group.funding << "\n"
+                    << group.name << "_trend_trades: " << group.trendTrades << "\n"
+                    << group.name << "_grid_trades: " << group.gridTrades << "\n"
+                    << group.name << "_max_consecutive_losses: " << group.maxConsecutiveLosses << "\n"
+                    << group.name << "_regime_transitions: " << group.regimeTransitions << "\n"
+                    << group.name << "_eligible_grid_revisions: " << group.eligibleGridRevisions << "\n";
             };
             std::cout << std::setprecision(12)
-                << "shared_tournament_folds: " << tournament.folds << "\\n"
-                << "shared_tournament_oos_start_ms: " << tournament.oosStartTimeMs << "\\n"
-                << "shared_tournament_oos_end_ms: " << tournament.oosEndTimeMs << "\\n"
-                << "shared_tournament_initial_equity_usdt: 10000\\n"
-                << "shared_tournament_grid_funding_drag_estimate: 0.001\\n";
+                << "shared_tournament_folds: " << tournament.folds << "\n"
+                << "shared_tournament_oos_start_ms: " << tournament.oosStartTimeMs << "\n"
+                << "shared_tournament_oos_end_ms: " << tournament.oosEndTimeMs << "\n"
+                << "shared_tournament_initial_equity_usdt: 10000\n"
+                << "shared_tournament_grid_funding_drag_estimate: 0.001\n";
             printGroup(tournament.g0);
             printGroup(tournament.g1);
             printGroup(tournament.g2);
             std::cout << "trade_ledgers: " << directory
                       << "/G0_no_matrix_trades.csv, "
                       << directory << "/G1_matrix_trades.csv, "
-                      << directory << "/G2_matrix_plus_sentiment_trades.csv\\n";
+                      << directory << "/G2_matrix_plus_sentiment_trades.csv\n";
             return 0;
         }
 
