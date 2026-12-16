@@ -62,11 +62,11 @@ jobs:
             G10_matrix_combined_only \
             G11_long_pullback_short_breakout \
             G12_long_breakout_short_pullback; do
-            grep -q "^\${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
-            test -s "$CACHE_DIR/\${group}_trades.csv"
-            test -s "$CACHE_DIR/\${group}_folds.csv"
-            cp "$CACHE_DIR/\${group}_trades.csv" reports/
-            cp "$CACHE_DIR/\${group}_folds.csv" reports/
+            grep -q "^${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
+            test -s "$CACHE_DIR/${group}_trades.csv"
+            test -s "$CACHE_DIR/${group}_folds.csv"
+            cp "$CACHE_DIR/${group}_trades.csv" reports/
+            cp "$CACHE_DIR/${group}_folds.csv" reports/
           done
 
       - name: Upload matrix backtest report
