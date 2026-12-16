@@ -2,7 +2,7 @@ name: BTCUSDT decision-matrix offline validation
 
 on:
   push:
-    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament, research/trend-trade-signal-attribution]
+    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament, research/trend-trade-signal-attribution, feat/backtest-trade-visualizer]
 
 permissions:
   contents: read
@@ -67,6 +67,18 @@ jobs:
             test -s "$CACHE_DIR/${group}_folds.csv"
             cp "$CACHE_DIR/${group}_trades.csv" reports/
             cp "$CACHE_DIR/${group}_folds.csv" reports/
+          done
+
+      - name: Generate interactive trade viewers
+        run: |
+          set -euo pipefail
+          CANDLES=data/historical/binance_um/BTCUSDT/BTCUSDT_15m.csv
+          test -s "$CANDLES"
+          mkdir -p reports/trade-viewers
+          for ledger in reports/*_trades.csv; do
+            [ -s "$ledger" ] || continue
+            group="$(basename "$ledger" _trades.csv)"
+            python3 scripts/generate_trade_visualizer.py --candles "$CANDLES" --trades "$ledger" --output "reports/trade-viewers/${group}.html"
           done
 
       - name: Upload matrix backtest report
