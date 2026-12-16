@@ -1,6 +1,7 @@
 #pragma once
 
 #include "market/Candle.h"
+#include "market/MarketRegime.h"
 #include "research/SharedPortfolioAccount.h"
 #include "research/SharedPortfolioRiskBudget.h"
 
