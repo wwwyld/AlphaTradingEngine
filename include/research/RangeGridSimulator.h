@@ -430,8 +430,11 @@ public:
             if (p.open) closePosition(p, n - 1, minuteBars.candles.back().close,
                 RangeGridEventType::EndOfDataUnwind, "end_of_data");
         out.finalEquity = equity;
-        out.valid = std::isfinite(equity) && std::isfinite(out.netPnl);
-        if (!out.valid) out.error = "non_finite_simulation_result";
+        out.valid = out.error.empty() && std::isfinite(equity) &&
+                    std::isfinite(out.netPnl) && std::isfinite(out.totalFees) &&
+                    std::isfinite(out.totalFunding);
+        if (!out.valid && out.error.empty())
+            out.error = "non_finite_simulation_result";
         return out;
     }
 };
