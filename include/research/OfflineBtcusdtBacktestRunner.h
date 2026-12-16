@@ -969,6 +969,22 @@ public:
             std::cerr << "[FAIL] unable to write OOS trade ledgers\\n";
             return 17;
         }
+        if (!writeWalkForwardTradeLedger(
+                (std::filesystem::path("reports") / "group7_delay1h_walk_forward_trades.csv").string(),
+                "group7_delay1h", group7Delay1h, m15) ||
+            !writeWalkForwardTradeLedger(
+                (std::filesystem::path("reports") / "group7_delay2h_walk_forward_trades.csv").string(),
+                "group7_delay2h", group7Delay2h, m15) ||
+            !writeWalkForwardTradeLedger(
+                (std::filesystem::path("reports") / "group11_delay1h_walk_forward_trades.csv").string(),
+                "group11_delay1h", group11Delay1h, m15) ||
+            !writeWalkForwardTradeLedger(
+                (std::filesystem::path("reports") / "group11_delay2h_walk_forward_trades.csv").string(),
+                "group11_delay2h", group11Delay2h, m15)) {
+            std::cerr << "[FAIL] unable to write delayed-exit OOS trade ledgers\\n";
+            return 45;
+        }
+
         if (!writeWalkForwardExitFollowthroughLedger(
                 (std::filesystem::path("reports") / "group7_walk_forward_exit_followthrough.csv").string(),
                 "group7", noRangeMeanReversionWalkForward, m15) ||
