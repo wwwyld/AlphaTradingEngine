@@ -58,7 +58,7 @@ int testPerLevelNetRR() {
     if (!pass.valid || !pass.eligible || pass.netRewardRisk < 2.5) return 1;
     research::RangeGridLevelCandidate poor{true, 100.0, 105.0, 96.0, 1.0};
     const auto fail = research::assessRangeGridLevel(poor, costs, 2.5);
-    if (fail.eligible || fail.valid) return 2;
+    if (!fail.valid || fail.eligible) return 2;
     research::RangeGridLevelCandidate wrongSide{true, 100.0, 95.0, 96.0, 1.0};
     if (research::assessRangeGridLevel(wrongSide, costs, 2.5).valid) return 3;
     return 0;
