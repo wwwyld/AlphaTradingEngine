@@ -56,6 +56,19 @@ int main() {
         minute, m15, invalidRegimes, up, down, schedule);
     if (invalid.valid) return 4;
 
+    // OOS slice begins after the first M15 candle: seed its last closed
+    // regime at bar zero and ignore older warm-up regime decisions.
+    auto slicedMinute = minuteSeries(40);
+    slicedMinute.candles.erase(slicedMinute.candles.begin(),
+                               slicedMinute.candles.begin() + 15);
+    const auto sliced = research::SharedPortfolioStrategyAdapter{}.build(
+        slicedMinute, m15, regimes, up, down, {}, 10000.0, 0.01);
+    if (!sliced.valid || sliced.trendOrders != 1 ||
+        sliced.orders.front().activationBar != 15 ||
+        sliced.regimes.empty() || sliced.regimes.front().executionBar != 0 ||
+        sliced.regimes.front().regime != market::Regime::Range)
+        return 5;
+
     std::cout << "shared portfolio strategy adapter tests passed\n";
     return 0;
 }
