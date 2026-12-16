@@ -47,8 +47,8 @@ Both groups retain the same matrix allowEntry/risk gates, regime stream, executi
 The shared execution trade ledger now exports:
 - initial stop price and initial modeled risk in USDT (including stop-fill slippage and round-trip taker-fee allowance used by entry sizing);
 - MAE/MFE in price units and in R multiples of the entry-to-stop distance;
-- stop-gap loss in USDT, measured as the adverse difference between the theoretical stop and actual stop exit fill.
+- stop-gap loss in USDT, measured from the theoretical stop to the raw market exit price before execution slippage; execution slippage remains a separate ledger field.
 
-MAE/MFE are calculated from 1-minute candle highs/lows. For the entry minute, the candle range may include price movement before the actual fill; treat these two metrics as bar-level estimates, not tick-accurate path reconstruction. Stop-gap loss is zero for non-stop exits and does not double-count the slippage already included in realized PnL.
+MAE/MFE are calculated from 1-minute candle highs/lows. For the entry minute, the candle range may include price movement before the actual fill; treat these two metrics as bar-level estimates, not tick-accurate path reconstruction. Stop-gap loss is zero for non-stop exits and excludes execution slippage, which is separately recorded and already reflected in realized PnL.
 
 A deterministic execution regression test covers a 20-unit long with a 97 stop from a 100 fill: modeled initial risk is 60 USDT, and a gap exit at 95 records 40 USDT of stop-gap loss separately from the realized trade PnL.
