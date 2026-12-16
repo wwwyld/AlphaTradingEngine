@@ -486,6 +486,15 @@ public:
                 }
             }
 
+            // Drop inactive orders and closed positions after the minute is
+            // fully processed. Keeping historical objects in these hot-path
+            // vectors would turn long replays into quadratic scans.
+            pending.erase(std::remove_if(pending.begin(), pending.end(),
+                [](const Pending& item) { return !item.active; }), pending.end());
+            positions.erase(std::remove_if(positions.begin(), positions.end(),
+                [](const Position& item) { return item.account.quantity <= 0.0; }),
+                positions.end());
+
             refreshAccount(bar.close);
             const auto marked = buildSharedPortfolioAccountSnapshot(account);
             if (!marked.valid) return fail("invalid_marked_shared_account");
