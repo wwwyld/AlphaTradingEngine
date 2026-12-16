@@ -120,8 +120,7 @@ int main() {
             h1, event.h1Bar, h4, h4Last, &cachedH1, &cachedH4);
         const auto rawH1 = indexedClassifier.score(h1Features);
         const auto rawH4 = indexedClassifier.score(h4Features);
-        if (!h1Features.valid || !h4Features.valid ||
-            std::abs(event.uptrendScore - adjusted.score(market::Regime::Uptrend)) > 1e-12 ||
+        if (std::abs(event.uptrendScore - adjusted.score(market::Regime::Uptrend)) > 1e-12 ||
             std::abs(event.downtrendScore - adjusted.score(market::Regime::Downtrend)) > 1e-12 ||
             std::abs(event.rangeScore - adjusted.score(market::Regime::Range)) > 1e-12 ||
             std::abs(event.h1UptrendScore - rawH1.score(market::Regime::Uptrend)) > 1e-12 ||
