@@ -515,7 +515,8 @@ public:
         out.ledger = ledger.events();
         out.valid = finitePositive(out.finalEquity) &&
             std::isfinite(out.netPnl) && std::isfinite(out.totalFees) &&
-            std::isfinite(out.totalFunding) && std::isfinite(out.maxDrawdown);
+            std::isfinite(out.totalSlippage) && std::isfinite(out.totalFunding) &&
+            std::isfinite(out.maxDrawdown);
         if (!out.valid) out.error = "non_finite_shared_portfolio_result";
         return out;
     }
