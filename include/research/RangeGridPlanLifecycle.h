@@ -28,6 +28,7 @@ struct RangeGridLifecycleOrder {
     RangeGridLevelCandidate level;
     bool pending = true;
     bool positionOpen = false;
+    bool rearmAllowed = true;
 };
 
 // Reconciles successive H1-derived plans without resetting filled inventory.
@@ -45,6 +46,7 @@ public:
                         std::size_t barIndex, std::int64_t timestampMs) {
         UpdateResult out;
         if (!rangeActive) {
+            for (auto& order : orders_) order.rearmAllowed = false;
             cancelPending(out, barIndex, timestampMs, "range_inactive");
             active_ = false;
             out.mustUnwindOpenPositions = openPositionCount() != 0;
@@ -65,6 +67,7 @@ public:
 
         const bool usablePlan = plan.eligible && !plan.levels.empty();
         if (!usablePlan) {
+            for (auto& order : orders_) order.rearmAllowed = false;
             cancelPending(out, barIndex, timestampMs, "plan_ineligible");
             active_ = true;
             out.events.push_back({RangeGridLifecycleEventType::PlanUpdated,
@@ -77,12 +80,12 @@ public:
         // are deliberately untouched and remain attached to their original
         // entry/stop/target geometry.
         for (auto& order : orders_) {
-            if (!order.pending) continue;
             const bool retained = std::any_of(plan.levels.begin(), plan.levels.end(),
                 [&](const RangeGridLevelCandidate& level) {
                     return sameLevel(order.level, level);
                 });
-            if (!retained) {
+            order.rearmAllowed = retained;
+            if (order.pending && !retained) {
                 order.pending = false;
                 out.events.push_back({RangeGridLifecycleEventType::OrderCancelled,
                     order.id, barIndex, timestampMs, order.level});
@@ -137,7 +140,8 @@ public:
                std::int64_t timestampMs,
                RangeGridLifecycleEvent* event = nullptr) {
         auto it = find(orderId);
-        if (it == orders_.end() || it->pending || it->positionOpen) return false;
+        if (it == orders_.end() || it->pending || it->positionOpen ||
+            !active_ || !it->rearmAllowed) return false;
         it->pending = true;
         if (event) *event = RangeGridLifecycleEvent{
             RangeGridLifecycleEventType::OrderPlaced,
