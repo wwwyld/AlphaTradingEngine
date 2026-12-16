@@ -199,6 +199,32 @@ int testSimulatorAggregateRiskLimit() {
     return 0;
 }
 
+int testSimulatorSameSideInventoryCapWaitsThenFills() {
+    research::RangeGridPlan plan;
+    plan.eligible = true;
+    plan.levels.push_back({true, 100.0, 110.0, 95.0, 0.1});
+    plan.levels.push_back({true, 98.0, 110.0, 93.0, 0.1});
+    const auto bars = makeMinuteSeries({
+        minute(0, 102.0, 103.0, 101.0, 102.0),
+        minute(1, 101.0, 103.0, 97.0, 100.0),
+        minute(2, 104.0, 111.0, 103.0, 110.0),
+        minute(3, 101.0, 103.0, 97.0, 100.0),
+        minute(4, 100.0, 102.0, 99.0, 101.0)});
+    research::RangeGridSimulationConfig config;
+    config.maxSameSideOpenLevels = 1;
+    config.maxSameSideNotionalFraction = 1.0;
+    research::RangeGridSimulator simulator;
+    const auto result = simulator.run(bars, plan,
+        {true, true, true, true, true}, {}, config);
+    const auto blocked = std::count_if(result.ledger.begin(), result.ledger.end(),
+        [](const research::RangeGridLedgerEvent& e) {
+            return e.type == research::RangeGridEventType::OrderBlocked &&
+                   e.reason == "same_side_inventory_cap_waiting";
+        });
+    if (!result.valid || result.fills != 2 || blocked != 1) return 1;
+    return 0;
+}
+
 }
 
 int main() {
@@ -226,6 +252,10 @@ int main() {
     }
     if (const int rc = testSimulatorAggregateRiskLimit()) {
         std::cerr << "testSimulatorAggregateRiskLimit failed: " << rc << "\\n"; return 1;
+    }
+    if (const int rc = testSimulatorSameSideInventoryCapWaitsThenFills()) {
+        std::cerr << "testSimulatorSameSideInventoryCapWaitsThenFills failed: " << rc << "\\n";
+        return 1;
     }
     std::cout << "dynamic_range_grid_tests: PASS\n";
     return 0;
