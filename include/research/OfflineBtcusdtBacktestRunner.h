@@ -709,7 +709,7 @@ public:
                 const auto tradePath = path((group.name + "_trades.csv").c_str());
                 std::ofstream tradesOut(tradePath);
                 if (!tradesOut) return false;
-                tradesOut << "group,position_id,source_order_id,sleeve,side,entry_time_ms,exit_time_ms,quantity,entry_price,exit_price,gross_pnl_usdt,fees_usdt,funding_usdt,net_pnl_usdt,exit_reason\n";
+                tradesOut << "group,position_id,source_order_id,sleeve,side,entry_time_ms,exit_time_ms,quantity,entry_price,exit_price,gross_pnl_usdt,fees_usdt,funding_usdt,net_pnl_usdt,entry_slippage_usdt,exit_slippage_usdt,total_slippage_usdt,exit_reason\n";
                 tradesOut << std::setprecision(12);
                 for (const auto& trade : group.tradeLedger) {
                     if (trade.entryBar >= minuteOos.candles.size() ||
@@ -723,7 +723,9 @@ public:
                         << trade.quantity << ',' << trade.entryPrice << ','
                         << trade.exitPrice << ',' << trade.grossPnl << ','
                         << trade.fees << ',' << trade.funding << ','
-                        << trade.netPnl << ',' << trade.exitReason << '\n';
+                        << trade.netPnl << ',' << trade.entrySlippage << ','
+                        << trade.exitSlippage << ',' << trade.totalSlippage << ','
+                        << trade.exitReason << '\n';
                 }
                 tradesOut.flush();
                 if (!tradesOut.good()) return false;
@@ -757,6 +759,7 @@ public:
                     << group.name << "_win_rate_pct: " << group.winRate * 100.0 << "\n"
                     << group.name << "_profit_factor: " << group.profitFactor << "\n"
                     << group.name << "_fees_usdt: " << group.fees << "\n"
+                    << group.name << "_slippage_usdt: " << group.slippage << "\n"
                     << group.name << "_funding_usdt: " << group.funding << "\n"
                     << group.name << "_trend_trades: " << group.trendTrades << "\n"
                     << group.name << "_grid_trades: " << group.gridTrades << "\n"
