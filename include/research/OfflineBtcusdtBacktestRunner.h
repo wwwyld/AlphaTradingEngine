@@ -554,6 +554,7 @@ public:
         }
         std::vector<FundingEvent> allFunding;
         std::int64_t maxOffsetMs = 0;
+        std::size_t fundingEventsAlignedToMinuteOpen = 0;
         while (std::getline(input, line)) {
             if (!line.empty() && line.back() == '\r') line.pop_back();
             if (line.empty()) continue;
@@ -572,11 +573,18 @@ public:
                 const auto mark = std::stod(fields[2]);
                 const auto rate = std::stod(fields[3]);
                 const auto offset = std::stoll(fields[4]);
+                const auto minuteOpenTs = ts - (ts % 60000);
+                // Funding timestamps can occur a few milliseconds after the
+                // 1m candle open. The simulator is minute-granular, so map the
+                // settlement into its containing minute. The normalized archive
+                // must prove that its mark-price source is that exact 1m open.
                 if (ts <= 0 || sourceTs <= 0 || ts < sourceTs ||
                     ts - sourceTs != offset || offset < 0 || offset > 120000 ||
+                    sourceTs != minuteOpenTs || ts - minuteOpenTs >= 60000 ||
                     !std::isfinite(mark) || mark <= 0 || !std::isfinite(rate)) return 4;
                 maxOffsetMs = std::max<std::int64_t>(maxOffsetMs, static_cast<std::int64_t>(offset));
-                allFunding.push_back({ts, mark, rate});
+                if (ts != minuteOpenTs) ++fundingEventsAlignedToMinuteOpen;
+                allFunding.push_back({minuteOpenTs, mark, rate});
             } catch (...) { return 4; }
         }
         if (allFunding.empty() || !std::is_sorted(allFunding.begin(), allFunding.end(),
@@ -586,6 +594,10 @@ public:
             std::cerr << "[FAIL] funding events empty or unordered\n";
             return 4;
         }
+
+        std::cout << "funding_events_aligned_to_1m_open="
+                  << fundingEventsAlignedToMinuteOpen
+                  << " (settlement timestamps mapped to containing 1m candle)\\n";
 
         std::ifstream sentimentInput(path("daily_sentiment_factors.csv"));
         if (!sentimentInput || !std::getline(sentimentInput, line)) {
