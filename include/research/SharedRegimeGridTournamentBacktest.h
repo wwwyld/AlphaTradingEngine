@@ -29,6 +29,7 @@ struct SharedRegimeGridTournamentFold {
     std::size_t trades = 0;
     std::size_t wins = 0;
     double fees = 0.0;
+    double slippage = 0.0;
     double funding = 0.0;
     double netPnl = 0.0;
 };
@@ -146,6 +147,7 @@ class SharedRegimeGridTournamentBacktest {
         out.grossPnl = replay.portfolio.execution.grossPnl;
         out.netPnl = replay.portfolio.execution.netPnl;
         out.fees = replay.portfolio.execution.totalFees;
+        out.slippage = replay.portfolio.execution.totalSlippage;
         out.funding = replay.portfolio.execution.totalFunding;
         out.trades = replay.portfolio.execution.trades.size();
         out.gridPlanRevisions = replay.gridPlanRevisions;
