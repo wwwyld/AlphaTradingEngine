@@ -329,6 +329,13 @@ int testPlanLifecyclePreservesOpenInventoryAcrossUpdates() {
     const auto revised = lifecycle.update(second, true, 60, 3600000);
     if (!revised.accepted || lifecycle.openPositionCount() != 1 ||
         lifecycle.pendingOrderCount() != 1) return 3;
+    const auto preserved = std::find_if(lifecycle.orders().begin(), lifecycle.orders().end(),
+        [&](const research::RangeGridLifecycleOrder& order) {
+            return order.id == longId;
+        });
+    if (preserved == lifecycle.orders().end() || !preserved->positionOpen ||
+        preserved->level.entry != 95.0 || preserved->level.stop != 90.0 ||
+        preserved->level.target != 110.0 || preserved->rearmAllowed) return 9;
     const auto cancelled = std::count_if(revised.events.begin(), revised.events.end(),
         [](const research::RangeGridLifecycleEvent& e) {
             return e.type == research::RangeGridLifecycleEventType::OrderCancelled;
