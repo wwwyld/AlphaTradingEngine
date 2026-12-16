@@ -158,3 +158,10 @@ add_executable(shared_trend_grid_portfolio_execution_tests
 target_include_directories(shared_trend_grid_portfolio_execution_tests PRIVATE include)
 add_test(NAME shared_trend_grid_portfolio_execution_tests
   COMMAND shared_trend_grid_portfolio_execution_tests)
+
+add_executable(shared_portfolio_strategy_adapter_tests
+  tests/shared_portfolio_strategy_adapter_tests.cpp
+)
+target_include_directories(shared_portfolio_strategy_adapter_tests PRIVATE include)
+add_test(NAME shared_portfolio_strategy_adapter_tests
+  COMMAND shared_portfolio_strategy_adapter_tests)
