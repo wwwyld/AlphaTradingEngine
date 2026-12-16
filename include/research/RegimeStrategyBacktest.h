@@ -42,6 +42,10 @@ struct RegimeStrategyBacktestConfig {
     std::vector<market::MarketSentiment> sentimentSeries;
     // Generate causal regimes/signals without running the legacy isolated portfolio.
     bool signalsOnly = false;
+    // Research-only override: use one entry mode for every eligible trend regime,
+    // bypassing the matrix's pullback-vs-breakout setup selector while retaining
+    // its allowEntry gate, regime stream, risk multiplier, and all execution rules.
+    bool forceTrendEntryModeOverride = false;
 };
 
 struct RegimeTransitionEvent {
@@ -305,7 +309,24 @@ public:
                 trendSignals[i] = BacktestSignal{};
             } else if (regimes[i] == market::Regime::Uptrend ||
                        regimes[i] == market::Regime::Downtrend) {
-                if (matrixDecision.allowEntry &&
+                if (config.forceTrendEntryModeOverride && matrixDecision.allowEntry) {
+                    switch (config.trend.entryMode) {
+                    case TrendEntryMode::PullbackOnly:
+                        trendSignals[i] = pullbackSignals[i];
+                        if (trendSignals[i].valid) setups[i] = BacktestSetup::TrendPullback;
+                        break;
+                    case TrendEntryMode::BreakoutOnly:
+                        trendSignals[i] = breakoutSignals[i];
+                        if (trendSignals[i].valid) setups[i] = BacktestSetup::TrendBreakout;
+                        break;
+                    case TrendEntryMode::Combined:
+                    default:
+                        trendSignals[i] = baselineSignals[i];
+                        if (trendSignals[i].valid) setups[i] = BacktestSetup::TrendCombined;
+                        break;
+                    }
+                    trendSignals[i].riskMultiplier = matrixDecision.riskMultiplier;
+                } else if (matrixDecision.allowEntry &&
                     matrixDecision.setup == market::MatrixSetup::TrendPullback &&
                     !(config.disableUptrendPullback &&
                       regimes[i] == market::Regime::Uptrend) &&
