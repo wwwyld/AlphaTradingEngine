@@ -103,6 +103,7 @@ int main() {
         !tournament.g0.valid || !tournament.g1.valid || !tournament.g2.valid ||
         !tournament.matrixGridTuned.valid ||
         !tournament.sentimentGridTuned.valid ||
+        // Direction ablations must remove only the selected trend side.
         !tournament.noLongEntries.valid ||
         !tournament.noShortEntries.valid ||
         tournament.noLongEntries.trendTrades != 0 ||
