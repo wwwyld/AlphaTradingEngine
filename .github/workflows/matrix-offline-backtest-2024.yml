@@ -1,0 +1,109 @@
+name: BTCUSDT isolated 2024 offline backtest
+
+on:
+  push:
+    branches: [research/2024-isolated-backtest]
+
+permissions:
+  contents: read
+
+jobs:
+  btcusdt-2024-backtest:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[run-2024-backtest]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          for source in /etc/apt/sources.list.d/*; do
+            if [ -f "$source" ] && grep -q "packages.microsoft.com" "$source"; then
+              sudo rm -f "$source"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev
+
+      - name: Build C++ engine
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+
+      - name: Build local 1m and derived kline caches from committed archives
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_btcusdt_history.py
+          test -s data/historical/binance_um/BTCUSDT/BTCUSDT_1m.csv
+          test -s data/historical/binance_um/BTCUSDT/funding_events.csv
+
+      - name: Generate historical BTC sentiment factors
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_btcusdt_sentiment_factors.py
+
+      - name: Run 2024-only offline matrix backtest
+        run: |
+          set -euo pipefail
+          START_MS=1704067200000
+          END_MS=1735689599999
+          CACHE_DIR=data/historical/binance_um/BTCUSDT
+          mkdir -p reports
+          {
+            echo "experiment: BTCUSDT calendar year 2024 only"
+            echo "start_utc: 2024-01-01T00:00:00.000Z"
+            echo "end_utc_inclusive: 2024-12-31T23:59:59.999Z"
+            echo "start_ms: $START_MS"
+            echo "end_ms: $END_MS"
+            echo "walk_forward: 180d training + 30d OOS folds; expected 6 complete folds"
+            echo "initial_equity_usdt: 10000"
+            echo "max_risk_fraction: 0.01"
+            echo "max_gross_leverage: 1.0"
+            echo "taker_fee_rate: 0.0005"
+            echo "slippage_bps: 2"
+            echo
+            ./build/binance_trader --shared-portfolio-tournament --start-ms="$START_MS" --end-ms="$END_MS" --cache-dir="$CACHE_DIR"
+          } 2>&1 | tee reports/btcusdt-2024-only-backtest.txt
+
+          for group in \
+            G8_matrix_pullback_only \
+            G9_matrix_breakout_only \
+            G10_matrix_combined_only \
+            G11_long_pullback_short_breakout \
+            G12_long_breakout_short_pullback; do
+            grep -q "^$group"'_final_equity_usdt:' reports/btcusdt-2024-only-backtest.txt
+            test -s "$CACHE_DIR/${group}_trades.csv"
+            test -s "$CACHE_DIR/${group}_folds.csv"
+            cp "$CACHE_DIR/${group}_trades.csv" reports/
+            cp "$CACHE_DIR/${group}_folds.csv" reports/
+          done
+
+          python3 - <<'PY'
+          import csv, glob, os
+          expected_start = 1704067200000
+          expected_end = 1735689599999
+          for path in sorted(glob.glob("reports/*_folds.csv")):
+              with open(path, newline="") as f:
+                  rows = list(csv.DictReader(f))
+              if len(rows) != 6:
+                  raise SystemExit(f"{path}: expected 6 complete 30-day OOS folds, got {len(rows)}")
+              for row in rows:
+                  start = int(row["start_time_ms"])
+                  end = int(row["end_time_ms"])
+                  if start < expected_start or end > expected_end or end < start:
+                      raise SystemExit(f"{path}: fold outside 2024 bounds: {row}")
+              print(f"validated {path}: {len(rows)} OOS folds contained in 2024")
+          PY
+
+      - name: Upload 2024-only report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: btcusdt-2024-only-offline-report
+          path: reports/*
+          if-no-files-found: warn
+          retention-days: 30
