@@ -46,6 +46,10 @@ struct RegimeStrategyBacktestConfig {
     // bypassing the matrix's pullback-vs-breakout setup selector while retaining
     // its allowEntry gate, regime stream, risk multiplier, and all execution rules.
     bool forceTrendEntryModeOverride = false;
+    // Optional direction-specific research override. Both directions remain enabled.
+    bool forceTrendEntryModeByDirection = false;
+    TrendEntryMode longTrendEntryMode = TrendEntryMode::PullbackOnly;
+    TrendEntryMode shortTrendEntryMode = TrendEntryMode::BreakoutOnly;
 };
 
 struct RegimeTransitionEvent {
@@ -309,8 +313,13 @@ public:
                 trendSignals[i] = BacktestSignal{};
             } else if (regimes[i] == market::Regime::Uptrend ||
                        regimes[i] == market::Regime::Downtrend) {
-                if (config.forceTrendEntryModeOverride && matrixDecision.allowEntry) {
-                    switch (config.trend.entryMode) {
+                if ((config.forceTrendEntryModeOverride ||
+                     config.forceTrendEntryModeByDirection) && matrixDecision.allowEntry) {
+                    const auto mode = config.forceTrendEntryModeByDirection
+                        ? (regimes[i] == market::Regime::Uptrend
+                            ? config.longTrendEntryMode : config.shortTrendEntryMode)
+                        : config.trend.entryMode;
+                    switch (mode) {
                     case TrendEntryMode::PullbackOnly:
                         trendSignals[i] = pullbackSignals[i];
                         if (trendSignals[i].valid) setups[i] = BacktestSetup::TrendPullback;
