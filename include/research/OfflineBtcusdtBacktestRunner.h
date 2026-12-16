@@ -759,7 +759,9 @@ public:
             };
             if (!writeGroup(tournament.g0) || !writeGroup(tournament.g1) ||
                 !writeGroup(tournament.g2) || !writeGroup(tournament.matrixGridTuned) ||
-                !writeGroup(tournament.sentimentGridTuned)) {
+                !writeGroup(tournament.sentimentGridTuned) ||
+                !writeGroup(tournament.noLongEntries) ||
+                !writeGroup(tournament.noShortEntries)) {
                 std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
                 return 31;
             }
@@ -792,18 +794,30 @@ public:
                 << (tournament.gridCandidatePassedTrainingGate ? "yes" : "no") << "\n"
                 << "grid_training_trades: " << tournament.trainingGridTrades << "\n"
                 << "grid_training_net_pnl_usdt: " << tournament.trainingGridNetPnl << "\n"
-                << "grid_training_profit_factor: " << tournament.trainingGridProfitFactor << "\n";
+                << "grid_training_profit_factor: " << tournament.trainingGridProfitFactor << "\n"
+                << "grid_training_max_drawdown: " << tournament.trainingGridMaxDrawdown << "\n"
+                << "grid_candidate_count: " << tournament.trainingGridCandidateCount << "\n"
+                << "grid_scored_independently: "
+                << (tournament.trainingGridScoredIndependently ? "yes" : "no") << "\n"
+                << "grid_selected_lookback_m15_bars: " << tournament.selectedGridLookbackBars << "\n"
+                << "grid_selected_minimum_height_atr: " << tournament.selectedGridMinimumHeightAtr << "\n"
+                << "grid_selected_stop_buffer_atr: " << tournament.selectedGridStopBufferAtr << "\n"
+                << "grid_selected_intervals: " << tournament.selectedGridIntervals << "\n";
             printGroup(tournament.g0);
             printGroup(tournament.g1);
             printGroup(tournament.g2);
             printGroup(tournament.matrixGridTuned);
             printGroup(tournament.sentimentGridTuned);
+            printGroup(tournament.noLongEntries);
+            printGroup(tournament.noShortEntries);
             std::cout << "trade_ledgers: " << directory
                       << "/G0_no_matrix_trades.csv, "
                       << directory << "/G1_matrix_trades.csv, "
                       << directory << "/G2_matrix_plus_sentiment_trades.csv, "
                       << directory << "/G4_matrix_grid_tuned_trades.csv, "
-                      << directory << "/G5_matrix_sentiment_grid_tuned_trades.csv\n";
+                      << directory << "/G5_matrix_sentiment_grid_tuned_trades.csv, "
+                      << directory << "/G6_matrix_no_longs_trades.csv, "
+                      << directory << "/G7_matrix_no_shorts_trades.csv\n";
             return 0;
         }
 

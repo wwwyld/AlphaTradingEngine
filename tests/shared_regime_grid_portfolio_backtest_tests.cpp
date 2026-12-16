@@ -103,7 +103,16 @@ int main() {
         !tournament.g0.valid || !tournament.g1.valid || !tournament.g2.valid ||
         !tournament.matrixGridTuned.valid ||
         !tournament.sentimentGridTuned.valid ||
+        // Direction ablations must remove only the selected trend side.
+        !tournament.noLongEntries.valid ||
+        !tournament.noShortEntries.valid ||
+        tournament.noLongEntries.trendTrades != 0 ||
+        tournament.noShortEntries.trendTrades != 0 ||
         tournament.selectedGridCandidate.empty() ||
+        tournament.trainingGridCandidateCount != 400 ||
+        !tournament.trainingGridScoredIndependently ||
+        tournament.trainingGridCandidateCount != 400 ||
+        !tournament.trainingGridScoredIndependently ||
         tournament.g0.finalEquity != 10000.0 ||
         tournament.g1.finalEquity != 10000.0 ||
         tournament.g2.finalEquity != 10000.0 ||

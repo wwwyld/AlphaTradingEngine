@@ -3,12 +3,14 @@
 #include "research/SharedRegimeGridPortfolioBacktest.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <iterator>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace research {
@@ -76,11 +78,20 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup g2;
     SharedRegimeGridTournamentGroup matrixGridTuned;
     SharedRegimeGridTournamentGroup sentimentGridTuned;
+    SharedRegimeGridTournamentGroup noLongEntries;
+    SharedRegimeGridTournamentGroup noShortEntries;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
     double trainingGridNetPnl = 0.0;
     double trainingGridProfitFactor = 0.0;
+    std::size_t trainingGridCandidateCount = 0;
+    bool trainingGridScoredIndependently = false;
+    std::size_t selectedGridLookbackBars = 0;
+    double selectedGridMinimumHeightAtr = 0.0;
+    double selectedGridStopBufferAtr = 0.0;
+    std::size_t selectedGridIntervals = 0;
+    double trainingGridMaxDrawdown = 0.0;
 };
 
 // Paired G0/G1/G2 replay. Strategy signals are generated once per group from
@@ -234,6 +245,8 @@ class SharedRegimeGridTournamentBacktest {
         double winningNet = 0.0;
         double losingNet = 0.0;
         double profitFactor = 0.0;
+        double maxDrawdown = 0.0;
+        std::array<double, 3> segmentNetPnl{{0.0, 0.0, 0.0}};
         bool passed = false;
     };
 
@@ -243,21 +256,34 @@ class SharedRegimeGridTournamentBacktest {
         const market::KlineSeries& m15Training,
         const market::KlineSeries& h1Training,
         const std::vector<market::Regime>& regimes,
-        const std::vector<BacktestSignal>& trendSignals,
         const std::vector<FundingEvent>& fundingTraining,
         SharedRegimeGridPortfolioBacktestConfig config) {
         GridCandidateScore score;
         score.candidate = candidate;
         config.bounds = candidate.bounds;
         config.grid = candidate.grid;
+        // Isolated grid account: preserve causal regime gating but prevent
+        // trend orders from consuming margin, risk budget, or execution capacity.
+        const std::vector<BacktestSignal> noTrendSignals(regimes.size());
         const auto replay = SharedRegimeGridPortfolioBacktest{}.runPrepared(
-            minuteTraining, m15Training, h1Training, regimes, trendSignals,
+            minuteTraining, m15Training, h1Training, regimes, noTrendSignals,
             fundingTraining, config);
         if (!replay.valid) return score;
+        score.maxDrawdown = replay.portfolio.execution.maxDrawdown;
+        const std::size_t firstBoundary = m15Training.candles.size() / 3;
+        const std::size_t secondBoundary = (m15Training.candles.size() * 2) / 3;
+        const auto firstBoundaryTime = m15Training.candles[firstBoundary].openTimeMs;
+        const auto secondBoundaryTime = m15Training.candles[secondBoundary].openTimeMs;
         for (const auto& trade : replay.portfolio.execution.trades) {
             if (trade.sleeve != SharedPortfolioSleeve::DynamicGrid) continue;
             ++score.trades;
             score.netPnl += trade.netPnl;
+            if (trade.exitBar < minuteTraining.candles.size()) {
+                const auto exitTime = minuteTraining.candles[trade.exitBar].openTimeMs;
+                const std::size_t segment = exitTime < firstBoundaryTime ? 0U
+                    : (exitTime < secondBoundaryTime ? 1U : 2U);
+                score.segmentNetPnl[segment] += trade.netPnl;
+            }
             if (trade.netPnl > 0.0) score.winningNet += trade.netPnl;
             else if (trade.netPnl < 0.0) score.losingNet += -trade.netPnl;
         }
@@ -267,8 +293,13 @@ class SharedRegimeGridTournamentBacktest {
                 ? std::numeric_limits<double>::infinity() : 0.0);
         // A candidate is eligible for OOS promotion only if its training
         // ledger contains enough observations and is net-profitable after costs.
-        score.passed = score.trades >= 5 && score.netPnl > 0.0 &&
-                       score.profitFactor > 1.0;
+        const auto profitableSegments = static_cast<std::size_t>(
+            (score.segmentNetPnl[0] > 0.0) +
+            (score.segmentNetPnl[1] > 0.0) +
+            (score.segmentNetPnl[2] > 0.0));
+        score.passed = score.trades >= 30 && score.netPnl > 0.0 &&
+                       score.profitFactor > 1.1 && profitableSegments >= 2 &&
+                       score.maxDrawdown < 0.15;
         return score;
     }
 
@@ -389,50 +420,64 @@ public:
         std::vector<market::Regime> trainingRegimes(
             g1Signals.regimes.begin(),
             g1Signals.regimes.begin() + static_cast<std::ptrdiff_t>(config.trainBars));
-        std::vector<BacktestSignal> trainingTrendSignals(
-            g1Signals.trendSignals.begin(),
-            g1Signals.trendSignals.begin() + static_cast<std::ptrdiff_t>(config.trainBars));
         std::vector<FundingEvent> fundingTraining;
         for (const auto& event : funding)
             if (event.timestampMs <= trainingEndTime) fundingTraining.push_back(event);
         if (m15Training.candles.size() != config.trainBars ||
             trainingRegimes.size() != config.trainBars ||
-            trainingTrendSignals.size() != config.trainBars ||
             minuteTraining.candles.empty() || h1Training.candles.empty())
             return fail("grid_tuning_training_window_alignment_failed");
 
+        const GridCandidate baseline{"baseline", config.base.bounds, config.base.grid};
+        // The default configuration is also represented in the factorial sweep.
+        // All candidate evaluation remains training-only; OOS uses the frozen winner.
+        // Fixed 5 x 4 x 4 x 5 factorial tournament (400 candidates).
+        // Sizing, fees, slippage, funding model, RR hurdle, ATR period,
+        // risk cap and leverage remain frozen for every candidate.
+        const std::size_t lookbacks[] = {24, 36, 48, 72, 96};
+        const double minimumHeights[] = {1.5, 2.0, 2.5, 3.0};
+        const double stopBuffers[] = {0.25, 0.5, 0.75, 1.0};
+        const std::size_t intervalCounts[] = {4, 6, 8, 10, 12};
         std::vector<GridCandidate> candidates;
-        GridCandidate baseline{"baseline", config.base.bounds, config.base.grid};
-        candidates.push_back(baseline);
-        auto sixLevel = baseline;
-        sixLevel.name = "six_intervals";
-        sixLevel.grid.intervals = 6;
-        candidates.push_back(sixLevel);
-        auto longerBounds = baseline;
-        longerBounds.name = "longer_72h_bounds";
-        longerBounds.bounds.lookbackBars = 72;
-        longerBounds.bounds.minimumHeightAtr = 2.5;
-        longerBounds.grid.stopBufferAtr = 0.5;
-        candidates.push_back(longerBounds);
-        auto tighterBounds = baseline;
-        tighterBounds.name = "shorter_36h_bounds";
-        tighterBounds.bounds.lookbackBars = 36;
-        tighterBounds.bounds.minimumHeightAtr = 2.0;
-        tighterBounds.grid.intervals = 6;
-        tighterBounds.grid.stopBufferAtr = 0.5;
-        candidates.push_back(tighterBounds);
+        candidates.reserve(400);
+        for (const auto lookback : lookbacks) {
+            for (const auto minimumHeight : minimumHeights) {
+                for (const auto stopBuffer : stopBuffers) {
+                    for (const auto intervals : intervalCounts) {
+                        GridCandidate candidate{
+                            "lb" + std::to_string(lookback) +
+                            "_mh" + std::to_string(minimumHeight) +
+                            "_sb" + std::to_string(stopBuffer) +
+                            "_n" + std::to_string(intervals),
+                            config.base.bounds, config.base.grid};
+                        candidate.bounds.lookbackBars = lookback;
+                        candidate.bounds.minimumHeightAtr = minimumHeight;
+                        candidate.grid.minimumHeightAtr = minimumHeight;
+                        candidate.grid.stopBufferAtr = stopBuffer;
+                        candidate.grid.intervals = intervals;
+                        candidates.push_back(std::move(candidate));
+                    }
+                }
+            }
+        }
 
         GridCandidateScore selected;
         bool havePassingCandidate = false;
         for (const auto& candidate : candidates) {
             const auto score = scoreGridCandidate(
                 candidate, minuteTraining, m15Training, h1Training,
-                trainingRegimes, trainingTrendSignals, fundingTraining,
+                trainingRegimes, fundingTraining,
                 executionConfig);
             if (score.passed &&
                 (!havePassingCandidate ||
-                 score.netPnl > selected.netPnl ||
-                 (score.netPnl == selected.netPnl &&
+                 (score.netPnl - config.base.execution.initialEquity *
+                      score.maxDrawdown * 0.5) >
+                  (selected.netPnl - config.base.execution.initialEquity *
+                      selected.maxDrawdown * 0.5) ||
+                 ((score.netPnl - config.base.execution.initialEquity *
+                       score.maxDrawdown * 0.5) ==
+                  (selected.netPnl - config.base.execution.initialEquity *
+                       selected.maxDrawdown * 0.5) &&
                   score.profitFactor > selected.profitFactor))) {
                 selected = score;
                 havePassingCandidate = true;
@@ -442,7 +487,7 @@ public:
             selected.candidate = baseline;
             selected = scoreGridCandidate(
                 baseline, minuteTraining, m15Training, h1Training,
-                trainingRegimes, trainingTrendSignals, fundingTraining,
+                trainingRegimes, fundingTraining,
                 executionConfig);
         }
         out.selectedGridCandidate = havePassingCandidate
@@ -451,6 +496,13 @@ public:
         out.trainingGridTrades = selected.trades;
         out.trainingGridNetPnl = selected.netPnl;
         out.trainingGridProfitFactor = selected.profitFactor;
+        out.trainingGridCandidateCount = candidates.size();
+        out.trainingGridScoredIndependently = true;
+        out.selectedGridLookbackBars = selected.candidate.bounds.lookbackBars;
+        out.selectedGridMinimumHeightAtr = selected.candidate.bounds.minimumHeightAtr;
+        out.selectedGridStopBufferAtr = selected.candidate.grid.stopBufferAtr;
+        out.selectedGridIntervals = selected.candidate.grid.intervals;
+        out.trainingGridMaxDrawdown = selected.maxDrawdown;
 
         auto tunedExecutionConfig = executionConfig;
         tunedExecutionConfig.bounds = selected.candidate.bounds;
@@ -472,8 +524,28 @@ public:
             minuteOos, m15Prefix, h1Prefix, fundingOos, g2Signals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             tunedExecutionConfig);
+
+        // Direction ablations: preserve the exact G1 regime stream, grid,
+        // execution costs and risk limits; remove only one trend direction.
+        auto noLongSignals = g1Signals;
+        auto noShortSignals = g1Signals;
+        for (std::size_t i = 0; i < g1Signals.regimes.size(); ++i) {
+            if (g1Signals.regimes[i] == market::Regime::Uptrend)
+                noLongSignals.trendSignals[i] = BacktestSignal{};
+            if (g1Signals.regimes[i] == market::Regime::Downtrend)
+                noShortSignals.trendSignals[i] = BacktestSignal{};
+        }
+        out.noLongEntries = runGroup("G6_matrix_no_longs", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, noLongSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            executionConfig);
+        out.noShortEntries = runGroup("G7_matrix_no_shorts", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, noShortSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            executionConfig);
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
-            !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid) {
+            !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
+            !out.noLongEntries.valid || !out.noShortEntries.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -483,6 +555,10 @@ public:
                 out.error += ";G4=" + out.matrixGridTuned.error;
             if (!out.sentimentGridTuned.valid)
                 out.error += ";G5=" + out.sentimentGridTuned.error;
+            if (!out.noLongEntries.valid)
+                out.error += ";G6=" + out.noLongEntries.error;
+            if (!out.noShortEntries.valid)
+                out.error += ";G7=" + out.noShortEntries.error;
             return out;
         }
 

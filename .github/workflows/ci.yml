@@ -6,10 +6,13 @@ on:
       - main
       - feat/market-regime-transition-v1
       - feat/shared-trend-grid-portfolio-contract
+      - research/isolated-grid-parameter-tournament
+      - research/trend-direction-repair
   pull_request:
     branches:
       - main
       - feat/market-regime-transition-v1
+      - feat/shared-trend-grid-portfolio-contract
 
 jobs:
   build-and-test:
@@ -135,6 +138,10 @@ jobs:
             data/historical/binance_um/BTCUSDT/G4_matrix_grid_tuned_folds.csv
             data/historical/binance_um/BTCUSDT/G5_matrix_sentiment_grid_tuned_trades.csv
             data/historical/binance_um/BTCUSDT/G5_matrix_sentiment_grid_tuned_folds.csv
+            data/historical/binance_um/BTCUSDT/G6_matrix_no_longs_trades.csv
+            data/historical/binance_um/BTCUSDT/G6_matrix_no_longs_folds.csv
+            data/historical/binance_um/BTCUSDT/G7_matrix_no_shorts_trades.csv
+            data/historical/binance_um/BTCUSDT/G7_matrix_no_shorts_folds.csv
             data/historical/binance_um/BTCUSDT/daily_sentiment_factors.csv
           if-no-files-found: warn
           retention-days: 30
