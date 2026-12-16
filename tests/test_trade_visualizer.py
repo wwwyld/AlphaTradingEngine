@@ -19,7 +19,8 @@ class TradeVisualizerTests(unittest.TestCase):
                 "1700000900000,1700001799999,11,13,10,12,120\n",
                 encoding="utf-8",
             )
-            rows = MODULE.read_candles(path)
+            interval, rows = MODULE.read_candles(path)
+            self.assertEqual(interval, "15m")
             self.assertEqual(len(rows), 2)
             self.assertEqual(rows[0]["time"], 1700000000)
             self.assertEqual(rows[1]["close"], 12.0)
@@ -46,10 +47,13 @@ class TradeVisualizerTests(unittest.TestCase):
             self.assertEqual(trades[0]["initial_stop_price"], 9.0)
 
     def test_html_embeds_markers_data_and_trade_ledger(self):
-        html = MODULE.HTML.replace("__CANDLES__", '[{"time":1}]').replace("__TRADES__", '[{"position_id":"1"}]')
+        html = MODULE.HTML.replace("__CANDLESETS__", '{"15m":[{"time":1}],"1h":[{"time":1}]}').replace("__TRADES__", '[{"position_id":"1"}]')
         self.assertIn("series.setMarkers", html)
         self.assertIn("position_id", html)
         self.assertIn("LightweightCharts.createChart", html)
+        self.assertIn("handleScroll", html)
+        self.assertIn("handleScale", html)
+        self.assertIn("timeframes", html)
 
 if __name__ == "__main__":
     unittest.main()
