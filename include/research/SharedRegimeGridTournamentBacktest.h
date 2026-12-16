@@ -46,6 +46,7 @@ struct SharedRegimeGridTournamentGroup {
     double grossPnl = 0.0;
     double netPnl = 0.0;
     double fees = 0.0;
+    double slippage = 0.0;
     double funding = 0.0;
     double profitFactor = 0.0;
     double winRate = 0.0;
@@ -194,6 +195,7 @@ class SharedRegimeGridTournamentBacktest {
             ++fold.trades;
             if (trade.netPnl > 0.0) ++fold.wins;
             fold.fees += trade.fees;
+            fold.slippage += trade.totalSlippage;
             fold.funding += trade.funding;
             fold.netPnl += trade.netPnl;
         }
