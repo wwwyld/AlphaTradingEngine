@@ -18,7 +18,7 @@ struct RangeGridFundingEvent {
 };
 
 enum class RangeGridEventType {
-    OrderPlaced, OrderFilled, OrderCancelled, OrderRejected, OrderRearmed,
+    OrderPlaced, OrderFilled, OrderCancelled, OrderRejected, OrderBlocked, OrderRearmed,
     StopLoss, TakeProfit, RegimeUnwind, EndOfDataUnwind, FundingPayment
 };
 
@@ -43,6 +43,8 @@ struct RangeGridSimulationConfig {
     double maxLeverage = 1.0;
     double maxAggregateRiskFraction = 0.01;
     std::size_t maxOpenLevels = 4;
+    std::size_t maxSameSideOpenLevels = 2;
+    double maxSameSideNotionalFraction = 0.5;
     bool rearmAfterTakeProfit = false;
     std::size_t rearmCooldownBars = 1;
 };
@@ -88,7 +90,11 @@ public:
             !std::isfinite(config.maxLeverage) || config.maxLeverage <= 0.0 ||
             !std::isfinite(config.maxAggregateRiskFraction) ||
             config.maxAggregateRiskFraction <= 0.0 ||
-            config.maxAggregateRiskFraction > 1.0 || config.maxOpenLevels == 0) {
+            config.maxAggregateRiskFraction > 1.0 || config.maxOpenLevels == 0 ||
+            config.maxSameSideOpenLevels == 0 ||
+            !std::isfinite(config.maxSameSideNotionalFraction) ||
+            config.maxSameSideNotionalFraction <= 0.0 ||
+            config.maxSameSideNotionalFraction > 1.0) {
             out.error = "invalid_grid_simulation_input";
             return out;
         }
@@ -121,6 +127,7 @@ public:
             std::int64_t entryTimeMs = 0;
         };
         std::vector<bool> pending(plan.levels.size(), true);
+        std::vector<bool> inventoryBlockedLogged(plan.levels.size(), false);
         std::vector<std::size_t> lastExitBar(plan.levels.size(), n);
         bool rangeLifecycleTerminated = false;
         std::vector<Position> positions;
@@ -149,6 +156,18 @@ public:
             double value = 0.0;
             for (const auto& p : positions)
                 if (p.open) value += p.quantity * p.entry;
+            return value;
+        };
+        auto sameSideOpenCount = [&](bool isLong) {
+            return static_cast<std::size_t>(std::count_if(
+                positions.begin(), positions.end(), [&](const Position& p) {
+                    return p.open && p.isLong == isLong;
+                }));
+        };
+        auto sameSideNotional = [&](bool isLong) {
+            double value = 0.0;
+            for (const auto& p : positions)
+                if (p.open && p.isLong == isLong) value += p.quantity * p.entry;
             return value;
         };
         auto aggregateRisk = [&]() {
@@ -265,7 +284,6 @@ public:
                     : (bar.open >= level.entry || bar.high >= level.entry);
                 if (!touched) continue;
                 if (openCount() >= config.maxOpenLevels) continue;
-
                 const double rawFill = level.isLong
                     ? (bar.open <= level.entry ? bar.open : level.entry)
                     : (bar.open >= level.entry ? bar.open : level.entry);
@@ -283,6 +301,17 @@ public:
                     continue;
                 }
                 const double notional = qty * fill;
+                const double sameSideCap = equity * config.maxSameSideNotionalFraction;
+                if (sameSideOpenCount(level.isLong) >= config.maxSameSideOpenLevels ||
+                    sameSideNotional(level.isLong) + notional > sameSideCap + 1e-9) {
+                    if (!inventoryBlockedLogged[k]) {
+                        addEvent(RangeGridEventType::OrderBlocked, k, i,
+                            bar.openTimeMs, level.isLong, fill, qty, 0.0,
+                            0.0, 0.0, "same_side_inventory_cap_waiting");
+                        inventoryBlockedLogged[k] = true;
+                    }
+                    continue;
+                }
                 const double stopFill = level.stop *
                     (level.isLong ? 1.0 - slip : 1.0 + slip);
                 const double risk = qty * (std::abs(fill - stopFill) +
