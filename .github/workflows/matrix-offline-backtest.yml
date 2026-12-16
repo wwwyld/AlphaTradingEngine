@@ -51,8 +51,23 @@ jobs:
           set -euo pipefail
           START_MS=$(python3 -c 'import json; print(json.load(open("data/historical/binance_um/BTCUSDT/derived-manifest.json"))["first_open_time_ms"])')
           mkdir -p reports
-          ./build/binance_trader --backtest-btcusdt --start-ms="$START_MS" \
-            --cache-dir=data/historical/binance_um/BTCUSDT 2>&1 | tee reports/btcusdt-matrix-offline-backtest.txt
+          CACHE_DIR=data/historical/binance_um/BTCUSDT
+          ./build/binance_trader --shared-portfolio-tournament --start-ms="$START_MS" \
+            --cache-dir="$CACHE_DIR" 2>&1 | tee reports/btcusdt-matrix-offline-backtest.txt
+
+          # Fail closed unless this run actually produced the five PR #26 groups.
+          for group in \
+            G8_matrix_pullback_only \
+            G9_matrix_breakout_only \
+            G10_matrix_combined_only \
+            G11_long_pullback_short_breakout \
+            G12_long_breakout_short_pullback; do
+            grep -q "^\${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
+            test -s "$CACHE_DIR/\${group}_trades.csv"
+            test -s "$CACHE_DIR/\${group}_folds.csv"
+            cp "$CACHE_DIR/\${group}_trades.csv" reports/
+            cp "$CACHE_DIR/\${group}_folds.csv" reports/
+          done
 
       - name: Upload matrix backtest report
         if: always()
