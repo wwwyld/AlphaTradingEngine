@@ -313,7 +313,7 @@ class OfflineBtcusdtBacktestRunner {
                     << trade.decision.adxProxy << ','
                     << trade.decision.emaLongSlope << ','
                     << trade.decision.structureDirection << ','
-                    << trade.decision.matrixReason << '\\n';
+                    << trade.decision.matrixReason << '\n';
             }
         }
         return static_cast<bool>(out);
