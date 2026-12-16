@@ -10,12 +10,14 @@ on:
       - research/trend-direction-repair
       - research/trend-entry-mode-tournament
       - research/trend-trade-signal-attribution
+      - research/hierarchical-multitimeframe-trend
   pull_request:
     branches:
       - main
       - feat/market-regime-transition-v1
       - feat/shared-trend-grid-portfolio-contract
       - research/trend-entry-mode-tournament
+      - research/trend-trade-signal-attribution
 
 jobs:
   build-and-test:
