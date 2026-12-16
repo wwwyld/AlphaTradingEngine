@@ -461,7 +461,8 @@ class OfflineBtcusdtBacktestRunner {
                 return false;
             for (const auto& event : fold.ledger) {
                 if (event.barIndex >= minuteBars.candles.size() ||
-                    event.timestampMs != minuteBars.candles[event.barIndex].openTimeMs)
+                    event.timestampMs < minuteBars.candles[event.barIndex].openTimeMs ||
+                    event.timestampMs > minuteBars.candles[event.barIndex].closeTimeMs)
                     return false;
                 out << group << ',' << i + 1 << ',' << startMs << ',' << endMs << ','
                     << fold.startEquity << ',' << fold.endEquity << ','
