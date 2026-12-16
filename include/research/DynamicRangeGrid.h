@@ -176,6 +176,7 @@ struct RangeGridPlanConfig {
     std::size_t intervals = 8;
     double stopBufferAtr = 0.25;
     double minimumHeightAtr = 2.0;
+    double costSafetyMarginRate = 0.0005;
     double quantityPerLevel = 0.001;
     double minimumNetRewardRisk = 2.5;
     std::size_t minimumEligibleLevels = 2;
@@ -208,7 +209,18 @@ inline RangeGridPlan buildRangeGridPlan(
     const double midpoint = (bounds.support + bounds.resistance) * 0.5;
     const double stopBuffer = bounds.atr * config.stopBufferAtr;
     if (!std::isfinite(spacing) || spacing <= 0.0 ||
-        !std::isfinite(stopBuffer) || stopBuffer <= 0.0) return plan;
+        !std::isfinite(midpoint) || midpoint <= 0.0 ||
+        !std::isfinite(stopBuffer) || stopBuffer <= 0.0 ||
+        !std::isfinite(config.costSafetyMarginRate) ||
+        config.costSafetyMarginRate < 0.0) return plan;
+
+    // Require one grid interval to clear the complete modeled round-trip
+    // execution-cost hurdle before any individual level is considered.
+    const double roundTripCostRate = costs.entryFeeRate + costs.exitFeeRate +
+        costs.entrySlippageRate + costs.exitSlippageRate +
+        costs.fundingCostRate + config.costSafetyMarginRate;
+    if (!std::isfinite(roundTripCostRate) || roundTripCostRate < 0.0 ||
+        spacing / midpoint < roundTripCostRate) return plan;
 
     for (std::size_t i = 1; i < config.intervals; ++i) {
         const double entry = bounds.support + spacing * static_cast<double>(i);
