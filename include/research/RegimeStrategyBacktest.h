@@ -51,6 +51,23 @@ struct RegimeTransitionEvent {
     market::Regime current = market::Regime::Unknown;
     double previousScore = 0.0;
     double strongestScore = 0.0;
+    // Full decision snapshot for OOS regime-transition diagnostics.
+    double uptrendScore = 0.0;
+    double downtrendScore = 0.0;
+    double rangeScore = 0.0;
+    double h1UptrendScore = 0.0;
+    double h1DowntrendScore = 0.0;
+    double h1RangeScore = 0.0;
+    double h4UptrendScore = 0.0;
+    double h4DowntrendScore = 0.0;
+    double h4RangeScore = 0.0;
+    double emaLongSlope = 0.0;
+    double emaSpread = 0.0;
+    double rangeEfficiency = 0.0;
+    double atrPercent = 0.0;
+    double adxProxy = 0.0;
+    double structureDirection = 0.0;
+    market::Regime h4Context = market::Regime::Unknown;
     unsigned consecutiveBars = 0;
     unsigned cooldownRemaining = 0;
     bool changed = false;
@@ -202,6 +219,28 @@ public:
                     event.current = update.current;
                     event.previousScore = scores.score(update.previous);
                     event.strongestScore = scores.score(event.strongest);
+                    event.uptrendScore = scores.score(market::Regime::Uptrend);
+                    event.downtrendScore = scores.score(market::Regime::Downtrend);
+                    event.rangeScore = scores.score(market::Regime::Range);
+                    const auto h1RawScores = classifier.score(latestFeatures);
+                    const auto h4Features = classifier.extractAt(
+                        h4, h4Index - 1, &h4FeatureCache);
+                    const auto h4Scores = classifier.score(h4Features);
+                    event.h1UptrendScore = h1RawScores.score(market::Regime::Uptrend);
+                    event.h1DowntrendScore = h1RawScores.score(market::Regime::Downtrend);
+                    event.h1RangeScore = h1RawScores.score(market::Regime::Range);
+                    event.h4UptrendScore = h4Scores.score(market::Regime::Uptrend);
+                    event.h4DowntrendScore = h4Scores.score(market::Regime::Downtrend);
+                    event.h4RangeScore = h4Scores.score(market::Regime::Range);
+                    event.h4Context = h4Scores.strongest();
+                    event.emaLongSlope = latestFeatures.emaLongSlope;
+                    event.emaSpread = latestFeatures.emaSlow > 0.0
+                        ? (latestFeatures.emaFast - latestFeatures.emaSlow) /
+                          latestFeatures.emaSlow : 0.0;
+                    event.rangeEfficiency = latestFeatures.rangeEfficiency;
+                    event.atrPercent = latestFeatures.atrPercent;
+                    event.adxProxy = latestFeatures.adxProxy;
+                    event.structureDirection = latestFeatures.structureDirection;
                     event.consecutiveBars = update.consecutiveBars;
                     event.cooldownRemaining = update.cooldownRemaining;
                     event.changed = update.changed;
