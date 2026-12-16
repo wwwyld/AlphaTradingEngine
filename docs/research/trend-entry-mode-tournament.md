@@ -40,4 +40,4 @@ The first tournament showed material direction asymmetry: breakout-only produced
 - G11: long = PullbackOnly; short = BreakoutOnly.
 - G12: long = BreakoutOnly; short = PullbackOnly.
 
-Both groups retain the same matrix allowEntry/risk gates, regime stream, execution model, grid, fees, slippage, funding and risk limits. This is a diagnostic comparison, not permission to disable either direction or deploy a strategy based on one historical window.
+Both groups retain the same matrix allowEntry/risk gates, regime stream, execution model, grid, fees, slippage, funding and risk limits. This is a diagnostic comparison, not permission to disable either direction or deploy a strategy based on one historical window. Both variants are evaluated by the same offline workflow.
