@@ -480,7 +480,7 @@ class OfflineBtcusdtBacktestRunner {
                     << fold.netReturn * 100.0 << ',' << fold.fees << ',' << fold.funding << ','
                     << fold.fills << ',' << fold.cancelledOrders << ',' << fold.rejectedOrders << ','
                     << fold.stopExits << ',' << fold.targetExits << ',' << fold.regimeUnwinds
-                    << ",fold_summary,,,,,,,,,,no_events\\n";
+                    << ",fold_summary,,,,,,,,,,no_events\n";
                 continue;
             }
             for (const auto& event : fold.ledger) {
