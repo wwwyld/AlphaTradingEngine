@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -134,6 +135,45 @@ int main() {
             std::abs(event.rangeEfficiency - h1Features.rangeEfficiency) > 1e-12) {
             std::cerr << "transition diagnostic snapshot differs from closed-candle classifier inputs\\n";
             return 15;
+        }
+    }
+
+    // Entry-mode tournament variants must preserve the exact regime stream.
+    // Only the trend signal generator changes; the matrix allowEntry/risk gates remain.
+    for (const auto mode : {research::TrendEntryMode::PullbackOnly,
+                            research::TrendEntryMode::BreakoutOnly,
+                            research::TrendEntryMode::Combined}) {
+        auto variantConfig = config;
+        variantConfig.signalsOnly = true;
+        variantConfig.forceTrendEntryModeOverride = true;
+        variantConfig.trend.entryMode = mode;
+        const auto variant = research::RegimeStrategyBacktest{}.run(
+            m15, h1, h4, {}, variantConfig);
+        if (!variant.valid || variant.regimes != result.regimes ||
+            variant.trendSignals.size() != result.trendSignals.size()) {
+            std::cerr << "entry-mode override changed regimes or failed signal generation\\n";
+            return 16;
+        }
+    }
+
+    // Direction-specific entry-mode overrides preserve the same causal regimes
+    // and leave both long and short directions eligible.
+    for (const auto modes : {
+             std::pair{research::TrendEntryMode::PullbackOnly,
+                       research::TrendEntryMode::BreakoutOnly},
+             std::pair{research::TrendEntryMode::BreakoutOnly,
+                       research::TrendEntryMode::PullbackOnly}}) {
+        auto variantConfig = config;
+        variantConfig.signalsOnly = true;
+        variantConfig.forceTrendEntryModeByDirection = true;
+        variantConfig.longTrendEntryMode = modes.first;
+        variantConfig.shortTrendEntryMode = modes.second;
+        const auto variant = research::RegimeStrategyBacktest{}.run(
+            m15, h1, h4, {}, variantConfig);
+        if (!variant.valid || variant.regimes != result.regimes ||
+            variant.trendSignals.size() != result.trendSignals.size()) {
+            std::cerr << "direction-specific entry override changed regimes or failed\\n";
+            return 17;
         }
     }
 

@@ -68,6 +68,13 @@ struct SharedPortfolioExecutionTrade {
     double fees = 0.0;
     double funding = 0.0;
     double netPnl = 0.0;
+    double initialStopPrice = 0.0;
+    double initialRiskUsdt = 0.0;
+    double maePrice = 0.0;
+    double mfePrice = 0.0;
+    double maeR = 0.0;
+    double mfeR = 0.0;
+    double stopGapLossUsdt = 0.0;
     std::string exitReason;
 };
 
@@ -187,6 +194,8 @@ public:
             market::Regime entryRegime = market::Regime::Unknown;
             double entryPrice = 0.0, stop = 0.0, target = 0.0;
             double entryFee = 0.0, entrySlippage = 0.0, fundingPaid = 0.0;
+            double initialRiskUsdt = 0.0;
+            double maxAdversePrice = 0.0, maxFavorablePrice = 0.0;
         };
         struct Pending { SharedPortfolioEntryOrder order; bool active = true; };
         std::vector<Position> positions;
@@ -239,6 +248,28 @@ public:
             trade.fees = fees;
             trade.funding = p.fundingPaid;
             trade.netPnl = gross - fees + p.fundingPaid;
+            trade.initialStopPrice = p.stop;
+            trade.initialRiskUsdt = p.initialRiskUsdt;
+            trade.maePrice = p.maxAdversePrice;
+            trade.mfePrice = p.maxFavorablePrice;
+            const double initialStopDistance = std::abs(p.entryPrice - p.stop);
+            if (initialStopDistance > 0.0) {
+                trade.maeR = trade.maePrice / initialStopDistance;
+                trade.mfeR = trade.mfePrice / initialStopDistance;
+            }
+            const std::string exitReason(reason);
+            const bool stopExit = exitReason == "stop_loss" ||
+                exitReason == "both_barriers_stop_first" ||
+                exitReason == "entry_bar_stop" ||
+                exitReason == "entry_bar_both_stop_first";
+            if (stopExit) {
+                // rawPrice captures the market gap beyond the stop. Execution
+                // slippage is tracked separately in trade.exitSlippage.
+                const double adverseBeyondStop = p.account.side == SharedPortfolioSide::Long
+                    ? std::max(0.0, p.stop - rawPrice)
+                    : std::max(0.0, rawPrice - p.stop);
+                trade.stopGapLossUsdt = adverseBeyondStop * p.account.quantity;
+            }
             trade.exitReason = reason; out.trades.push_back(trade);
             out.grossPnl += gross; out.totalFees += exitFee;
             out.totalSlippage += trade.totalSlippage;
@@ -340,6 +371,12 @@ public:
             // Existing inventory exits before any new entry on this minute.
             for (auto& p : positions) if (p.account.quantity > 0.0) {
                 const bool isLong = p.account.side == SharedPortfolioSide::Long;
+                p.maxAdversePrice = std::max(p.maxAdversePrice, isLong
+                    ? std::max(0.0, p.entryPrice - bar.low)
+                    : std::max(0.0, bar.high - p.entryPrice));
+                p.maxFavorablePrice = std::max(p.maxFavorablePrice, isLong
+                    ? std::max(0.0, bar.high - p.entryPrice)
+                    : std::max(0.0, p.entryPrice - bar.low));
                 const bool stopHit = isLong
                     ? (bar.open <= p.stop || bar.low <= p.stop)
                     : (bar.open >= p.stop || bar.high >= p.stop);
@@ -461,6 +498,7 @@ public:
                 p.sourceOrderId = o.orderId; p.entryBar = barIndex;
                 p.entryRegime = currentRegime;
                 p.entryPrice = fill; p.stop = o.stopPrice; p.target = o.targetPrice;
+                p.initialRiskUsdt = assessment.approvedQuantity * riskPerUnit;
                 p.entrySlippage = assessment.approvedQuantity * std::abs(fill - rawEntry);
                 p.entryFee = assessment.candidateNotional * config.takerFeeRate;
                 account.realizedEquity -= p.entryFee;
@@ -476,6 +514,12 @@ public:
                 e.reason = "shared_budget_approved";
                 if (!emit(std::move(e))) return fail("shared_ledger_append_failed");
                 auto& opened = positions.back();
+                opened.maxAdversePrice = direction > 0.0
+                    ? std::max(0.0, opened.entryPrice - bar.low)
+                    : std::max(0.0, bar.high - opened.entryPrice);
+                opened.maxFavorablePrice = direction > 0.0
+                    ? std::max(0.0, bar.high - opened.entryPrice)
+                    : std::max(0.0, opened.entryPrice - bar.low);
                 const bool sameBarStop = direction > 0.0
                     ? bar.low <= opened.stop : bar.high >= opened.stop;
                 const bool sameBarTarget = opened.target > 0.0 && (direction > 0.0

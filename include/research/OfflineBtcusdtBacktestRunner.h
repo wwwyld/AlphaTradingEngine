@@ -554,6 +554,7 @@ public:
         }
         std::vector<FundingEvent> allFunding;
         std::int64_t maxOffsetMs = 0;
+        std::size_t fundingEventsAlignedToMinuteOpen = 0;
         while (std::getline(input, line)) {
             if (!line.empty() && line.back() == '\r') line.pop_back();
             if (line.empty()) continue;
@@ -572,11 +573,18 @@ public:
                 const auto mark = std::stod(fields[2]);
                 const auto rate = std::stod(fields[3]);
                 const auto offset = std::stoll(fields[4]);
+                const auto minuteOpenTs = ts - (ts % 60000);
+                // Funding timestamps can occur a few milliseconds after the
+                // 1m candle open. The simulator is minute-granular, so map the
+                // settlement into its containing minute. The normalized archive
+                // must prove that its mark-price source is that exact 1m open.
                 if (ts <= 0 || sourceTs <= 0 || ts < sourceTs ||
                     ts - sourceTs != offset || offset < 0 || offset > 120000 ||
+                    sourceTs != minuteOpenTs || ts - minuteOpenTs >= 60000 ||
                     !std::isfinite(mark) || mark <= 0 || !std::isfinite(rate)) return 4;
                 maxOffsetMs = std::max<std::int64_t>(maxOffsetMs, static_cast<std::int64_t>(offset));
-                allFunding.push_back({ts, mark, rate});
+                if (ts != minuteOpenTs) ++fundingEventsAlignedToMinuteOpen;
+                allFunding.push_back({minuteOpenTs, mark, rate});
             } catch (...) { return 4; }
         }
         if (allFunding.empty() || !std::is_sorted(allFunding.begin(), allFunding.end(),
@@ -586,6 +594,10 @@ public:
             std::cerr << "[FAIL] funding events empty or unordered\n";
             return 4;
         }
+
+        std::cout << "funding_events_aligned_to_1m_open="
+                  << fundingEventsAlignedToMinuteOpen
+                  << " (settlement timestamps mapped to containing 1m candle)\\n";
 
         std::ifstream sentimentInput(path("daily_sentiment_factors.csv"));
         if (!sentimentInput || !std::getline(sentimentInput, line)) {
@@ -721,7 +733,7 @@ public:
                 const auto tradePath = path((group.name + "_trades.csv").c_str());
                 std::ofstream tradesOut(tradePath);
                 if (!tradesOut) return false;
-                tradesOut << "group,position_id,source_order_id,sleeve,side,entry_time_ms,exit_time_ms,quantity,entry_price,exit_price,gross_pnl_usdt,fees_usdt,funding_usdt,net_pnl_usdt,entry_slippage_usdt,exit_slippage_usdt,total_slippage_usdt,exit_reason\n";
+                tradesOut << "group,position_id,source_order_id,sleeve,side,entry_time_ms,exit_time_ms,quantity,entry_price,exit_price,gross_pnl_usdt,fees_usdt,funding_usdt,net_pnl_usdt,entry_slippage_usdt,exit_slippage_usdt,total_slippage_usdt,initial_stop_price,initial_risk_usdt,mae_price,mfe_price,mae_r,mfe_r,stop_gap_loss_usdt,exit_reason\n";
                 tradesOut << std::setprecision(12);
                 for (const auto& trade : group.tradeLedger) {
                     if (trade.entryBar >= minuteOos.candles.size() ||
@@ -737,7 +749,10 @@ public:
                         << trade.fees << ',' << trade.funding << ','
                         << trade.netPnl << ',' << trade.entrySlippage << ','
                         << trade.exitSlippage << ',' << trade.totalSlippage << ','
-                        << trade.exitReason << '\n';
+                        << trade.initialStopPrice << ',' << trade.initialRiskUsdt << ','
+                        << trade.maePrice << ',' << trade.mfePrice << ','
+                        << trade.maeR << ',' << trade.mfeR << ','
+                        << trade.stopGapLossUsdt << ',' << trade.exitReason << '\n';
                 }
                 tradesOut.flush();
                 if (!tradesOut.good()) return false;
@@ -761,7 +776,12 @@ public:
                 !writeGroup(tournament.g2) || !writeGroup(tournament.matrixGridTuned) ||
                 !writeGroup(tournament.sentimentGridTuned) ||
                 !writeGroup(tournament.noLongEntries) ||
-                !writeGroup(tournament.noShortEntries)) {
+                !writeGroup(tournament.noShortEntries) ||
+                !writeGroup(tournament.pullbackOnly) ||
+                !writeGroup(tournament.breakoutOnly) ||
+                !writeGroup(tournament.combinedOnly) ||
+                !writeGroup(tournament.longPullbackShortBreakout) ||
+                !writeGroup(tournament.longBreakoutShortPullback)) {
                 std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
                 return 31;
             }
@@ -810,6 +830,11 @@ public:
             printGroup(tournament.sentimentGridTuned);
             printGroup(tournament.noLongEntries);
             printGroup(tournament.noShortEntries);
+            printGroup(tournament.pullbackOnly);
+            printGroup(tournament.breakoutOnly);
+            printGroup(tournament.combinedOnly);
+            printGroup(tournament.longPullbackShortBreakout);
+            printGroup(tournament.longBreakoutShortPullback);
             std::cout << "trade_ledgers: " << directory
                       << "/G0_no_matrix_trades.csv, "
                       << directory << "/G1_matrix_trades.csv, "
@@ -817,7 +842,12 @@ public:
                       << directory << "/G4_matrix_grid_tuned_trades.csv, "
                       << directory << "/G5_matrix_sentiment_grid_tuned_trades.csv, "
                       << directory << "/G6_matrix_no_longs_trades.csv, "
-                      << directory << "/G7_matrix_no_shorts_trades.csv\n";
+                      << directory << "/G7_matrix_no_shorts_trades.csv, "
+                      << directory << "/G8_matrix_pullback_only_trades.csv, "
+                      << directory << "/G9_matrix_breakout_only_trades.csv, "
+                      << directory << "/G10_matrix_combined_only_trades.csv, "
+                      << directory << "/G11_long_pullback_short_breakout_trades.csv, "
+                      << directory << "/G12_long_breakout_short_pullback_trades.csv\n";
             return 0;
         }
 

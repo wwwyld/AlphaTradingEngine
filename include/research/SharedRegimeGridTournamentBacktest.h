@@ -80,6 +80,11 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup sentimentGridTuned;
     SharedRegimeGridTournamentGroup noLongEntries;
     SharedRegimeGridTournamentGroup noShortEntries;
+    SharedRegimeGridTournamentGroup pullbackOnly;
+    SharedRegimeGridTournamentGroup breakoutOnly;
+    SharedRegimeGridTournamentGroup combinedOnly;
+    SharedRegimeGridTournamentGroup longPullbackShortBreakout;
+    SharedRegimeGridTournamentGroup longBreakoutShortPullback;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -404,7 +409,43 @@ public:
         const auto g0Signals = generate(false, false);
         const auto g1Signals = generate(true, false);
         const auto g2Signals = generate(true, true);
-        if (!g0Signals.valid || !g1Signals.valid || !g2Signals.valid)
+        auto generateEntryMode = [&](TrendEntryMode mode) {
+            auto strategy = config.base.strategy;
+            strategy.useDecisionMatrix = true;
+            strategy.signalsOnly = true;
+            strategy.tradeStartTimeMs = 0;
+            strategy.forceTrendEntryModeOverride = true;
+            strategy.trend.entryMode = mode;
+            strategy.sentimentSeries.clear();
+            return RegimeStrategyBacktest{}.run(
+                m15Prefix, h1Prefix, h4Prefix, fundingOos, strategy);
+        };
+        const auto pullbackSignals = generateEntryMode(TrendEntryMode::PullbackOnly);
+        const auto breakoutSignals = generateEntryMode(TrendEntryMode::BreakoutOnly);
+        const auto combinedSignals = generateEntryMode(TrendEntryMode::Combined);
+        auto generateDirectionalEntryModes = [&](TrendEntryMode longMode,
+                                                  TrendEntryMode shortMode) {
+            auto strategy = config.base.strategy;
+            strategy.useDecisionMatrix = true;
+            strategy.signalsOnly = true;
+            strategy.tradeStartTimeMs = 0;
+            strategy.forceTrendEntryModeByDirection = true;
+            strategy.longTrendEntryMode = longMode;
+            strategy.shortTrendEntryMode = shortMode;
+            strategy.sentimentSeries.clear();
+            return RegimeStrategyBacktest{}.run(
+                m15Prefix, h1Prefix, h4Prefix, fundingOos, strategy);
+        };
+        const auto longPullbackShortBreakoutSignals =
+            generateDirectionalEntryModes(TrendEntryMode::PullbackOnly,
+                                          TrendEntryMode::BreakoutOnly);
+        const auto longBreakoutShortPullbackSignals =
+            generateDirectionalEntryModes(TrendEntryMode::BreakoutOnly,
+                                          TrendEntryMode::PullbackOnly);
+        if (!g0Signals.valid || !g1Signals.valid || !g2Signals.valid ||
+            !pullbackSignals.valid || !breakoutSignals.valid || !combinedSignals.valid ||
+            !longPullbackShortBreakoutSignals.valid ||
+            !longBreakoutShortPullbackSignals.valid)
             return fail("one_or_more_group_signal_generators_failed");
         auto executionConfig = config.base;
         executionConfig.estimatedGridFundingCostRate = out.estimatedGridFundingCostRate;
@@ -543,9 +584,39 @@ public:
             m15Prefix, h1Prefix, fundingOos, noShortSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig);
+        // G8-G10 hold the matrix regime stream and allowEntry/risk gates constant,
+        // but force one entry mode for every eligible trend-regime bar. Long and
+        // short signals remain enabled in all three groups.
+        out.pullbackOnly = runGroup("G8_matrix_pullback_only", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, pullbackSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            executionConfig);
+        out.breakoutOnly = runGroup("G9_matrix_breakout_only", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            executionConfig);
+        out.combinedOnly = runGroup("G10_matrix_combined_only", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, combinedSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            executionConfig);
+        // G11/G12 keep both directions enabled but allow separate entry modes
+        // for uptrend longs and downtrend shorts.
+        out.longPullbackShortBreakout = runGroup(
+            "G11_long_pullback_short_breakout", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, longPullbackShortBreakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            executionConfig);
+        out.longBreakoutShortPullback = runGroup(
+            "G12_long_breakout_short_pullback", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, longBreakoutShortPullbackSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            executionConfig);
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
-            !out.noLongEntries.valid || !out.noShortEntries.valid) {
+            !out.noLongEntries.valid || !out.noShortEntries.valid ||
+            !out.pullbackOnly.valid || !out.breakoutOnly.valid || !out.combinedOnly.valid ||
+            !out.longPullbackShortBreakout.valid ||
+            !out.longBreakoutShortPullback.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -559,6 +630,16 @@ public:
                 out.error += ";G6=" + out.noLongEntries.error;
             if (!out.noShortEntries.valid)
                 out.error += ";G7=" + out.noShortEntries.error;
+            if (!out.pullbackOnly.valid)
+                out.error += ";G8=" + out.pullbackOnly.error;
+            if (!out.breakoutOnly.valid)
+                out.error += ";G9=" + out.breakoutOnly.error;
+            if (!out.combinedOnly.valid)
+                out.error += ";G10=" + out.combinedOnly.error;
+            if (!out.longPullbackShortBreakout.valid)
+                out.error += ";G11=" + out.longPullbackShortBreakout.error;
+            if (!out.longBreakoutShortPullback.valid)
+                out.error += ";G12=" + out.longBreakoutShortPullback.error;
             return out;
         }
 

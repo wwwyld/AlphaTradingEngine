@@ -1,0 +1,72 @@
+# Trend entry-mode tournament (G8-G10)
+
+## Purpose
+
+## Funding timestamp granularity
+
+Binance funding settlement timestamps in the normalized archive can be a few
+milliseconds after the corresponding 1m candle open (the current archive has
+3,288 events, with 1,177 timestamps not exactly divisible by 60,000 ms; the
+largest offset is 26 ms). The minute-resolution simulator requires event times
+to match a 1m candle open exactly. The offline loader therefore maps each
+settlement timestamp to the containing 1m candle open, and rejects the row
+unless the recorded mark-price source timestamp equals that candle open.
+Funding is applied at that minute's opening processing point, before new entries
+on that minute. This is an explicit 1m-resolution approximation, not tick-level
+settlement timing.
+
+## Validation execution
+
+The offline matrix workflow is gated by the `[run-matrix-backtest]` commit-message marker. A skipped workflow is not a passing backtest. Any change affecting experiment behavior or trade-ledger diagnostics must be followed by a marked push so the complete local-history build, sentiment preparation, and walk-forward matrix run execute against that exact commit.
+
+
+Identify whether trend losses are primarily associated with pullback entries, breakout entries, or the combined condition. This is a controlled offline experiment, not a production strategy change.
+
+## Groups
+
+- G8: force PullbackOnly for every eligible trend-regime bar.
+- G9: force BreakoutOnly for every eligible trend-regime bar.
+- G10: force Combined for every eligible trend-regime bar.
+
+All three groups retain both long and short directions. They share the same causal regime stream, decision-matrix `allowEntry` gate and risk multiplier, minute execution data, grid configuration, initial equity (10,000 USDT), max risk fraction (1%), max gross leverage (1x), taker fee (0.05%), slippage assumption (2 bps), and funding events.
+
+The override bypasses only the decision matrix's choice between TrendPullback and TrendBreakout. It does not disable the decision matrix's `allowEntry` gate or alter regime classification.
+
+## Outputs
+
+Each group exports a trade ledger and a fold ledger, plus summary metrics: final equity, net return, maximum drawdown, trade count, win rate, profit factor, fees, slippage, funding, and trend/grid trade counts.
+
+Trade ledgers retain side and exit reason so long/short and stop/target/handoff attribution can be calculated independently.
+
+## Interpretation rules
+
+1. Compare net return, drawdown, profit factor, and fold consistency together; do not select by training PnL.
+2. Treat G8-G10 as a shared-account portfolio comparison. Different signal counts alter margin use and compounding, so also compare trade-level metrics by side.
+3. Do not interpret direction ablations as deployable strategies. Both directions remain enabled in G8-G10.
+4. Slippage is reported as execution cost and is already reflected in fill prices/gross PnL; never subtract it a second time.
+5. No live order submission is enabled by this experiment. PR #23 and PR #24 are not modified.
+6. This tournament does not yet prove correct position sizing versus actual stop distance; that is a separate follow-up audit.
+
+## Decision gate
+
+No entry mode becomes the new default solely because it wins this single historical window. Require positive net expectancy after costs, acceptable drawdown, stability across OOS folds and both market directions, and a separate stop-distance/position-risk audit before proposing a production change.
+
+## Direction-specific follow-up (G11-G12)
+
+The first tournament showed material direction asymmetry: breakout-only produced a positive short trend sleeve but a negative long trend sleeve. The follow-up keeps both directions active while changing only the entry-mode assignment by direction:
+
+- G11: long = PullbackOnly; short = BreakoutOnly.
+- G12: long = BreakoutOnly; short = PullbackOnly.
+
+Both groups retain the same matrix allowEntry/risk gates, regime stream, execution model, grid, fees, slippage, funding and risk limits. This is a diagnostic comparison, not permission to disable either direction or deploy a strategy based on one historical window. Both variants are evaluated by the same offline workflow.
+
+## Execution-quality diagnostics
+
+The shared execution trade ledger now exports:
+- initial stop price and initial modeled risk in USDT (including stop-fill slippage and round-trip taker-fee allowance used by entry sizing);
+- MAE/MFE in price units and in R multiples of the entry-to-stop distance;
+- stop-gap loss in USDT, measured from the theoretical stop to the raw market exit price before execution slippage; execution slippage remains a separate ledger field.
+
+MAE/MFE are calculated from 1-minute candle highs/lows. For the entry minute, the candle range may include price movement before the actual fill; treat these two metrics as bar-level estimates, not tick-accurate path reconstruction. Stop-gap loss is zero for non-stop exits and excludes execution slippage, which is separately recorded and already reflected in realized PnL.
+
+A deterministic execution regression test covers a 20-unit long with a 97 stop from a 100 fill: modeled initial risk is 60 USDT, and a gap exit at 95 records 40 USDT of stop-gap loss separately from the realized trade PnL.
