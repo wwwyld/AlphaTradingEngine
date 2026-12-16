@@ -133,6 +133,8 @@ jobs:
             data/historical/binance_um/BTCUSDT/G2_matrix_plus_sentiment_folds.csv
             data/historical/binance_um/BTCUSDT/G3_grid_only_trades.csv
             data/historical/binance_um/BTCUSDT/G3_grid_only_folds.csv
+            data/historical/binance_um/BTCUSDT/G3_grid_only_trades.csv
+            data/historical/binance_um/BTCUSDT/G3_grid_only_folds.csv
             data/historical/binance_um/BTCUSDT/daily_sentiment_factors.csv
           if-no-files-found: warn
           retention-days: 30
