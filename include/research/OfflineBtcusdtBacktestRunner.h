@@ -928,7 +928,8 @@ public:
             return 49;
         }
 
-        // Conditional experiment: only defer the Downtrend -> Range exit when
+        // Conditional experiment (offline WFO trigger: [run-matrix-backtest]):
+        // only defer the Downtrend -> Range exit when
         // the same closed-H1 snapshot still has directional efficiency >= 0.25.
         // 0.25 is the classifier's existing rangeEfficiencyMax boundary; it is
         // fixed ex ante and does not use OOS trade outcomes for tuning.
