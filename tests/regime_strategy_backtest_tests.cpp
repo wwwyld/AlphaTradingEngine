@@ -103,6 +103,41 @@ int main() {
         return 1;
     }
 
+    if (result.transitionEvents.empty()) {
+        std::cerr << "transition diagnostic events must be populated\\n";
+        return 14;
+    }
+    for (const auto& event : result.transitionEvents) {
+        const auto h1Features = indexedClassifier.extractAt(
+            h1, event.h1Bar, &cachedH1);
+        std::size_t h4Last = 0;
+        while (h4Last + 1 < h4.candles.size() &&
+               h4.candles[h4Last + 1].closeTimeMs <= event.closeTimeMs)
+            ++h4Last;
+        const auto h4Features = indexedClassifier.extractAt(
+            h4, h4Last, &cachedH4);
+        const auto adjusted = indexedClassifier.scoreAt(
+            h1, event.h1Bar, h4, h4Last, &cachedH1, &cachedH4);
+        const auto rawH1 = indexedClassifier.score(h1Features);
+        const auto rawH4 = indexedClassifier.score(h4Features);
+        if (!h1Features.valid || !h4Features.valid ||
+            std::abs(event.uptrendScore - adjusted.score(market::Regime::Uptrend)) > 1e-12 ||
+            std::abs(event.downtrendScore - adjusted.score(market::Regime::Downtrend)) > 1e-12 ||
+            std::abs(event.rangeScore - adjusted.score(market::Regime::Range)) > 1e-12 ||
+            std::abs(event.h1UptrendScore - rawH1.score(market::Regime::Uptrend)) > 1e-12 ||
+            std::abs(event.h1DowntrendScore - rawH1.score(market::Regime::Downtrend)) > 1e-12 ||
+            std::abs(event.h1RangeScore - rawH1.score(market::Regime::Range)) > 1e-12 ||
+            std::abs(event.h4UptrendScore - rawH4.score(market::Regime::Uptrend)) > 1e-12 ||
+            std::abs(event.h4DowntrendScore - rawH4.score(market::Regime::Downtrend)) > 1e-12 ||
+            std::abs(event.h4RangeScore - rawH4.score(market::Regime::Range)) > 1e-12 ||
+            event.h4Context != rawH4.strongest() ||
+            std::abs(event.emaLongSlope - h1Features.emaLongSlope) > 1e-12 ||
+            std::abs(event.rangeEfficiency - h1Features.rangeEfficiency) > 1e-12) {
+            std::cerr << "transition diagnostic snapshot differs from closed-candle classifier inputs\\n";
+            return 15;
+        }
+    }
+
     auto baselineConfig = config;
     baselineConfig.useDecisionMatrix = false;
     const auto baseline = research::RegimeStrategyBacktest{}.run(
