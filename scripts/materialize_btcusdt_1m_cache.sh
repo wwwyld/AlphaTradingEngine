@@ -125,6 +125,7 @@ awk -F, '
   END {
     print "observed_at_ms,momentum_30d,momentum_90d,drawdown_30d,downside_vol_30d,taker_buy_ratio,funding_rate_mean,funding_events"
     for (i = 1; i <= n; ++i) {
+      if (i <= 90) continue
       d = day[i]
       if (fundingCount[d] <= 0 || volume[i] <= 0) continue
       momentum30 = i > 30 ? closePrice[i] / closePrice[i-30] - 1.0 : 0.0
@@ -133,7 +134,7 @@ awk -F, '
       downsideSum = 0.0
       downsideSq = 0.0
       downsideN = 0
-      if (i >= 30) {
+      {
         for (j = i-29; j <= i; ++j) {
           if (highPrice[j] > high30) high30 = highPrice[j]
           dailyReturn = closePrice[j] / closePrice[j-1] - 1.0
