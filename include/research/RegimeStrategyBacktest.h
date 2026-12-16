@@ -152,6 +152,7 @@ public:
                     pullbackSignals[i] = BacktestSignal{};
                     breakoutSignals[i] = BacktestSignal{};
                     baselineSignals[i] = BacktestSignal{};
+                    confirmedRetestSignals[i] = BacktestSignal{};
                     rangeSignals[i] = BacktestSignal{};
                 }
             }
