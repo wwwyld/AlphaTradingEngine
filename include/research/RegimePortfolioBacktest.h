@@ -33,6 +33,10 @@ struct RegimeBacktestConfig {
     // Every other valid-to-valid transition retains immediate exit unless
     // the generic research delay above is explicitly enabled.
     std::size_t downtrendToRangeExitDelayBars = 0;
+    // Optional conditional gate: when non-negative, apply the targeted delay
+    // only if the closed-H1 decision snapshot has rangeEfficiency >= threshold.
+    // Negative preserves the historical unconditional targeted-delay behavior.
+    double downtrendToRangeDelayMinEfficiency = -1.0;
 };
 
 enum class BacktestSetup { Unknown, TrendCombined, TrendPullback, TrendBreakout, RangeMeanReversion };
@@ -264,7 +268,15 @@ public:
                 if (position.regime == market::Regime::Downtrend &&
                     regimes[i - 1] == market::Regime::Range &&
                     config.downtrendToRangeExitDelayBars > 0) {
-                    delayBars = config.downtrendToRangeExitDelayBars;
+                    const bool efficiencyGateDisabled =
+                        config.downtrendToRangeDelayMinEfficiency < 0.0;
+                    const bool efficiencyGatePassed =
+                        !decisionSnapshots.empty() &&
+                        decisionSnapshots[i - 1].available &&
+                        decisionSnapshots[i - 1].rangeEfficiency >=
+                            config.downtrendToRangeDelayMinEfficiency;
+                    if (efficiencyGateDisabled || efficiencyGatePassed)
+                        delayBars = config.downtrendToRangeExitDelayBars;
                 }
                 if (delayBars == 0) {
                     closePosition(i, bar.open, "regime_transition", false, false);
