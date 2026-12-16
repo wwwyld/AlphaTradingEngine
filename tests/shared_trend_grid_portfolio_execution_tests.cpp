@@ -62,6 +62,23 @@ int main() {
         trendIt->exitReason != "trend_regime_handoff" ||
         result.regimeUnwinds != 2 || result.ledger.empty()) return 2;
 
+    // The standalone trend backtest allows only one live trend position.
+    // A second same-regime signal must be rejected rather than pyramided.
+    std::vector<research::SharedPortfolioEntryOrder> overlappingTrend{
+        {21, 0, research::SharedPortfolioSleeve::Trend,
+         research::SharedPortfolioSide::Long,
+         research::SharedPortfolioOrderKind::MarketAtOpen, 1.0, 0.0, 97.0, 110.0, false},
+        {22, 1, research::SharedPortfolioSleeve::Trend,
+         research::SharedPortfolioSide::Long,
+         research::SharedPortfolioOrderKind::MarketAtOpen, 1.0, 0.0, 97.0, 110.0, false}
+    };
+    const auto singleTrend = research::SharedTrendGridPortfolioExecution{}.run(
+        bars(), overlappingTrend,
+        {{0, market::Regime::Uptrend}, {1, market::Regime::Uptrend}}, {}, cfg);
+    if (!singleTrend.valid || singleTrend.acceptedEntries != 1 ||
+        singleTrend.rejectedEntries != 1 || singleTrend.trades.size() != 1 ||
+        singleTrend.ledger.empty()) return 7;
+
     // A range-only resting limit is cancelled on the first non-Range regime.
     std::vector<research::SharedPortfolioEntryOrder> pending{
         {9, 0, research::SharedPortfolioSleeve::DynamicGrid,
