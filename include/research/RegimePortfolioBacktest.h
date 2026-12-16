@@ -150,7 +150,9 @@ public:
             config.maxLeverage <= 0.0 || !std::isfinite(config.takerFeeRate) ||
             config.takerFeeRate < 0.0 || config.takerFeeRate > 0.1 ||
             !std::isfinite(config.slippageBps) || config.slippageBps < 0.0 ||
-            config.slippageBps >= 10000.0) return out;
+            config.slippageBps >= 10000.0 ||
+            !std::isfinite(config.downtrendToRangeDelayMinEfficiency) ||
+            config.downtrendToRangeDelayMinEfficiency > 1.0) return out;
 
         for (std::size_t i = 0; i < fundingEvents.size(); ++i) {
             const auto& event = fundingEvents[i];
