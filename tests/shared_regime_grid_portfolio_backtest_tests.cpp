@@ -29,6 +29,55 @@ int main() {
         rejected.error != "invalid_or_mismatched_shared_regime_grid_input")
         return 1;
 
+    // Full causal pipeline smoke test with flat, valid multi-timeframe data.
+    market::KlineSeries minuteFull;
+    minuteFull.symbol = "BTCUSDT";
+    minuteFull.interval = "1m";
+    for (int i = 0; i < 4500; ++i) {
+        const auto open = static_cast<std::int64_t>(i) * 60000;
+        minuteFull.candles.push_back(
+            {open, open + 59999, 100.0, 100.0, 100.0, 100.0, 1.0});
+    }
+
+    market::KlineSeries m15Full;
+    m15Full.symbol = "BTCUSDT";
+    m15Full.interval = "15m";
+    for (int i = 0; i < 300; ++i) {
+        const auto open = static_cast<std::int64_t>(i) * 900000;
+        m15Full.candles.push_back(
+            {open, open + 899999, 100.0, 100.0, 100.0, 100.0, 15.0});
+    }
+
+    market::KlineSeries h1Full;
+    h1Full.symbol = "BTCUSDT";
+    h1Full.interval = "1h";
+    for (int i = 0; i < 75; ++i) {
+        const auto open = static_cast<std::int64_t>(i) * 3600000;
+        h1Full.candles.push_back(
+            {open, open + 3599999, 100.0, 100.0, 100.0, 100.0, 60.0});
+    }
+
+    market::KlineSeries h4Full;
+    h4Full.symbol = "BTCUSDT";
+    h4Full.interval = "4h";
+    for (int i = 0; i < 18; ++i) {
+        const auto open = static_cast<std::int64_t>(i) * 14400000;
+        h4Full.candles.push_back(
+            {open, open + 14399999, 100.0, 100.0, 100.0, 100.0, 240.0});
+    }
+
+    research::SharedRegimeGridPortfolioBacktestConfig pipelineConfig;
+    pipelineConfig.execution.initialEquity = 10000.0;
+    pipelineConfig.execution.maxRiskFraction = 0.01;
+    pipelineConfig.execution.maxGrossLeverage = 1.0;
+    const auto pipeline = research::SharedRegimeGridPortfolioBacktest{}.run(
+        minuteFull, m15Full, h1Full, h4Full, {}, pipelineConfig);
+    if (!pipeline.valid || !pipeline.strategy.valid ||
+        !pipeline.portfolio.valid || !pipeline.portfolio.execution.valid ||
+        pipeline.portfolio.execution.initialEquity != 10000.0 ||
+        pipeline.portfolio.execution.finalEquity != 10000.0)
+        return 2;
+
     std::cout << "shared regime-grid portfolio backtest tests passed\\n";
     return 0;
 }
