@@ -79,7 +79,7 @@ Every close must reconcile: `netPnl = grossPnl - entryFee - exitFee + signedFund
 
 ## Sentiment input
 
-The G2 input is an internally calculated sentiment proxy, not a claim to reproduce Binance's published Fear & Greed index. Daily factors are momentum (30d/90d), drawdown from the trailing 30d high, downside volatility, taker-buy base-volume ratio and mean funding rate. Each factor is converted to a historical percentile using only prior daily observations. The composite weights are 25% momentum, 25% drawdown, 20% downside volatility, 15% taker-buy pressure and 15% funding. A daily observation is usable only after its UTC day has closed and the minimum 90-observation history is available.
+The G2 input is an internally calculated sentiment proxy, not a claim to reproduce Binance's published Fear & Greed index. Daily factors are momentum (30d/90d), drawdown from the trailing 30d high, downside volatility, taker-buy base-volume ratio and mean funding rate. Each factor is converted to a historical percentile using only prior daily observations; drawdown and downside-volatility percentiles are inverted so higher stress lowers the sentiment score. The composite weights are 25% momentum, 25% drawdown, 20% downside volatility, 15% taker-buy pressure and 15% funding. A daily observation is usable only after its UTC day has closed and the minimum 90-observation history is available.
 
 ## Paired experiments and out-of-sample tournament
 
