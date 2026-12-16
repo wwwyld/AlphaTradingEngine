@@ -19,3 +19,6 @@ binance_trader
 # object files
 *.o
 *.out
+
+# Generated 1m execution cache (raw ZIP archives remain versioned)
+data/historical/binance_um/BTCUSDT/BTCUSDT_1m.csv
