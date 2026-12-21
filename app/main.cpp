@@ -5,6 +5,7 @@
 #include "exchange/KlineCsvCache.h"
 #include "research/RegimeStrategyBacktest.h"
 #include "research/OfflineBtcusdtBacktestRunner.h"
+#include "research/CalendarBacktestRunner.h"
 #include "utils/Logger.h"
 #include "utils/SimpleJson.h"
 
@@ -194,6 +195,8 @@ int main(int argc, char** argv)
     bool diagnose = false;
     bool historicalBacktest = false;
     bool sharedTournamentOnly = false;
+    bool calendarBacktest = false;
+    std::string reportDirectory = "reports/calendar-mwd";
     std::int64_t startTimeMs = -1;
     std::int64_t endTimeMs = 0;
 
@@ -201,6 +204,8 @@ int main(int argc, char** argv)
         const std::string arg = argv[i];
         if (arg == "--diagnose") diagnose = true;
         else if (arg == "--backtest-btcusdt") historicalBacktest = true;
+        else if (arg == "--calendar-mwd-backtest") calendarBacktest = true;
+        else if (arg.rfind("--report-dir=", 0) == 0) reportDirectory = arg.substr(13);
         else if (arg == "--shared-portfolio-tournament") {
             historicalBacktest = true;
             sharedTournamentOnly = true;
@@ -235,6 +240,10 @@ int main(int argc, char** argv)
             std::cerr << "unknown argument: " << arg << "\n";
             return 2;
         }
+    }
+
+    if (calendarBacktest) {
+        return research::CalendarBacktestRunner::run(cacheDirectory, reportDirectory);
     }
 
     if (historicalBacktest) {
