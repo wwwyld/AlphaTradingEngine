@@ -89,6 +89,7 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup g11Rr2HoldUntilBarrier;
     SharedRegimeGridTournamentGroup g11Min2RBeforeHandoff;
     SharedRegimeGridTournamentGroup g11LongOnlyMin2RBeforeHandoff;
+    SharedRegimeGridTournamentGroup g16RangeDetectOnly;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -655,6 +656,16 @@ public:
             m15Prefix, h1Prefix, fundingOos, longPullbackShortBreakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             g11LongOnlyMin2RExecutionConfig);
+
+        // G17 preserves G16 regime classification and trend execution, but the
+        // range grid is observation-only: no grid plans or long/short grid orders.
+        auto g16RangeDetectOnlyConfig = g11LongOnlyMin2RExecutionConfig;
+        g16RangeDetectOnlyConfig.gridExecutionEnabled = false;
+        out.g16RangeDetectOnly = runGroup(
+            "G17_G16_range_detect_only_no_grid_orders", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, longPullbackShortBreakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            g16RangeDetectOnlyConfig);
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
@@ -664,7 +675,8 @@ public:
             !out.confirmedBreakoutPullback.valid ||
             !out.g11Rr2HoldUntilBarrier.valid ||
             !out.g11Min2RBeforeHandoff.valid ||
-            !out.g11LongOnlyMin2RBeforeHandoff.valid) {
+            !out.g11LongOnlyMin2RBeforeHandoff.valid ||
+            !out.g16RangeDetectOnly.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -696,6 +708,8 @@ public:
                 out.error += ";G15=" + out.g11Min2RBeforeHandoff.error;
             if (!out.g11LongOnlyMin2RBeforeHandoff.valid)
                 out.error += ";G16=" + out.g11LongOnlyMin2RBeforeHandoff.error;
+            if (!out.g16RangeDetectOnly.valid)
+                out.error += ";G17=" + out.g16RangeDetectOnly.error;
             return out;
         }
 
