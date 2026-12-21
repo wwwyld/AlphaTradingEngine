@@ -54,6 +54,12 @@ int main() {
     assert(aligned[1].weekly == research::ClosedTimeframeIndices::unavailable);
     assert(aligned[2].weekly == research::ClosedTimeframeIndices::unavailable);
 
+    auto unorderedCloses = daily;
+    unorderedCloses.candles[1].closeTimeMs = unorderedCloses.candles[0].closeTimeMs - 1;
+    assert(!research::buildMonthlyWeeklyDailyAlignment(
+        monthly, weekly, unorderedCloses, execution, aligned, &error));
+    assert(aligned.empty());
+
     auto wrong = daily;
     wrong.interval = "15m";
     assert(!research::buildMonthlyWeeklyDailyAlignment(
