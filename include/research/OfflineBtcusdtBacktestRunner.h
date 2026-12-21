@@ -878,7 +878,8 @@ public:
                       << directory << "/G13_confirmed_breakout_pullback_trades.csv, "
                       << directory << "/G14_G11_RR2_hold_until_barrier_trades.csv, "
                       << directory << "/G15_G11_min_2R_before_handoff_trades.csv, "
-                      << directory << "/G16_G11_long_only_min_2R_handoff_trades.csv\\n";
+                      << directory << "/G16_G11_long_only_min_2R_handoff_trades.csv, "
+                      << directory << "/G17_G16_range_detect_only_no_grid_orders_trades.csv\\n";
             return 0;
         }
 
