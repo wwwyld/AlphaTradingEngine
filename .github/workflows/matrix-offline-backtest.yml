@@ -37,7 +37,7 @@ jobs:
       - name: Run calendar timeframe and shared portfolio tests
         run: |
           set -euo pipefail
-          ctest --test-dir build --output-on-failure -R 'timeframe_alignment_tests|calendar_regime_classifier_tests|calendar_trend_pullback_strategy_tests|shared_calendar_regime_portfolio_backtest_tests'
+          ctest --test-dir build --output-on-failure -R 'market_regime_tests|timeframe_alignment_tests|calendar_regime_classifier_tests|calendar_trend_pullback_strategy_tests|shared_calendar_regime_portfolio_backtest_tests'
 
       - name: Build local 1m and derived kline caches from committed archives
         run: |
