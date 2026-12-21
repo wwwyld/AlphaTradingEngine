@@ -40,6 +40,9 @@ jobs:
           python3 scripts/prepare_btcusdt_history.py
           test -s data/historical/binance_um/BTCUSDT/BTCUSDT_1m.csv
           test -s data/historical/binance_um/BTCUSDT/funding_events.csv
+          test -s data/historical/binance_um/BTCUSDT/BTCUSDT_1w.csv
+          test -s data/historical/binance_um/BTCUSDT/BTCUSDT_1M.csv
+          python3 -c 'import json; m=json.load(open("data/historical/binance_um/BTCUSDT/derived-manifest.json")); assert "1w" in m["derived_files"] and "1M" in m["derived_files"]; assert m["calendar_policy"]["timezone"] == "UTC"'
 
       - name: Generate historical BTC sentiment factors
         run: |
