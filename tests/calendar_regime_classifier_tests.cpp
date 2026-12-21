@@ -131,6 +131,8 @@ int testIndependentRangeDiagnostics() {
     if (trendFeatures.directionalFlipRatio != 0.0) return 3;
     if (!(rangeFeatures.rangeWidthAtr > 0.0) ||
         !std::isfinite(rangeFeatures.rangeWidthAtr)) return 4;
+    if (!(rangeFeatures.atrSwingReversals >= 5.0)) return 5;
+    if (trendFeatures.atrSwingReversals != 0.0) return 6;
     return 0;
 }
 
