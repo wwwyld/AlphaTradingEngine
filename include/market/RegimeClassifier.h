@@ -19,6 +19,8 @@ struct RegimeFeatures {
     double adxProxy = 0.0;
     double atrPercent = 0.0;
     double rangeEfficiency = 0.0;
+    double rangeWidthAtr = 0.0;
+    double directionalFlipRatio = 0.0;
     double structureDirection = 0.0;
     bool valid = false;
 };
@@ -155,11 +157,29 @@ public:
         for (std::size_t i = lookbackStart + 1; i <= last; ++i)
             path += std::abs(series.candles[i].close - series.candles[i - 1].close);
         f.rangeEfficiency = path > 0.0 ? netMove / path : 0.0;
+        f.rangeWidthAtr = atr > 0.0 ? (highest - lowest) / atr : 0.0;
+        int previousDirection = 0;
+        std::size_t directionObservations = 0;
+        std::size_t directionFlips = 0;
+        for (std::size_t i = lookbackStart + 1; i <= last; ++i) {
+            const double change = series.candles[i].close - series.candles[i - 1].close;
+            const int direction = change > 0.0 ? 1 : (change < 0.0 ? -1 : 0);
+            if (direction == 0) continue;
+            if (previousDirection != 0) {
+                ++directionObservations;
+                if (direction != previousDirection) ++directionFlips;
+            }
+            previousDirection = direction;
+        }
+        f.directionalFlipRatio = directionObservations > 0
+            ? static_cast<double>(directionFlips) / static_cast<double>(directionObservations)
+            : 0.0;
         f.structureDirection = series.candles[last].close >=
             series.candles[lookbackStart].close ? 1.0 : -1.0;
         f.valid = std::isfinite(f.atrPercent) && std::isfinite(f.emaLongSlope) &&
                   std::isfinite(f.emaLongSlopeAtr) && std::isfinite(f.emaSpreadAtr) &&
-                  highest >= lowest;
+                  std::isfinite(f.rangeWidthAtr) &&
+                  std::isfinite(f.directionalFlipRatio) && highest >= lowest;
         return f;
     }
 
