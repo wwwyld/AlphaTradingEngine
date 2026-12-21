@@ -14,6 +14,8 @@ struct RegimeFeatures {
     double emaLong = 0.0;
     double emaLongSlope = 0.0;
     double emaSpread = 0.0;
+    double emaLongSlopeAtr = 0.0;
+    double emaSpreadAtr = 0.0;
     double adxProxy = 0.0;
     double atrPercent = 0.0;
     double rangeEfficiency = 0.0;
@@ -130,6 +132,13 @@ public:
         }
         const double atr = trSum / static_cast<double>(config_.atrPeriod);
         f.atrPercent = atr / series.candles[last].close;
+        // Diagnostic volatility normalization only. Long EMA slope spans the
+        // same 10-bar interval used by emaLongSlope; sqrt(10) is a first-pass
+        // diffusion scale. EMA spread is normalized by one-bar ATR%.
+        const double atrScale = f.atrPercent;
+        f.emaLongSlopeAtr = atrScale > 0.0
+            ? f.emaLongSlope / (atrScale * std::sqrt(10.0)) : 0.0;
+        f.emaSpreadAtr = atrScale > 0.0 ? f.emaSpread / atrScale : 0.0;
         f.adxProxy = trSum > 0.0 ? std::min(1.0, directional / trSum) : 0.0;
 
         const std::size_t lookbackStart = last + 1 > config_.structureLookback
@@ -149,6 +158,7 @@ public:
         f.structureDirection = series.candles[last].close >=
             series.candles[lookbackStart].close ? 1.0 : -1.0;
         f.valid = std::isfinite(f.atrPercent) && std::isfinite(f.emaLongSlope) &&
+                  std::isfinite(f.emaLongSlopeAtr) && std::isfinite(f.emaSpreadAtr) &&
                   highest >= lowest;
         return f;
     }
