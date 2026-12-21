@@ -20,6 +20,8 @@ struct SharedRegimeGridPortfolioBacktestConfig {
     // Estimated cumulative funding drag over a grid level's planned holding
     // period. Actual historical funding is still settled by the shared engine.
     double estimatedGridFundingCostRate = 0.001;
+    // False keeps the regime classifier active but suppresses all grid orders.
+    bool gridExecutionEnabled = true;
 };
 
 struct SharedRegimeGridPortfolioBacktestResult {
@@ -97,25 +99,27 @@ public:
                 downtrendSignals[i] = trendSignals[i];
         }
 
-        std::vector<RangeGridExecutionContext> timeline;
-        std::string error;
-        if (!buildRangeGridExecutionTimeline(
-                minuteBars, m15, h1, regimes15, timeline, &error))
-            return fail(error.c_str());
-
-        RangeGridCostModel costs;
-        costs.entryFeeRate = config.execution.takerFeeRate;
-        costs.exitFeeRate = config.execution.takerFeeRate;
-        costs.entrySlippageRate = config.execution.slippageBps / 10000.0;
-        costs.exitSlippageRate = config.execution.slippageBps / 10000.0;
-        costs.fundingCostRate = config.estimatedGridFundingCostRate;
-
         std::vector<RangeGridScheduledPlan> schedule;
-        DynamicRangeBoundsEstimator boundsEstimator(config.bounds);
-        if (!buildRangeGridPlanSchedule(
-                minuteBars, h1, timeline, boundsEstimator,
-                config.grid, costs, schedule, &error))
-            return fail(error.c_str());
+        std::string error;
+        if (config.gridExecutionEnabled) {
+            std::vector<RangeGridExecutionContext> timeline;
+            if (!buildRangeGridExecutionTimeline(
+                    minuteBars, m15, h1, regimes15, timeline, &error))
+                return fail(error.c_str());
+
+            RangeGridCostModel costs;
+            costs.entryFeeRate = config.execution.takerFeeRate;
+            costs.exitFeeRate = config.execution.takerFeeRate;
+            costs.entrySlippageRate = config.execution.slippageBps / 10000.0;
+            costs.exitSlippageRate = config.execution.slippageBps / 10000.0;
+            costs.fundingCostRate = config.estimatedGridFundingCostRate;
+
+            DynamicRangeBoundsEstimator boundsEstimator(config.bounds);
+            if (!buildRangeGridPlanSchedule(
+                    minuteBars, h1, timeline, boundsEstimator,
+                    config.grid, costs, schedule, &error))
+                return fail(error.c_str());
+        }
 
         out.gridPlanRevisions = schedule.size();
         for (const auto& revision : schedule) {
