@@ -25,3 +25,5 @@ G11's trend entries are acceptable, but trend positions are being closed prematu
 Compare G14 against baseline G11 using net PnL, return, max drawdown, profit factor, win rate, trade count, holding duration, fees, slippage, funding, MAE/MFE in R, and exit-reason distribution. Review the trade ledger and post-exit follow-through, not only aggregate return.
 
 G14 is research-only. It does not replace G11 or enable live trading.
+
+The execution unit test covers both long and short positions surviving a regime handoff before their 2R target is reached.
