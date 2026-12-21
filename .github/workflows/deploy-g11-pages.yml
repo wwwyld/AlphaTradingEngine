@@ -1,4 +1,4 @@
-name: Publish G11 Trade Viewer
+name: Publish G16 K-Line Trade Viewer
 
 on:
   workflow_dispatch:
@@ -24,20 +24,43 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Download the verified G8-G13 backtest artifact
+      - name: Download verified G16 backtest artifact
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 49922435673 --repo yuanlongdong/AlphaTradingEngine --name btcusdt-decision-matrix-offline-report --dir downloaded
-          test -s downloaded/trade-viewers/G11_long_pullback_short_breakout.html
-      - name: Prepare site
+          gh run download 50909875070 --repo yuanlongdong/AlphaTradingEngine --name btcusdt-decision-matrix-offline-report --dir downloaded
+          test -s downloaded/trade-viewers/G16_G11_long_only_min_2R_handoff.html
+      - name: Prepare G16 site and PnL-band sorting
         run: |
           mkdir -p public
-          cp downloaded/trade-viewers/G11_long_pullback_short_breakout.html public/index.html
+          cp downloaded/trade-viewers/G16_G11_long_only_min_2R_handoff.html public/index.html
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("public/index.html")
+          s = p.read_text(encoding="utf-8")
+          old = '<select id="result"><option value="">盈亏全部</option><option value="win">盈利</option><option value="loss">亏损</option></select>'
+          new = old + '<select id="pnlBand"><option value="">全部盈亏带</option><option value="b0">≤ -100 USDT</option><option value="b1">-100 ~ -50</option><option value="b2">-50 ~ -20</option><option value="b3">-20 ~ 0</option><option value="b4">0 ~ 20</option><option value="b5">20 ~ 50</option><option value="b6">50 ~ 100</option><option value="b7">≥ 100</option></select><select id="sort"><option value="band_desc">盈亏带：大赚 → 大亏</option><option value="band_asc">盈亏带：大亏 → 大赚</option><option value="pnl_desc">净盈亏：从高到低</option><option value="pnl_asc">净盈亏：从低到高</option><option value="time_desc">时间：最新优先</option></select>'
+          if old not in s: raise SystemExit("result filter anchor missing")
+          s = s.replace(old, new, 1)
+          s = s.replace('.positive{color:var(--green)}.negative{color:var(--red)}.meta{color:var(--muted);font-size:11px}', '.positive{color:var(--green)}.negative{color:var(--red)}.meta{color:var(--muted);font-size:11px}.bandtag{display:inline-block;border:1px solid #40536d;border-radius:4px;padding:0 4px;margin-right:5px;color:#b9c8dc;font-size:10px}')
+          old_fn = "function filtered(){const q=el('q').value.toLowerCase(),s=el('sleeve').value,d=el('side').value,r=el('result').value;return TRADES.filter(t=>(!q||(t.position_id+' '+t.group).toLowerCase().includes(q))&&(!s||t.sleeve===s)&&(!d||t.side===d)&&(!r||(r==='win'?t.net_pnl_usdt>0:t.net_pnl_usdt<=0)))}"
+          new_fn = """function pnlBand(v){if(v<=-100)return 0;if(v<=-50)return 1;if(v<=-20)return 2;if(v<0)return 3;if(v<20)return 4;if(v<50)return 5;if(v<100)return 6;return 7}
+          function pnlBandLabel(v){return ['≤ -100','-100~-50','-50~-20','-20~0','0~20','20~50','50~100','≥100'][pnlBand(v)]}
+          function filtered(){const q=el('q').value.toLowerCase(),s=el('sleeve').value,d=el('side').value,r=el('result').value,b=el('pnlBand').value,sort=el('sort').value;const rows=TRADES.filter(t=>(!q||(t.position_id+' '+t.group).toLowerCase().includes(q))&&(!s||t.sleeve===s)&&(!d||t.side===d)&&(!r||(r==='win'?t.net_pnl_usdt>0:t.net_pnl_usdt<=0))&&(!b||('b'+pnlBand(t.net_pnl_usdt)===b)));rows.sort((a,b)=>sort==='band_asc'?(pnlBand(a.net_pnl_usdt)-pnlBand(b.net_pnl_usdt))||(a.net_pnl_usdt-b.net_pnl_usdt):sort==='pnl_desc'?(b.net_pnl_usdt-a.net_pnl_usdt):sort==='pnl_asc'?(a.net_pnl_usdt-b.net_pnl_usdt):sort==='time_desc'?(b.entry_time_ms-a.entry_time_ms):(pnlBand(b.net_pnl_usdt)-pnlBand(a.net_pnl_usdt))||(b.net_pnl_usdt-a.net_pnl_usdt));return rows}"""
+          if old_fn not in s: raise SystemExit("filtered() anchor missing")
+          s = s.replace(old_fn, new_fn, 1)
+          old_render = "function render(){const rows=filtered();el('tradeList').innerHTML=rows.map(t=>'<div class=\"trade\" data-key=\"'+esc(t.position_id)+'|'+esc(t.group)+'\"><div><b>#'+esc(t.position_id)+' · '+esc(t.side.toUpperCase())+'</b><div class=\"meta\">'+esc(t.sleeve)+' · '+esc(t.group)+' · '+date(t.entry_time_ms)+'</div></div><b class=\"'+(t.net_pnl_usdt>=0?'positive':'negative')+'\">'+(t.net_pnl_usdt>=0?'+':'')+money(t.net_pnl_usdt)+'</b><div class=\"meta\">'+t.exit_reason+'</div><div class=\"meta\">'+date(t.exit_time_ms)+'</div></div>').join('')||'<div class=\"meta\" style=\"padding:20px\">没有符合条件的交割单</div>';"
+          new_render = "function render(){const rows=filtered();el('tradeList').innerHTML=rows.map(t=>'<div class=\"trade\" data-key=\"'+esc(t.position_id)+'|'+esc(t.group)+'\"><div><b>#'+esc(t.position_id)+' · '+esc(t.side.toUpperCase())+'</b><div class=\"meta\">'+esc(t.sleeve)+' · '+esc(t.group)+' · '+date(t.entry_time_ms)+'</div></div><b class=\"'+(t.net_pnl_usdt>=0?'positive':'negative')+'\">'+(t.net_pnl_usdt>=0?'+':'')+money(t.net_pnl_usdt)+'</b><div class=\"meta\"><span class=\"bandtag\">'+pnlBandLabel(t.net_pnl_usdt)+' USDT</span>'+t.exit_reason+'</div><div class=\"meta\">'+date(t.exit_time_ms)+'</div></div>').join('')||'<div class=\"meta\" style=\"padding:20px\">没有符合条件的交割单</div>';"
+          if old_render not in s: raise SystemExit("render() anchor missing")
+          s = s.replace(old_render, new_render, 1)
+          s = s.replace("['q','sleeve','side','result'].forEach(id=>el(id).addEventListener('input',render));", "['q','sleeve','side','result','pnlBand','sort'].forEach(id=>el(id).addEventListener('input',render));")
+          p.write_text(s, encoding="utf-8")
+          PY
+          test -s public/index.html
           cat > public/README.txt <<'EOF'
-          G11 historical BTCUSDT trade viewer.
-          Source: AlphaTradingEngine Actions run 49922435673.
-          This is a historical backtest visualization, not a live trading interface.
+          G16 BTCUSDT historical multi-timeframe K-line trade viewer.
+          Source: AlphaTradingEngine Actions run 50909875070.
+          Includes PnL-band filtering and sorting. Historical backtest only; not a live trading interface.
           EOF
       - name: Configure Pages
         uses: actions/configure-pages@v5
