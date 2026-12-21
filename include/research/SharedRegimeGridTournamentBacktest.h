@@ -86,6 +86,7 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup longPullbackShortBreakout;
     SharedRegimeGridTournamentGroup longBreakoutShortPullback;
     SharedRegimeGridTournamentGroup confirmedBreakoutPullback;
+    SharedRegimeGridTournamentGroup g11Rr2HoldUntilBarrier;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -619,13 +620,26 @@ public:
             m15Prefix, h1Prefix, fundingOos, confirmedBreakoutPullbackSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig);
+
+        // G14 is a controlled G11 exit-only ablation: reuse identical entry
+        // signals, rebuild the target at exactly 2R from actual fill/initial
+        // stop, and ignore regime handoffs until stop/target is reached.
+        auto g11Rr2ExecutionConfig = executionConfig;
+        g11Rr2ExecutionConfig.execution.trendTargetRiskReward = 2.0;
+        g11Rr2ExecutionConfig.execution.holdTrendUntilBarrier = true;
+        out.g11Rr2HoldUntilBarrier = runGroup(
+            "G14_G11_RR2_hold_until_barrier", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, longPullbackShortBreakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            g11Rr2ExecutionConfig);
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
             !out.pullbackOnly.valid || !out.breakoutOnly.valid || !out.combinedOnly.valid ||
             !out.longPullbackShortBreakout.valid ||
             !out.longBreakoutShortPullback.valid ||
-            !out.confirmedBreakoutPullback.valid) {
+            !out.confirmedBreakoutPullback.valid ||
+            !out.g11Rr2HoldUntilBarrier.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -651,6 +665,8 @@ public:
                 out.error += ";G12=" + out.longBreakoutShortPullback.error;
             if (!out.confirmedBreakoutPullback.valid)
                 out.error += ";G13=" + out.confirmedBreakoutPullback.error;
+            if (!out.g11Rr2HoldUntilBarrier.valid)
+                out.error += ";G14=" + out.g11Rr2HoldUntilBarrier.error;
             return out;
         }
 
