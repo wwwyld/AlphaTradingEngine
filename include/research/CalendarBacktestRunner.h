@@ -192,6 +192,69 @@ public:
             return 6;
         }
 
+        // Persist every causal daily decision so regime classification can be
+        // audited independently of the small number of executed trades.
+        {
+            std::ofstream decisions(reportPath("calendar_daily_decisions.csv"));
+            if (!decisions) {
+                std::cerr << "[FAIL] cannot write calendar decision diagnostics\\n";
+                return 6;
+            }
+            decisions << "daily_close_time_ms,monthly_index,weekly_index,daily_index,"
+                         "monthly_regime,weekly_regime,daily_regime,combined_regime,"
+                         "monthly_up,monthly_down,monthly_range,weekly_up,weekly_down,weekly_range,"
+                         "daily_up,daily_down,daily_range,combined_up,combined_down,combined_range,"
+                         "monthly_ema_long_slope,monthly_range_efficiency,monthly_adx_proxy,monthly_atr_percent,"
+                         "weekly_ema_long_slope,weekly_range_efficiency,weekly_adx_proxy,weekly_atr_percent,"
+                         "daily_ema_long_slope,daily_range_efficiency,daily_adx_proxy,daily_atr_percent\\n";
+            decisions << std::setprecision(12);
+            for (const auto& d : result.decisions) {
+                const auto indexText = [](std::size_t index) {
+                    return index == std::numeric_limits<std::size_t>::max()
+                        ? std::string("NA") : std::to_string(index);
+                };
+                const auto regimeText = [](const market::RegimeScores& scores, bool valid) {
+                    return valid ? std::string(market::toString(scores.strongest()))
+                                 : std::string("unknown");
+                };
+                const auto featureValue = [](double value, bool valid) {
+                    return valid ? value : 0.0;
+                };
+                const auto& candle = daily.candles[d.dailyIndex];
+                decisions << candle.closeTimeMs << ','
+                    << indexText(d.monthlyIndex) << ',' << indexText(d.weeklyIndex) << ','
+                    << d.dailyIndex << ','
+                    << regimeText(d.monthlyScores, d.valid) << ','
+                    << regimeText(d.weeklyScores, d.valid) << ','
+                    << regimeText(d.dailyScores, d.valid) << ','
+                    << regimeText(d.combinedScores, d.valid) << ','
+                    << d.monthlyScores.values[0] << ',' << d.monthlyScores.values[1] << ','
+                    << d.monthlyScores.values[2] << ','
+                    << d.weeklyScores.values[0] << ',' << d.weeklyScores.values[1] << ','
+                    << d.weeklyScores.values[2] << ','
+                    << d.dailyScores.values[0] << ',' << d.dailyScores.values[1] << ','
+                    << d.dailyScores.values[2] << ','
+                    << d.combinedScores.values[0] << ',' << d.combinedScores.values[1] << ','
+                    << d.combinedScores.values[2] << ','
+                    << featureValue(d.monthlyFeatures.emaLongSlope, d.valid) << ','
+                    << featureValue(d.monthlyFeatures.rangeEfficiency, d.valid) << ','
+                    << featureValue(d.monthlyFeatures.adxProxy, d.valid) << ','
+                    << featureValue(d.monthlyFeatures.atrPercent, d.valid) << ','
+                    << featureValue(d.weeklyFeatures.emaLongSlope, d.valid) << ','
+                    << featureValue(d.weeklyFeatures.rangeEfficiency, d.valid) << ','
+                    << featureValue(d.weeklyFeatures.adxProxy, d.valid) << ','
+                    << featureValue(d.weeklyFeatures.atrPercent, d.valid) << ','
+                    << featureValue(d.dailyFeatures.emaLongSlope, d.valid) << ','
+                    << featureValue(d.dailyFeatures.rangeEfficiency, d.valid) << ','
+                    << featureValue(d.dailyFeatures.adxProxy, d.valid) << ','
+                    << featureValue(d.dailyFeatures.atrPercent, d.valid) << '\\n';
+            }
+            if (!decisions) {
+                std::cerr << "[FAIL] calendar decision diagnostics write failed\\n";
+                return 6;
+            }
+        }
+
         std::size_t validDecisions = 0, up = 0, down = 0, range = 0, unknown = 0;
         std::size_t monthlyUp = 0, monthlyDown = 0, monthlyRange = 0;
         std::size_t weeklyUp = 0, weeklyDown = 0, weeklyRange = 0;
