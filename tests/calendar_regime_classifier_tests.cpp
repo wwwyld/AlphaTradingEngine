@@ -96,6 +96,20 @@ int testAtrNormalizedDiagnostics() {
     return 0;
 }
 
+int testAtrNormalizedCacheParity() {
+    const auto daily = makeSeries("1d", 760, 86400000, false);
+    market::RegimeClassifier classifier({2, 3, 5, 2, 3});
+    const auto cache = classifier.prepare(daily);
+    const auto index = daily.candles.size() - 1;
+    const auto direct = classifier.extractAt(daily, index);
+    const auto cached = classifier.extractAt(daily, index, &cache);
+    if (!direct.valid || !cached.valid) return 1;
+    if (std::abs(direct.emaLongSlopeAtr - cached.emaLongSlopeAtr) > 1e-12) return 2;
+    if (std::abs(direct.emaSpreadAtr - cached.emaSpreadAtr) > 1e-12) return 3;
+    if (std::abs(direct.atrPercent - cached.atrPercent) > 1e-12) return 4;
+    return 0;
+}
+
 int testNoFutureCalendarCandleLeakage() {
     auto monthly = makeSeries("1M", 24, 30LL * 86400000, true);
     auto weekly = makeSeries("1w", 110, 7LL * 86400000, true);
@@ -135,6 +149,9 @@ int main() {
     }
     if (int result = testAtrNormalizedDiagnostics()) {
         std::cerr << "ATR-normalized diagnostics " << result << "\\n"; return 18 + result;
+    }
+    if (int result = testAtrNormalizedCacheParity()) {
+        std::cerr << "ATR-normalized cache parity " << result << "\\n"; return 19 + result;
     }
     if (int result = testNoFutureCalendarCandleLeakage()) {
         std::cerr << "calendar causality " << result << "\n"; return 20 + result;
