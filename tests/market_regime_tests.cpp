@@ -189,6 +189,36 @@ int testMultidimensionalDecisionMatrix() {
     if (unknown.allowEntry) return 6;
     return 0;
 }
+
+int testRegimeScoringUsesConfiguredThresholds() {
+    market::RegimeFeatures f;
+    f.valid = true;
+    f.emaFast = 100.3;
+    f.emaSlow = 100.0;
+    f.emaLong = 100.0;
+    f.emaLongSlope = 0.002;
+    f.rangeEfficiency = 0.10;
+    f.structureDirection = 1.0;
+
+    market::RegimeClassifierConfig permissiveRange;
+    permissiveRange.trendSlopeThreshold = 0.010;
+    permissiveRange.trendSeparationThreshold = 0.010;
+    permissiveRange.rangeEfficiencyMax = 0.25;
+    const auto range = market::RegimeClassifier(permissiveRange).score(f);
+    if (range.strongest() != market::Regime::Range) return 1;
+
+    market::RegimeClassifierConfig sensitiveTrend = permissiveRange;
+    sensitiveTrend.trendSlopeThreshold = 0.001;
+    sensitiveTrend.trendSeparationThreshold = 0.001;
+    const auto trend = market::RegimeClassifier(sensitiveTrend).score(f);
+    if (trend.strongest() != market::Regime::Uptrend) return 2;
+
+    sensitiveTrend.trendSlopeThreshold = 0.0;
+    if (market::RegimeClassifier(sensitiveTrend).score(f).strongest() !=
+        market::Regime::Unknown) return 3;
+    return 0;
+}
+
 }
 int main() {
     if (int r = testThreeRegimeClassifier()) { std::cerr << "classifier " << r << "\n"; return 10+r; }
@@ -199,6 +229,7 @@ int main() {
     if (int r = testSentimentRiskMultiplierChangesPositionRisk()) { std::cerr << "sentiment sizing " << r << "\\n"; return 39+r; }
     if (int r = testSentimentFreshnessAndBands()) { std::cerr << "sentiment " << r << "\n"; return 40+r; }
     if (int r = testMultidimensionalDecisionMatrix()) { std::cerr << "decision matrix " << r << "\n"; return 50+r; }
+    if (int r = testRegimeScoringUsesConfiguredThresholds()) { std::cerr << "configured regime thresholds " << r << "\n"; return 60+r; }
     std::cout << "three-regime adaptive routing tests passed\n";
     return 0;
 }
