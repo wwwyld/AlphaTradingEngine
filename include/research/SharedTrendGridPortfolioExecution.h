@@ -156,19 +156,32 @@ public:
             const bool validKind =
                 o.kind == SharedPortfolioOrderKind::MarketAtOpen ||
                 o.kind == SharedPortfolioOrderKind::Limit;
-            if (o.orderId == 0 || o.activationBar >= n ||
-                (o.expiryBar != std::numeric_limits<std::size_t>::max() &&
-                 (o.expiryBar < o.activationBar || o.expiryBar >= n)) ||
-                !validSleeve || !validSide || !validKind ||
-                !finitePositive(o.requestedQuantity) ||
-                !finitePositive(o.stopPrice) ||
-                !std::isfinite(o.targetPrice) || o.targetPrice < 0.0 ||
-                !std::isfinite(o.limitPrice) || o.limitPrice < 0.0 ||
-                (o.kind == SharedPortfolioOrderKind::Limit && !finitePositive(o.limitPrice)) ||
-                (i && (o.activationBar < orders[i - 1].activationBar ||
-                       (o.activationBar == orders[i - 1].activationBar &&
-                        o.orderId <= orders[i - 1].orderId))))
-                return fail("invalid_or_unsorted_shared_entry_orders");
+            if (o.orderId == 0) return fail("shared_entry_order_id_zero");
+            if (o.activationBar >= n) return fail("shared_entry_activation_bar_out_of_range");
+            if (o.expiryBar != std::numeric_limits<std::size_t>::max() &&
+                o.expiryBar < o.activationBar)
+                return fail("shared_entry_expiry_before_activation");
+            if (o.expiryBar != std::numeric_limits<std::size_t>::max() &&
+                o.expiryBar >= n)
+                return fail("shared_entry_expiry_bar_out_of_range");
+            if (!validSleeve) return fail("shared_entry_invalid_sleeve");
+            if (!validSide) return fail("shared_entry_invalid_side");
+            if (!validKind) return fail("shared_entry_invalid_kind");
+            if (!finitePositive(o.requestedQuantity))
+                return fail("shared_entry_quantity_not_positive_finite");
+            if (!finitePositive(o.stopPrice))
+                return fail("shared_entry_stop_not_positive_finite");
+            if (!std::isfinite(o.targetPrice) || o.targetPrice < 0.0)
+                return fail("shared_entry_target_invalid");
+            if (!std::isfinite(o.limitPrice) || o.limitPrice < 0.0 ||
+                (o.kind == SharedPortfolioOrderKind::Limit &&
+                 !finitePositive(o.limitPrice)))
+                return fail("shared_entry_limit_price_invalid");
+            if (i && o.activationBar < orders[i - 1].activationBar)
+                return fail("shared_entry_activation_order_unsorted");
+            if (i && o.activationBar == orders[i - 1].activationBar &&
+                o.orderId <= orders[i - 1].orderId)
+                return fail("shared_entry_order_id_not_increasing_within_bar");
             if (o.side == SharedPortfolioSide::Long) {
                 const double entry = o.kind == SharedPortfolioOrderKind::Limit
                     ? o.limitPrice : minuteBars.candles[o.activationBar].open;
