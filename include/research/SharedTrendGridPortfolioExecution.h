@@ -81,6 +81,8 @@ struct SharedPortfolioExecutionConfig {
     // Require this much favorable price excursion before a trend-regime
     // handoff may close the position. Zero preserves immediate handoff.
     double trendRegimeExitMinR = 0.0;
+    // -1 inherits trendRegimeExitMinR; 0 keeps immediate handoff for shorts.
+    double trendRegimeExitMinRShort = -1.0;
 };
 
 struct SharedPortfolioExecutionTrade {
@@ -155,7 +157,9 @@ public:
             !std::isfinite(config.trendTargetRiskReward) ||
             config.trendTargetRiskReward < 0.0 ||
             !std::isfinite(config.trendRegimeExitMinR) ||
-            config.trendRegimeExitMinR < 0.0)
+            config.trendRegimeExitMinR < 0.0 ||
+            !std::isfinite(config.trendRegimeExitMinRShort) ||
+            config.trendRegimeExitMinRShort < -1.0)
             return fail("invalid_shared_portfolio_execution_input");
 
         for (std::size_t i = 0; i < orders.size(); ++i) {
@@ -331,6 +335,13 @@ public:
             return emit(std::move(event));
         };
 
+        const auto regimeExitMinR = [&](const Position& p) {
+            if (p.account.side == SharedPortfolioSide::Short &&
+                config.trendRegimeExitMinRShort >= 0.0)
+                return config.trendRegimeExitMinRShort;
+            return config.trendRegimeExitMinR;
+        };
+
         std::uint64_t nextPositionId = 1;
         for (std::size_t barIndex = 0; barIndex < n; ++barIndex) {
             const auto& bar = minuteBars.candles[barIndex];
@@ -405,13 +416,14 @@ public:
                         continue;
                     }
                     if (config.holdTrendUntilBarrier) continue;
-                    if (config.trendRegimeExitMinR > 0.0) {
+                    const double minimumExitR = regimeExitMinR(p);
+                    if (minimumExitR > 0.0) {
                         const double direction = p.account.side == SharedPortfolioSide::Long
                             ? 1.0 : -1.0;
                         const double initialRisk = std::abs(p.entryPrice - p.stop);
                         const double favorableAtOpen = direction * (bar.open - p.entryPrice);
                         const bool thresholdReachedAtOpen = initialRisk > 0.0 &&
-                            favorableAtOpen >= config.trendRegimeExitMinR * initialRisk;
+                            favorableAtOpen >= minimumExitR * initialRisk;
                         if (thresholdReachedAtOpen) {
                             if (!closePosition(p, barIndex, bar.open,
                                     "trend_regime_handoff_after_rr_threshold", true))
@@ -443,11 +455,12 @@ public:
                     ? (bar.open >= p.target || bar.high >= p.target)
                     : (bar.open <= p.target || bar.low <= p.target));
                 const double initialRisk = std::abs(p.entryPrice - p.stop);
+                const double minimumExitR = regimeExitMinR(p);
                 const double rrExitPrice = isLong
-                    ? p.entryPrice + config.trendRegimeExitMinR * initialRisk
-                    : p.entryPrice - config.trendRegimeExitMinR * initialRisk;
+                    ? p.entryPrice + minimumExitR * initialRisk
+                    : p.entryPrice - minimumExitR * initialRisk;
                 const bool pendingRrExitHit = p.account.sleeve == SharedPortfolioSleeve::Trend &&
-                    p.trendRegimeExitPending && config.trendRegimeExitMinR > 0.0 &&
+                    p.trendRegimeExitPending && minimumExitR > 0.0 &&
                     initialRisk > 0.0 && (isLong
                         ? (bar.open >= rrExitPrice || bar.high >= rrExitPrice)
                         : (bar.open <= rrExitPrice || bar.low <= rrExitPrice));
