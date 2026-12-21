@@ -197,7 +197,7 @@ public:
         {
             std::ofstream decisions(reportPath("calendar_daily_decisions.csv"));
             if (!decisions) {
-                std::cerr << "[FAIL] cannot write calendar decision diagnostics\\n";
+                std::cerr << "[FAIL] cannot write calendar decision diagnostics\n";
                 return 6;
             }
             decisions << "daily_close_time_ms,monthly_index,weekly_index,daily_index,"
@@ -206,7 +206,7 @@ public:
                          "daily_up,daily_down,daily_range,combined_up,combined_down,combined_range,"
                          "monthly_ema_long_slope,monthly_range_efficiency,monthly_adx_proxy,monthly_atr_percent,"
                          "weekly_ema_long_slope,weekly_range_efficiency,weekly_adx_proxy,weekly_atr_percent,"
-                         "daily_ema_long_slope,daily_range_efficiency,daily_adx_proxy,daily_atr_percent\\n";
+                         "daily_ema_long_slope,daily_range_efficiency,daily_adx_proxy,daily_atr_percent\n";
             decisions << std::setprecision(12);
             for (const auto& d : result.decisions) {
                 const auto indexText = [](std::size_t index) {
@@ -247,10 +247,10 @@ public:
                     << featureValue(d.dailyFeatures.emaLongSlope, d.valid) << ','
                     << featureValue(d.dailyFeatures.rangeEfficiency, d.valid) << ','
                     << featureValue(d.dailyFeatures.adxProxy, d.valid) << ','
-                    << featureValue(d.dailyFeatures.atrPercent, d.valid) << '\\n';
+                    << featureValue(d.dailyFeatures.atrPercent, d.valid) << '\n';
             }
             if (!decisions) {
-                std::cerr << "[FAIL] calendar decision diagnostics write failed\\n";
+                std::cerr << "[FAIL] calendar decision diagnostics write failed\n";
                 return 6;
             }
         }
