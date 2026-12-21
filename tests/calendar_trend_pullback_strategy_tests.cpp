@@ -68,6 +68,50 @@ int testOnlyUsesDailyCalendarDecisions() {
     if (count == 0) return 3;
     return 0;
 }
+
+int testRejectsNonPositiveShortTarget() {
+    market::KlineSeries daily;
+    daily.symbol = "BTCUSDT";
+    daily.interval = "1d";
+    double price = 300000.0;
+    for (int i = 0; i < 48; ++i) {
+        const double previous = price;
+        price -= 1000.0;
+        market::Candle candle;
+        candle.openTimeMs = static_cast<std::int64_t>(i) * 86400000LL;
+        candle.closeTimeMs = candle.openTimeMs + 86399999LL;
+        candle.open = previous;
+        candle.close = price;
+        candle.high = std::max(previous, price) + 50.0;
+        candle.low = std::min(previous, price) - 50.0;
+        candle.volume = 100.0;
+        daily.candles.push_back(candle);
+    }
+    daily.candles[16].high = 1000000.0;
+    std::vector<market::CalendarRegimeDecision> decisions(daily.candles.size());
+    for (std::size_t i = 0; i < decisions.size(); ++i) {
+        decisions[i].valid = true;
+        decisions[i].dailyIndex = i;
+        decisions[i].combinedScores.values[0] = 0.02;
+        decisions[i].combinedScores.values[1] = 0.95;
+        decisions[i].combinedScores.values[2] = 0.03;
+    }
+    research::CalendarTrendPullbackConfig config;
+    config.fastEmaPeriod = 3;
+    config.pullbackEmaPeriod = 5;
+    config.atrPeriod = 3;
+    config.swingLookback = 4;
+    config.minimumAtrPercent = 0.0;
+    research::CalendarTrendPullbackStrategy strategy(config);
+    const auto signals = strategy.generate(daily, decisions);
+    if (signals.size() != daily.candles.size()) return 1;
+    for (const auto& signal : signals) {
+        if (signal.valid && (!std::isfinite(signal.targetPrice) ||
+            signal.targetPrice <= 0.0)) return 2;
+    }
+    return 0;
+}
+
 }
 
 int main() {
@@ -76,6 +120,9 @@ int main() {
     }
     if (int result = testOnlyUsesDailyCalendarDecisions()) {
         std::cerr << "daily signal generation " << result << "\n"; return 20 + result;
+    }
+    if (int result = testRejectsNonPositiveShortTarget()) {
+        std::cerr << "non-positive short target " << result << "\n"; return 30 + result;
     }
     std::cout << "calendar trend strategy tests passed\n";
     return 0;
