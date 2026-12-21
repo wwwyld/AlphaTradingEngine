@@ -32,7 +32,7 @@ int testCalendarDecisionsExecuteOnLaterMinuteOpen() {
     auto daily = series("1d", 850, 86400000, 20.0);
     auto minute = series("1m", 850LL * 1440, 60000, 0.01);
 
-    SharedCalendarRegimePortfolioConfig config;
+    research::SharedCalendarRegimePortfolioConfig config;
     config.classifier.monthly = {2, 3, 5, 2, 3};
     config.classifier.weekly = {2, 3, 5, 2, 3};
     config.classifier.daily = {2, 3, 5, 2, 3};
@@ -50,7 +50,7 @@ int testCalendarDecisionsExecuteOnLaterMinuteOpen() {
     config.execution.takerFeeRate = 0.0005;
     config.execution.slippageBps = 2.0;
 
-    const auto result = SharedCalendarRegimePortfolioBacktest{}.run(
+    const auto result = research::SharedCalendarRegimePortfolioBacktest{}.run(
         minute, monthly, weekly, daily, {}, config);
     if (!result.valid) {
         std::cerr << result.error << "\n";
