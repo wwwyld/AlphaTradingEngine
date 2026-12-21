@@ -78,6 +78,9 @@ struct SharedPortfolioExecutionConfig {
     // When enabled, trend positions ignore regime handoffs and exit only at
     // their initial stop or target barrier (or end of available data).
     bool holdTrendUntilBarrier = false;
+    // Require this much favorable price excursion before a trend-regime
+    // handoff may close the position. Zero preserves immediate handoff.
+    double trendRegimeExitMinR = 0.0;
 };
 
 struct SharedPortfolioExecutionTrade {
@@ -150,7 +153,9 @@ public:
             config.takerFeeRate > 0.1 || !std::isfinite(config.slippageBps) ||
             config.slippageBps < 0.0 || config.slippageBps >= 10000.0 ||
             !std::isfinite(config.trendTargetRiskReward) ||
-            config.trendTargetRiskReward < 0.0)
+            config.trendTargetRiskReward < 0.0 ||
+            !std::isfinite(config.trendRegimeExitMinR) ||
+            config.trendRegimeExitMinR < 0.0)
             return fail("invalid_shared_portfolio_execution_input");
 
         for (std::size_t i = 0; i < orders.size(); ++i) {
@@ -229,6 +234,7 @@ public:
             double initialRiskUsdt = 0.0;
             double maxAdversePrice = 0.0, maxFavorablePrice = 0.0;
             SharedPortfolioSignalFeatures signalFeatures;
+            bool trendRegimeExitPending = false;
         };
         struct Pending { SharedPortfolioEntryOrder order; bool active = true; };
         std::vector<Position> positions;
@@ -394,11 +400,30 @@ public:
                 for (auto& p : positions) {
                     if (p.account.quantity <= 0.0 ||
                         p.account.sleeve != SharedPortfolioSleeve::Trend) continue;
-                    if (!config.holdTrendUntilBarrier && nextRegime != p.entryRegime) {
-                        if (!closePosition(p, barIndex, bar.open,
-                                           "trend_regime_handoff", true))
-                            return fail("shared_ledger_append_failed");
+                    if (nextRegime == p.entryRegime) {
+                        p.trendRegimeExitPending = false;
+                        continue;
                     }
+                    if (config.holdTrendUntilBarrier) continue;
+                    if (config.trendRegimeExitMinR > 0.0) {
+                        const double direction = p.account.side == SharedPortfolioSide::Long
+                            ? 1.0 : -1.0;
+                        const double initialRisk = std::abs(p.entryPrice - p.stop);
+                        const double favorableAtOpen = direction * (bar.open - p.entryPrice);
+                        const bool thresholdReachedAtOpen = initialRisk > 0.0 &&
+                            favorableAtOpen >= config.trendRegimeExitMinR * initialRisk;
+                        if (thresholdReachedAtOpen) {
+                            if (!closePosition(p, barIndex, bar.open,
+                                    "trend_regime_handoff_after_rr_threshold", true))
+                                return fail("shared_ledger_append_failed");
+                        } else {
+                            p.trendRegimeExitPending = true;
+                        }
+                        continue;
+                    }
+                    if (!closePosition(p, barIndex, bar.open,
+                                       "trend_regime_handoff", true))
+                        return fail("shared_ledger_append_failed");
                 }
             }
 
@@ -417,15 +442,30 @@ public:
                 const bool targetHit = p.target > 0.0 && (isLong
                     ? (bar.open >= p.target || bar.high >= p.target)
                     : (bar.open <= p.target || bar.low <= p.target));
-                if (stopHit || targetHit) {
+                const double initialRisk = std::abs(p.entryPrice - p.stop);
+                const double rrExitPrice = isLong
+                    ? p.entryPrice + config.trendRegimeExitMinR * initialRisk
+                    : p.entryPrice - config.trendRegimeExitMinR * initialRisk;
+                const bool pendingRrExitHit = p.account.sleeve == SharedPortfolioSleeve::Trend &&
+                    p.trendRegimeExitPending && config.trendRegimeExitMinR > 0.0 &&
+                    initialRisk > 0.0 && (isLong
+                        ? (bar.open >= rrExitPrice || bar.high >= rrExitPrice)
+                        : (bar.open <= rrExitPrice || bar.low <= rrExitPrice));
+                if (stopHit || pendingRrExitHit || targetHit) {
                     const double raw = stopHit
                         ? (isLong ? (bar.open <= p.stop ? bar.open : p.stop)
                                   : (bar.open >= p.stop ? bar.open : p.stop))
-                        : (isLong ? (bar.open >= p.target ? bar.open : p.target)
-                                  : (bar.open <= p.target ? bar.open : p.target));
-                    if (!closePosition(p, barIndex, raw,
-                        stopHit ? (targetHit ? "both_barriers_stop_first" : "stop_loss")
-                                : "take_profit", false))
+                        : (pendingRrExitHit
+                            ? (isLong ? (bar.open >= rrExitPrice ? bar.open : rrExitPrice)
+                                      : (bar.open <= rrExitPrice ? bar.open : rrExitPrice))
+                            : (isLong ? (bar.open >= p.target ? bar.open : p.target)
+                                      : (bar.open <= p.target ? bar.open : p.target)));
+                    const char* reason = stopHit
+                        ? (targetHit || pendingRrExitHit
+                            ? "both_barriers_stop_first" : "stop_loss")
+                        : (pendingRrExitHit
+                            ? "trend_regime_handoff_after_rr_threshold" : "take_profit");
+                    if (!closePosition(p, barIndex, raw, reason, pendingRrExitHit))
                         return fail("shared_ledger_append_failed");
                 }
             }
