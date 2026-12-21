@@ -87,6 +87,7 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup longBreakoutShortPullback;
     SharedRegimeGridTournamentGroup confirmedBreakoutPullback;
     SharedRegimeGridTournamentGroup g11Rr2HoldUntilBarrier;
+    SharedRegimeGridTournamentGroup g11Min2RBeforeHandoff;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -632,6 +633,16 @@ public:
             m15Prefix, h1Prefix, fundingOos, longPullbackShortBreakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             g11Rr2ExecutionConfig);
+
+        // G15 preserves G11's original 2.5R target and initial stop. A regime
+        // handoff is deferred until the current price can exit at >= 2R.
+        auto g11Min2RExecutionConfig = executionConfig;
+        g11Min2RExecutionConfig.execution.trendRegimeExitMinR = 2.0;
+        out.g11Min2RBeforeHandoff = runGroup(
+            "G15_G11_min_2R_before_handoff", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, longPullbackShortBreakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            g11Min2RExecutionConfig);
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
@@ -639,7 +650,8 @@ public:
             !out.longPullbackShortBreakout.valid ||
             !out.longBreakoutShortPullback.valid ||
             !out.confirmedBreakoutPullback.valid ||
-            !out.g11Rr2HoldUntilBarrier.valid) {
+            !out.g11Rr2HoldUntilBarrier.valid ||
+            !out.g11Min2RBeforeHandoff.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -667,6 +679,8 @@ public:
                 out.error += ";G13=" + out.confirmedBreakoutPullback.error;
             if (!out.g11Rr2HoldUntilBarrier.valid)
                 out.error += ";G14=" + out.g11Rr2HoldUntilBarrier.error;
+            if (!out.g11Min2RBeforeHandoff.valid)
+                out.error += ";G15=" + out.g11Min2RBeforeHandoff.error;
             return out;
         }
 
