@@ -4,6 +4,7 @@
 #include "research/SharedCalendarRegimePortfolioBacktest.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -192,6 +193,21 @@ public:
         }
 
         std::size_t validDecisions = 0, up = 0, down = 0, range = 0, unknown = 0;
+        std::size_t monthlyUp = 0, monthlyDown = 0, monthlyRange = 0;
+        std::size_t weeklyUp = 0, weeklyDown = 0, weeklyRange = 0;
+        std::size_t dailyUp = 0, dailyDown = 0, dailyRange = 0;
+        std::array<double, 3> monthlyScoreSum{}, weeklyScoreSum{}, dailyScoreSum{},
+                              combinedScoreSum{};
+        const auto recordScores = [](const market::RegimeScores& scores,
+                                     std::size_t& upCount, std::size_t& downCount,
+                                     std::size_t& rangeCount,
+                                     std::array<double, 3>& sums) {
+            const auto strongest = scores.strongest();
+            if (strongest == market::Regime::Uptrend) ++upCount;
+            else if (strongest == market::Regime::Downtrend) ++downCount;
+            else if (strongest == market::Regime::Range) ++rangeCount;
+            for (std::size_t k = 0; k < sums.size(); ++k) sums[k] += scores.values[k];
+        };
         for (const auto& decision : result.decisions) {
             if (!decision.valid) { ++unknown; continue; }
             ++validDecisions;
@@ -200,7 +216,19 @@ public:
             else if (regime == market::Regime::Downtrend) ++down;
             else if (regime == market::Regime::Range) ++range;
             else ++unknown;
+            recordScores(decision.monthlyScores, monthlyUp, monthlyDown,
+                         monthlyRange, monthlyScoreSum);
+            recordScores(decision.weeklyScores, weeklyUp, weeklyDown,
+                         weeklyRange, weeklyScoreSum);
+            recordScores(decision.dailyScores, dailyUp, dailyDown,
+                         dailyRange, dailyScoreSum);
+            for (std::size_t k = 0; k < combinedScoreSum.size(); ++k)
+                combinedScoreSum[k] += decision.combinedScores.values[k];
         }
+        const auto meanScore = [&](const std::array<double, 3>& sums,
+                                   std::size_t count, std::size_t index) {
+            return count ? sums[index] / static_cast<double>(count) : 0.0;
+        };
         double grossProfit = 0.0, grossLoss = 0.0;
         std::size_t wins = 0, losses = 0, maxConsecutiveLosses = 0, streak = 0;
         std::vector<const SharedPortfolioExecutionTrade*> ordered;
@@ -243,7 +271,28 @@ public:
             << "unknown_or_warmup_daily_decisions: " << unknown << "\n"
             << "uptrend_days: " << up << "\ndowntrend_days: " << down
             << "\nrange_days: " << range << "\n"
-            << "monthly_bars: " << monthly.candles.size()
+            << "monthly_regime_up_days: " << monthlyUp
+            << "\nmonthly_regime_down_days: " << monthlyDown
+            << "\nmonthly_regime_range_days: " << monthlyRange
+            << "\nweekly_regime_up_days: " << weeklyUp
+            << "\nweekly_regime_down_days: " << weeklyDown
+            << "\nweekly_regime_range_days: " << weeklyRange
+            << "\ndaily_regime_up_days: " << dailyUp
+            << "\ndaily_regime_down_days: " << dailyDown
+            << "\ndaily_regime_range_days: " << dailyRange
+            << "\nmonthly_score_mean_up: " << meanScore(monthlyScoreSum, validDecisions, 0)
+            << "\nmonthly_score_mean_down: " << meanScore(monthlyScoreSum, validDecisions, 1)
+            << "\nmonthly_score_mean_range: " << meanScore(monthlyScoreSum, validDecisions, 2)
+            << "\nweekly_score_mean_up: " << meanScore(weeklyScoreSum, validDecisions, 0)
+            << "\nweekly_score_mean_down: " << meanScore(weeklyScoreSum, validDecisions, 1)
+            << "\nweekly_score_mean_range: " << meanScore(weeklyScoreSum, validDecisions, 2)
+            << "\ndaily_score_mean_up: " << meanScore(dailyScoreSum, validDecisions, 0)
+            << "\ndaily_score_mean_down: " << meanScore(dailyScoreSum, validDecisions, 1)
+            << "\ndaily_score_mean_range: " << meanScore(dailyScoreSum, validDecisions, 2)
+            << "\ncombined_score_mean_up: " << meanScore(combinedScoreSum, validDecisions, 0)
+            << "\ncombined_score_mean_down: " << meanScore(combinedScoreSum, validDecisions, 1)
+            << "\ncombined_score_mean_range: " << meanScore(combinedScoreSum, validDecisions, 2)
+            << "\nmonthly_bars: " << monthly.candles.size()
             << "\nweekly_bars: " << weekly.candles.size()
             << "\ndaily_bars: " << daily.candles.size()
             << "\nminute_bars: " << minute.candles.size()
