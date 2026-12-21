@@ -56,6 +56,8 @@ jobs:
           ./build/binance_trader --calendar-mwd-backtest --cache-dir="data/historical/binance_um/BTCUSDT" --report-dir="reports/calendar-mwd" 2>&1 | tee reports/calendar-mwd/calendar-backtest-console.txt
           test -s reports/calendar-mwd/calendar_shared_portfolio_summary.txt
           test -s reports/calendar-mwd/calendar_shared_portfolio_trades.csv
+          test -s reports/calendar-mwd/calendar_daily_decisions.csv
+          test "$(wc -l < reports/calendar-mwd/calendar_daily_decisions.csv)" -gt 700
 
       - name: Run 3-year short-only M15-H1-H4 backtest
         run: |
