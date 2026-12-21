@@ -21,6 +21,7 @@ struct RegimeFeatures {
     double rangeEfficiency = 0.0;
     double rangeWidthAtr = 0.0;
     double directionalFlipRatio = 0.0;
+    double atrSwingReversals = 0.0;
     double structureDirection = 0.0;
     bool valid = false;
 };
@@ -174,12 +175,48 @@ public:
         f.directionalFlipRatio = directionObservations > 0
             ? static_cast<double>(directionFlips) / static_cast<double>(directionObservations)
             : 0.0;
+        // Count confirmed reversals only after price moves at least 0.5 ATR
+        // from the running extreme. This filters sub-ATR close-to-close noise.
+        const double swingThreshold = 0.5 * atr;
+        int swingDirection = 0;
+        double swingExtreme = series.candles[lookbackStart].close;
+        std::size_t swingReversals = 0;
+        if (swingThreshold > 0.0) {
+            for (std::size_t i = lookbackStart + 1; i <= last; ++i) {
+                const double close = series.candles[i].close;
+                if (swingDirection == 0) {
+                    if (close - swingExtreme >= swingThreshold) {
+                        swingDirection = 1;
+                        swingExtreme = close;
+                    } else if (swingExtreme - close >= swingThreshold) {
+                        swingDirection = -1;
+                        swingExtreme = close;
+                    }
+                } else if (swingDirection > 0) {
+                    swingExtreme = std::max(swingExtreme, close);
+                    if (swingExtreme - close >= swingThreshold) {
+                        ++swingReversals;
+                        swingDirection = -1;
+                        swingExtreme = close;
+                    }
+                } else {
+                    swingExtreme = std::min(swingExtreme, close);
+                    if (close - swingExtreme >= swingThreshold) {
+                        ++swingReversals;
+                        swingDirection = 1;
+                        swingExtreme = close;
+                    }
+                }
+            }
+        }
+        f.atrSwingReversals = static_cast<double>(swingReversals);
         f.structureDirection = series.candles[last].close >=
             series.candles[lookbackStart].close ? 1.0 : -1.0;
         f.valid = std::isfinite(f.atrPercent) && std::isfinite(f.emaLongSlope) &&
                   std::isfinite(f.emaLongSlopeAtr) && std::isfinite(f.emaSpreadAtr) &&
                   std::isfinite(f.rangeWidthAtr) &&
-                  std::isfinite(f.directionalFlipRatio) && highest >= lowest;
+                  std::isfinite(f.directionalFlipRatio) &&
+                  std::isfinite(f.atrSwingReversals) && highest >= lowest;
         return f;
     }
 
