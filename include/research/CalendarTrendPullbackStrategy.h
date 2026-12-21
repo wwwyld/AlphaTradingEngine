@@ -78,10 +78,12 @@ public:
                 const double stop = std::min(swingLow,
                     bar.close - config_.atrStopMultiplier * volatility[i]);
                 const double risk = bar.close - stop;
-                if (risk > 0.0) {
+                const double target = bar.close + config_.rewardRisk * risk;
+                if (finitePositive(bar.close) && finitePositive(stop) &&
+                    finitePositive(risk) && finitePositive(target) &&
+                    target > bar.close) {
                     auto& signal = signals[i];
-                    signal = {TradeSide::Long, stop,
-                        bar.close + config_.rewardRisk * risk, true};
+                    signal = {TradeSide::Long, stop, target, true};
                     populateDiagnostics(signal, bar.close, volatility[i],
                         pullback[i], fast[i], swingLow, swingHigh, true);
                 }
@@ -91,10 +93,12 @@ public:
                 const double stop = std::max(swingHigh,
                     bar.close + config_.atrStopMultiplier * volatility[i]);
                 const double risk = stop - bar.close;
-                if (risk > 0.0) {
+                const double target = bar.close - config_.rewardRisk * risk;
+                if (finitePositive(bar.close) && finitePositive(stop) &&
+                    finitePositive(risk) && finitePositive(target) &&
+                    target < bar.close) {
                     auto& signal = signals[i];
-                    signal = {TradeSide::Short, stop,
-                        bar.close - config_.rewardRisk * risk, true};
+                    signal = {TradeSide::Short, stop, target, true};
                     populateDiagnostics(signal, bar.close, volatility[i],
                         pullback[i], fast[i], swingLow, swingHigh, false);
                 }
