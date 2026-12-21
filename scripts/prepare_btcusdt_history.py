@@ -56,6 +56,36 @@ def bounds_for(ts_ms, interval):
         return start, start + duration - 1
     return calendar_bounds(ts_ms, interval)
 
+def validate_calendar_boundaries():
+    cases = [
+        # Monday starts the UTC week.
+        (datetime(2024, 1, 1, 12, tzinfo=timezone.utc), "1w",
+         datetime(2024, 1, 1, tzinfo=timezone.utc),
+         datetime(2024, 1, 7, 23, 59, 59, 999000, tzinfo=timezone.utc)),
+        # Sunday still belongs to the week that began the prior Monday.
+        (datetime(2023, 12, 31, 23, 59, tzinfo=timezone.utc), "1w",
+         datetime(2023, 12, 25, tzinfo=timezone.utc),
+         datetime(2023, 12, 31, 23, 59, 59, 999000, tzinfo=timezone.utc)),
+        # Leap-year February must end on February 29.
+        (datetime(2024, 2, 29, 12, tzinfo=timezone.utc), "1M",
+         datetime(2024, 2, 1, tzinfo=timezone.utc),
+         datetime(2024, 2, 29, 23, 59, 59, 999000, tzinfo=timezone.utc)),
+        # December must roll over to January of the next year.
+        (datetime(2025, 12, 31, 12, tzinfo=timezone.utc), "1M",
+         datetime(2025, 12, 1, tzinfo=timezone.utc),
+         datetime(2025, 12, 31, 23, 59, 59, 999000, tzinfo=timezone.utc)),
+    ]
+    for instant, interval, expected_start, expected_end in cases:
+        actual = calendar_bounds(int(instant.timestamp() * 1000), interval)
+        expected = (
+            int(expected_start.timestamp() * 1000),
+            int(expected_end.timestamp() * 1000),
+        )
+        if actual != expected:
+            raise SystemExit(f"Calendar boundary self-test failed: {interval}, {instant}")
+
+validate_calendar_boundaries()
+
 writers, files = {}, {}
 for name in INTERVALS:
     path = os.path.join(OUT, "BTCUSDT_" + name + ".csv")
