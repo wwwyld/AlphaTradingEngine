@@ -206,9 +206,9 @@ public:
                          "monthly_regime,weekly_regime,daily_regime,combined_regime,"
                          "monthly_up,monthly_down,monthly_range,weekly_up,weekly_down,weekly_range,"
                          "daily_up,daily_down,daily_range,combined_up,combined_down,combined_range,"
-                         "monthly_ema_long_slope,monthly_ema_spread,monthly_structure_direction,monthly_range_efficiency,monthly_adx_proxy,monthly_atr_percent,"
-                         "weekly_ema_long_slope,weekly_ema_spread,weekly_structure_direction,weekly_range_efficiency,weekly_adx_proxy,weekly_atr_percent,"
-                         "daily_ema_long_slope,daily_ema_spread,daily_structure_direction,daily_range_efficiency,daily_adx_proxy,daily_atr_percent\n";
+                         "monthly_ema_long_slope,monthly_ema_spread,monthly_structure_direction,monthly_range_efficiency,monthly_adx_proxy,monthly_atr_percent,monthly_ema_long_slope_atr,monthly_ema_spread_atr,"
+                         "weekly_ema_long_slope,weekly_ema_spread,weekly_structure_direction,weekly_range_efficiency,weekly_adx_proxy,weekly_atr_percent,weekly_ema_long_slope_atr,weekly_ema_spread_atr,"
+                         "daily_ema_long_slope,daily_ema_spread,daily_structure_direction,daily_range_efficiency,daily_adx_proxy,daily_atr_percent,daily_ema_long_slope_atr,daily_ema_spread_atr\n";
             decisions << std::setprecision(12);
             for (const auto& d : result.decisions) {
                 const auto indexText = [](std::size_t index) {
@@ -244,18 +244,24 @@ public:
                     << featureValue(d.monthlyFeatures.rangeEfficiency, d.valid) << ','
                     << featureValue(d.monthlyFeatures.adxProxy, d.valid) << ','
                     << featureValue(d.monthlyFeatures.atrPercent, d.valid) << ','
+                    << featureValue(d.monthlyFeatures.emaLongSlopeAtr, d.valid) << ','
+                    << featureValue(d.monthlyFeatures.emaSpreadAtr, d.valid) << ','
                     << featureValue(d.weeklyFeatures.emaLongSlope, d.valid) << ','
                     << featureValue(d.weeklyFeatures.emaSpread, d.valid) << ','
                     << featureValue(d.weeklyFeatures.structureDirection, d.valid) << ','
                     << featureValue(d.weeklyFeatures.rangeEfficiency, d.valid) << ','
                     << featureValue(d.weeklyFeatures.adxProxy, d.valid) << ','
                     << featureValue(d.weeklyFeatures.atrPercent, d.valid) << ','
+                    << featureValue(d.weeklyFeatures.emaLongSlopeAtr, d.valid) << ','
+                    << featureValue(d.weeklyFeatures.emaSpreadAtr, d.valid) << ','
                     << featureValue(d.dailyFeatures.emaLongSlope, d.valid) << ','
                     << featureValue(d.dailyFeatures.emaSpread, d.valid) << ','
                     << featureValue(d.dailyFeatures.structureDirection, d.valid) << ','
                     << featureValue(d.dailyFeatures.rangeEfficiency, d.valid) << ','
                     << featureValue(d.dailyFeatures.adxProxy, d.valid) << ','
-                    << featureValue(d.dailyFeatures.atrPercent, d.valid) << '\n';
+                    << featureValue(d.dailyFeatures.atrPercent, d.valid) << ','
+                    << featureValue(d.dailyFeatures.emaLongSlopeAtr, d.valid) << ','
+                    << featureValue(d.dailyFeatures.emaSpreadAtr, d.valid) << '\n';
             }
             if (!decisions) {
                 std::cerr << "[FAIL] calendar decision diagnostics write failed\n";
