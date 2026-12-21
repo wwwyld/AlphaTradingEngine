@@ -799,7 +799,8 @@ public:
                 !writeGroup(tournament.combinedOnly) ||
                 !writeGroup(tournament.longPullbackShortBreakout) ||
                 !writeGroup(tournament.longBreakoutShortPullback) ||
-                !writeGroup(tournament.confirmedBreakoutPullback)) {
+                !writeGroup(tournament.confirmedBreakoutPullback) ||
+                !writeGroup(tournament.g11Rr2HoldUntilBarrier)) {
                 std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
                 return 31;
             }
@@ -854,6 +855,7 @@ public:
             printGroup(tournament.longPullbackShortBreakout);
             printGroup(tournament.longBreakoutShortPullback);
             printGroup(tournament.confirmedBreakoutPullback);
+            printGroup(tournament.g11Rr2HoldUntilBarrier);
             std::cout << "trade_ledgers: " << directory
                       << "/G0_no_matrix_trades.csv, "
                       << directory << "/G1_matrix_trades.csv, "
@@ -867,7 +869,8 @@ public:
                       << directory << "/G10_matrix_combined_only_trades.csv, "
                       << directory << "/G11_long_pullback_short_breakout_trades.csv, "
                       << directory << "/G12_long_breakout_short_pullback_trades.csv, "
-                      << directory << "/G13_confirmed_breakout_pullback_trades.csv\\n";
+                      << directory << "/G13_confirmed_breakout_pullback_trades.csv, "
+                      << directory << "/G14_G11_RR2_hold_until_barrier_trades.csv\\n";
             return 0;
         }
 
