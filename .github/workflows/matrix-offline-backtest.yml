@@ -62,7 +62,8 @@ jobs:
             G10_matrix_combined_only \
             G11_long_pullback_short_breakout \
             G12_long_breakout_short_pullback \
-            G13_confirmed_breakout_pullback \\\n            G14_G11_RR2_hold_until_barrier; do
+            G13_confirmed_breakout_pullback \
+            G14_G11_RR2_hold_until_barrier; do
             grep -q "^${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
             test -s "$CACHE_DIR/${group}_trades.csv"
             test -s "$CACHE_DIR/${group}_folds.csv"
