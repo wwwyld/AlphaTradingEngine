@@ -27,3 +27,17 @@ Compare G14 against baseline G11 using net PnL, return, max drawdown, profit fac
 G14 is research-only. It does not replace G11 or enable live trading.
 
 The execution unit test covers both long and short positions surviving a regime handoff before their 2R target is reached.
+
+## G15: preserve 2.5R target, gate regime handoff at 2R
+
+G15 addresses the narrower interpretation of "must reach 2R before exiting":
+
+- Reuses the exact G11 entry stream, initial stop, sizing, costs, and shared-account execution.
+- Preserves G11's original 2.5R take-profit target.
+- A trend-regime handoff before 2R does not close the position; it becomes pending.
+- The pending handoff closes only when the current price can exit at or above 2R.
+- If the original entry regime returns before the 2R threshold is reached, the pending handoff is cancelled.
+- Initial stop-loss remains active throughout.
+- End-of-data settlement remains the unavoidable sample-boundary exception.
+
+G15 is the cleaner test of a minimum 2R exit threshold. Compare it with G11 and G14 to separate the effect of the threshold gate from the effect of reducing the target from 2.5R to 2R.
