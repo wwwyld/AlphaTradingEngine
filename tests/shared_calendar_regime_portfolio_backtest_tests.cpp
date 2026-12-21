@@ -73,9 +73,9 @@ int testRejectsMismatchedMinuteSymbol() {
     auto monthly = series("1M", 30, 30LL * 86400000, 500.0);
     auto weekly = series("1w", 130, 7LL * 86400000, 100.0);
     auto daily = series("1d", 850, 86400000, 20.0);
-    auto minute = series("1m", 850LL * 1440, 60000, 0.01);
+    auto minute = series("1m", 850LL * 1440, 60000, 20.0 / 1440.0);
     minute.symbol = "ETHUSDT";
-    const auto result = SharedCalendarRegimePortfolioBacktest{}.run(
+    const auto result = research::SharedCalendarRegimePortfolioBacktest{}.run(
         minute, monthly, weekly, daily);
     if (result.valid || result.error !=
         "invalid_or_mismatched_calendar_shared_portfolio_input") return 1;
