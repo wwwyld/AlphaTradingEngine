@@ -41,3 +41,14 @@ G15 addresses the narrower interpretation of "must reach 2R before exiting":
 - End-of-data settlement remains the unavoidable sample-boundary exception.
 
 G15 is the cleaner test of a minimum 2R exit threshold. Compare it with G11 and G14 to separate the effect of the threshold gate from the effect of reducing the target from 2.5R to 2R.
+
+## G16: apply the 2R gate only to long pullbacks
+
+G16 follows the directional split in G11:
+
+- Long pullback positions use the G15 minimum 2R handoff gate.
+- Short breakout positions retain G11's immediate regime handoff.
+- Both directions retain the original 2.5R target and initial stop.
+- All entries, sizing, shared-account rules, funding, fees, and slippage remain unchanged.
+
+This tests whether the 2R gate's effect is direction-dependent rather than imposing one exit policy on both G11 sleeves.
