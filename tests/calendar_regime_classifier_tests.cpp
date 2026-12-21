@@ -54,6 +54,33 @@ int testIndependentCalendarInputsAndWarmup() {
     return 0;
 }
 
+int testFlatMarketScoresAsRange() {
+    auto monthly = makeSeries("1M", 24, 30LL * 86400000, true);
+    auto weekly = makeSeries("1w", 110, 7LL * 86400000, true);
+    auto daily = makeSeries("1d", 760, 86400000, true);
+    const auto flatten = [](market::KlineSeries& series) {
+        for (auto& candle : series.candles) {
+            candle.open = 30000.0;
+            candle.high = 30010.0;
+            candle.low = 29990.0;
+            candle.close = 30000.0;
+        }
+    };
+    flatten(monthly);
+    flatten(weekly);
+    flatten(daily);
+    market::CalendarRegimeClassifier classifier(shortWarmupConfig());
+    std::vector<market::CalendarRegimeDecision> decisions;
+    if (!classifier.build(monthly, weekly, daily, decisions)) return 1;
+    const auto& last = decisions.back();
+    if (!last.valid ||
+        last.monthlyScores.strongest() != market::Regime::Range ||
+        last.weeklyScores.strongest() != market::Regime::Range ||
+        last.dailyScores.strongest() != market::Regime::Range ||
+        last.combinedScores.strongest() != market::Regime::Range) return 2;
+    return 0;
+}
+
 int testNoFutureCalendarCandleLeakage() {
     auto monthly = makeSeries("1M", 24, 30LL * 86400000, true);
     auto weekly = makeSeries("1w", 110, 7LL * 86400000, true);
@@ -87,6 +114,9 @@ int testRejectsWrongIntervalsAndUnorderedCloses() {
 int main() {
     if (int result = testIndependentCalendarInputsAndWarmup()) {
         std::cerr << "calendar inputs " << result << "\n"; return 10 + result;
+    }
+    if (int result = testFlatMarketScoresAsRange()) {
+        std::cerr << "flat market range classification " << result << "\\n"; return 15 + result;
     }
     if (int result = testNoFutureCalendarCandleLeakage()) {
         std::cerr << "calendar causality " << result << "\n"; return 20 + result;
