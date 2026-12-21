@@ -110,6 +110,30 @@ int testAtrNormalizedCacheParity() {
     return 0;
 }
 
+
+int testIndependentRangeDiagnostics() {
+    auto alternating = makeSeries("1d", 760, 86400000, true);
+    double price = 30000.0;
+    for (std::size_t i = 0; i < alternating.candles.size(); ++i) {
+        const double previous = price;
+        price += (i % 2 == 0) ? 30.0 : -30.0;
+        auto& candle = alternating.candles[i];
+        candle.open = previous;
+        candle.close = price;
+        candle.high = std::max(previous, price) + 10.0;
+        candle.low = std::min(previous, price) - 10.0;
+    }
+    market::RegimeClassifier classifier({2, 3, 5, 2, 20});
+    const auto rangeFeatures = classifier.extract(alternating);
+    const auto trendFeatures = classifier.extract(makeSeries("1d", 760, 86400000, true));
+    if (!rangeFeatures.valid || !trendFeatures.valid) return 1;
+    if (!(rangeFeatures.directionalFlipRatio > 0.8)) return 2;
+    if (trendFeatures.directionalFlipRatio != 0.0) return 3;
+    if (!(rangeFeatures.rangeWidthAtr > 0.0) ||
+        !std::isfinite(rangeFeatures.rangeWidthAtr)) return 4;
+    return 0;
+}
+
 int testNoFutureCalendarCandleLeakage() {
     auto monthly = makeSeries("1M", 24, 30LL * 86400000, true);
     auto weekly = makeSeries("1w", 110, 7LL * 86400000, true);
@@ -152,6 +176,9 @@ int main() {
     }
     if (int result = testAtrNormalizedCacheParity()) {
         std::cerr << "ATR-normalized cache parity " << result << "\\n"; return 19 + result;
+    }
+    if (int result = testIndependentRangeDiagnostics()) {
+        std::cerr << "independent range diagnostics " << result << "\\n"; return 22 + result;
     }
     if (int result = testNoFutureCalendarCandleLeakage()) {
         std::cerr << "calendar causality " << result << "\n"; return 20 + result;
