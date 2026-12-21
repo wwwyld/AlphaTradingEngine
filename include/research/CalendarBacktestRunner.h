@@ -192,6 +192,8 @@ public:
             return 6;
         }
 
+        // Persist raw directional structure as well as EMA features so score
+        // saturation can be attributed to slope, spread, or structure terms.
         // Persist every causal daily decision so regime classification can be
         // audited independently of the small number of executed trades.
         {
