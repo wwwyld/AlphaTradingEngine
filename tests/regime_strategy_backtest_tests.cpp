@@ -178,6 +178,28 @@ int main() {
         }
     }
 
+    // Strict short-only mode must suppress all Uptrend/Range entries and
+    // must never leave a Long signal eligible, even if the matrix selects one.
+    auto shortOnlyConfig = config;
+    shortOnlyConfig.shortOnly = true;
+    shortOnlyConfig.signalsOnly = true;
+    const auto shortOnly = research::RegimeStrategyBacktest{}.run(
+        m15, h1, h4, {}, shortOnlyConfig);
+    if (!shortOnly.valid || shortOnly.regimes != result.regimes ||
+        shortOnly.trendSignals.size() != result.trendSignals.size()) {
+        std::cerr << "short-only ablation failed or changed causal regime decisions\\n";
+        return 18;
+    }
+    for (std::size_t i = 0; i < shortOnly.trendSignals.size(); ++i) {
+        const auto& signal = shortOnly.trendSignals[i];
+        if (signal.valid &&
+            (shortOnly.regimes[i] != market::Regime::Downtrend ||
+             signal.side != research::TradeSide::Short)) {
+            std::cerr << "short-only mode retained a non-short/downtrend signal\\n";
+            return 19;
+        }
+    }
+
     auto baselineConfig = config;
     baselineConfig.useDecisionMatrix = false;
     const auto baseline = research::RegimeStrategyBacktest{}.run(
