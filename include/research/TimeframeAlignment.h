@@ -20,9 +20,19 @@ struct ClosedTimeframeIndices {
 // Returns the newest candle whose close timestamp is strictly earlier than
 // decisionTimeMs. Equality is deliberately excluded: a candle closing at the
 // execution bar's open is not considered available before that open.
+inline bool hasStrictlyIncreasingCloseTimes(const market::KlineSeries& series) {
+    std::int64_t previousClose = -1;
+    for (const auto& candle : series.candles) {
+        if (candle.closeTimeMs <= previousClose) return false;
+        previousClose = candle.closeTimeMs;
+    }
+    return true;
+}
+
 inline std::size_t latestStrictlyClosedIndex(
     const market::KlineSeries& series, std::int64_t decisionTimeMs) {
-    if (!series.isValid() || decisionTimeMs <= 0)
+    if (!series.isValid() || !hasStrictlyIncreasingCloseTimes(series) ||
+        decisionTimeMs <= 0)
         return ClosedTimeframeIndices::unavailable;
     const auto it = std::lower_bound(
         series.candles.begin(), series.candles.end(), decisionTimeMs,
@@ -51,6 +61,10 @@ inline bool buildMonthlyWeeklyDailyAlignment(
         !execution1m.isValid() || monthly.interval != "1M" ||
         weekly.interval != "1w" || daily.interval != "1d" ||
         execution1m.interval != "1m" ||
+        !hasStrictlyIncreasingCloseTimes(monthly) ||
+        !hasStrictlyIncreasingCloseTimes(weekly) ||
+        !hasStrictlyIncreasingCloseTimes(daily) ||
+        !hasStrictlyIncreasingCloseTimes(execution1m) ||
         monthly.symbol != weekly.symbol || monthly.symbol != daily.symbol ||
         monthly.symbol != execution1m.symbol)
         return fail("invalid_or_mismatched_month_week_day_alignment_input");
