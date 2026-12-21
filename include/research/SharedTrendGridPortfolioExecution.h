@@ -72,6 +72,12 @@ struct SharedPortfolioExecutionConfig {
     double takerFeeRate = 0.0005;
     double slippageBps = 2.0;
     bool unwindGridOnRangeExit = true;
+    // Research ablation: 0 preserves each signal's target; positive values
+    // rebuild trend target from the actual fill and initial stop distance.
+    double trendTargetRiskReward = 0.0;
+    // When enabled, trend positions ignore regime handoffs and exit only at
+    // their initial stop or target barrier (or end of available data).
+    bool holdTrendUntilBarrier = false;
 };
 
 struct SharedPortfolioExecutionTrade {
@@ -142,7 +148,9 @@ public:
             config.maxRiskFraction > 1.0 || !finitePositive(config.maxGrossLeverage) ||
             !std::isfinite(config.takerFeeRate) || config.takerFeeRate < 0.0 ||
             config.takerFeeRate > 0.1 || !std::isfinite(config.slippageBps) ||
-            config.slippageBps < 0.0 || config.slippageBps >= 10000.0)
+            config.slippageBps < 0.0 || config.slippageBps >= 10000.0 ||
+            !std::isfinite(config.trendTargetRiskReward) ||
+            config.trendTargetRiskReward < 0.0)
             return fail("invalid_shared_portfolio_execution_input");
 
         for (std::size_t i = 0; i < orders.size(); ++i) {
@@ -386,7 +394,7 @@ public:
                 for (auto& p : positions) {
                     if (p.account.quantity <= 0.0 ||
                         p.account.sleeve != SharedPortfolioSleeve::Trend) continue;
-                    if (nextRegime != p.entryRegime) {
+                    if (!config.holdTrendUntilBarrier && nextRegime != p.entryRegime) {
                         if (!closePosition(p, barIndex, bar.open,
                                            "trend_regime_handoff", true))
                             return fail("shared_ledger_append_failed");
@@ -523,7 +531,13 @@ public:
                 p.account.grossNotional = assessment.candidateNotional;
                 p.sourceOrderId = o.orderId; p.entryBar = barIndex;
                 p.entryRegime = currentRegime;
-                p.entryPrice = fill; p.stop = o.stopPrice; p.target = o.targetPrice;
+                p.entryPrice = fill; p.stop = o.stopPrice;
+                p.target = o.sleeve == SharedPortfolioSleeve::Trend &&
+                    config.trendTargetRiskReward > 0.0
+                    ? (direction > 0.0
+                        ? fill + config.trendTargetRiskReward * (fill - o.stopPrice)
+                        : fill - config.trendTargetRiskReward * (o.stopPrice - fill))
+                    : o.targetPrice;
                 p.initialRiskUsdt = assessment.approvedQuantity * riskPerUnit;
                 p.signalFeatures = o.signalFeatures;
                 p.entrySlippage = assessment.approvedQuantity * std::abs(fill - rawEntry);
