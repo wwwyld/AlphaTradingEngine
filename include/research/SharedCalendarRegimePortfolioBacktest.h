@@ -46,7 +46,7 @@ public:
         const market::KlineSeries& monthly,
         const market::KlineSeries& weekly,
         const market::KlineSeries& daily,
-        const std::vector<FundingEvent>& fundingEvents = {},
+        const std::vector<SharedPortfolioFundingPoint>& funding = {},
         SharedCalendarRegimePortfolioConfig config = {}) const {
         SharedCalendarRegimePortfolioResult out;
         const auto fail = [&](const char* message) {
@@ -186,11 +186,6 @@ public:
                     return a.activationBar < b.activationBar;
                 return a.orderId < b.orderId;
             });
-
-        std::vector<SharedPortfolioFundingPoint> funding;
-        funding.reserve(fundingEvents.size());
-        for (const auto& event : fundingEvents)
-            funding.push_back({event.timestampMs, event.markPrice, event.fundingRate});
 
         out.portfolio = SharedTrendGridPortfolioExecution{}.run(
             minuteBars, orders, regimeSchedule, funding, config.execution);
