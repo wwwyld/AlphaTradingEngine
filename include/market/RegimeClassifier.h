@@ -174,19 +174,36 @@ public:
 
     RegimeScores score(const RegimeFeatures& f) const {
         RegimeScores s;
-        if (!f.valid) return s;
-        const double emaSpread = f.emaSlow > 0.0
-            ? (f.emaFast - f.emaSlow) / f.emaSlow : 0.0;
-        const double up = clamp01(0.5 + 120.0 * std::max(0.0, f.emaLongSlope) +
-                                  80.0 * std::max(0.0, emaSpread) +
-                                  0.20 * std::max(0.0, f.structureDirection) * f.rangeEfficiency);
-        const double down = clamp01(0.5 + 120.0 * std::max(0.0, -f.emaLongSlope) +
-                                    80.0 * std::max(0.0, -emaSpread) +
-                                    0.20 * std::max(0.0, -f.structureDirection) * f.rangeEfficiency);
-        const double trendStrength = std::max(std::abs(f.emaLongSlope),
-                                               std::abs(emaSpread));
-        const double range = clamp01(1.0 - 180.0 * trendStrength -
-                                     0.35 * f.rangeEfficiency);
+        if (!f.valid || !std::isfinite(config_.trendSlopeThreshold) ||
+            config_.trendSlopeThreshold <= 0.0 ||
+            !std::isfinite(config_.trendSeparationThreshold) ||
+            config_.trendSeparationThreshold <= 0.0 ||
+            !std::isfinite(config_.rangeEfficiencyMax) ||
+            config_.rangeEfficiencyMax <= 0.0 ||
+            !std::isfinite(f.emaFast) || !std::isfinite(f.emaSlow) ||
+            !std::isfinite(f.emaLongSlope) ||
+            !std::isfinite(f.rangeEfficiency) ||
+            !std::isfinite(f.structureDirection) ||
+            f.emaSlow <= 0.0 || f.rangeEfficiency < 0.0) return s;
+
+        const double emaSpread = (f.emaFast - f.emaSlow) / f.emaSlow;
+        const double positiveSlope = clamp01(
+            std::max(0.0, f.emaLongSlope) / config_.trendSlopeThreshold);
+        const double negativeSlope = clamp01(
+            std::max(0.0, -f.emaLongSlope) / config_.trendSlopeThreshold);
+        const double positiveSpread = clamp01(
+            std::max(0.0, emaSpread) / config_.trendSeparationThreshold);
+        const double negativeSpread = clamp01(
+            std::max(0.0, -emaSpread) / config_.trendSeparationThreshold);
+        const double efficiency = clamp01(
+            f.rangeEfficiency / config_.rangeEfficiencyMax);
+
+        const double up = clamp01(0.5 * positiveSlope + 0.5 * positiveSpread +
+            0.20 * std::max(0.0, f.structureDirection) * f.rangeEfficiency);
+        const double down = clamp01(0.5 * negativeSlope + 0.5 * negativeSpread +
+            0.20 * std::max(0.0, -f.structureDirection) * f.rangeEfficiency);
+        const double directionalStrength = std::max(up, down);
+        const double range = clamp01(1.0 - directionalStrength - 0.35 * efficiency);
         s.values[0] = up;
         s.values[1] = down;
         s.values[2] = range;
