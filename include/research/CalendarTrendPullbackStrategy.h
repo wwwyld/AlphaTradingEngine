@@ -41,7 +41,7 @@ public:
             !std::isfinite(config_.minimumAtrPercent) ||
             config_.minimumAtrPercent < 0.0 ||
             !std::isfinite(config_.pullbackToleranceAtr) ||
-            config_.pullbackToleranceAtr < 0.0) return signals;
+            config_.pullbackToleranceAtr < 0.0) return {};
 
         const auto fast = ema(daily, config_.fastEmaPeriod);
         const auto pullback = ema(daily, config_.pullbackEmaPeriod);
