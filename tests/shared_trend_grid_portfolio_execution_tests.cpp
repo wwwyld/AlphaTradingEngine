@@ -168,6 +168,24 @@ int main() {
         return 13;
     }
 
+    auto shortImmediateCfg = gatedCfg;
+    shortImmediateCfg.trendRegimeExitMinRShort = 0.0;
+    const auto shortImmediate = research::SharedTrendGridPortfolioExecution{}.run(
+        shortRrBars,
+        {{54, 0, research::SharedPortfolioSleeve::Trend,
+          research::SharedPortfolioSide::Short,
+          research::SharedPortfolioOrderKind::MarketAtOpen,
+          1.0, 0.0, 103.0, 92.5, false}},
+        {{0, market::Regime::Downtrend}, {1, market::Regime::Uptrend}},
+        {}, shortImmediateCfg);
+    if (!shortImmediate.valid || shortImmediate.trades.size() != 1 ||
+        shortImmediate.trades.front().exitReason != "trend_regime_handoff" ||
+        !near(shortImmediate.trades.front().exitPrice, 100.0) ||
+        shortImmediate.trades.front().exitBar != 1) {
+        std::cerr << "short-side zero threshold must preserve immediate regime exit\\n";
+        return 15;
+    }
+
     auto recoveredBars = bars();
     recoveredBars.candles[1] = {60000, 119999, 100.0, 105.0, 99.0, 104.0, 1.0};
     recoveredBars.candles[2] = {120000, 179999, 104.0, 105.5, 103.0, 104.0, 1.0};
