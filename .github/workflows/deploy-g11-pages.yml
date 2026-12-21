@@ -1,0 +1,50 @@
+name: Publish G11 Trade Viewer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/deploy-g11-pages.yml"
+
+permissions:
+  actions: read
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the verified G8-G13 backtest artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 49922435673 --repo yuanlongdong/AlphaTradingEngine --name btcusdt-decision-matrix-offline-report --dir downloaded
+          test -s downloaded/trade-viewers/G11_long_pullback_short_breakout.html
+      - name: Prepare site
+        run: |
+          mkdir -p public
+          cp downloaded/trade-viewers/G11_long_pullback_short_breakout.html public/index.html
+          cat > public/README.txt <<'EOF'
+          G11 historical BTCUSDT trade viewer.
+          Source: AlphaTradingEngine Actions run 49922435673.
+          This is a historical backtest visualization, not a live trading interface.
+          EOF
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
