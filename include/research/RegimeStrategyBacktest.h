@@ -29,6 +29,8 @@ struct RegimeStrategyBacktestConfig {
     bool disableUptrendPullback = false;
     // Research-only ablation: suppress Range mean-reversion entries.
     bool disableRangeMeanReversion = false;
+    // Strict directional ablation: only Downtrend + Short signals may survive.
+    bool shortOnly = false;
     // Research-only ablation: require a valid sentiment observation for Downtrend pullbacks.
     bool requireAvailableSentimentForDowntrendPullback = false;
     // Research-only ablation: suppress Downtrend pullbacks when sentiment is Greed or ExtremeGreed.

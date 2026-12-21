@@ -57,6 +57,14 @@ jobs:
           test -s reports/calendar-mwd/calendar_shared_portfolio_summary.txt
           test -s reports/calendar-mwd/calendar_shared_portfolio_trades.csv
 
+      - name: Run 3-year short-only M15-H1-H4 backtest
+        run: |
+          set -euo pipefail
+          mkdir -p reports/short-only
+          ./build/binance_trader --short-only-backtest --cache-dir="data/historical/binance_um/BTCUSDT" --report-dir="reports/short-only" 2>&1 | tee reports/short-only/short-only-console.txt
+          test -s reports/short-only/short_only_summary.txt
+          test -s reports/short-only/short_only_trades.csv
+
       - name: Generate historical BTC sentiment factors
         run: |
           set -euo pipefail
