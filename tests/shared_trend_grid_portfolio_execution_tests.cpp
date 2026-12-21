@@ -126,6 +126,68 @@ int main() {
         return 11;
     }
 
+    // G15-style gate: retain the original 2.5R target, but defer a regime
+    // handoff until the position can exit at or above 2R.
+    auto gatedLongBars = bars();
+    gatedLongBars.candles[1] = {60000, 119999, 100.0, 104.0, 99.0, 103.0, 1.0};
+    gatedLongBars.candles[2] = {120000, 179999, 103.0, 105.5, 102.0, 104.0, 1.0};
+    gatedLongBars.candles[3] = {180000, 239999, 104.0, 106.0, 103.0, 105.0, 1.0};
+    auto gatedCfg = cfg;
+    gatedCfg.trendRegimeExitMinR = 2.0;
+    const auto gatedLong = research::SharedTrendGridPortfolioExecution{}.run(
+        gatedLongBars,
+        {{51, 0, research::SharedPortfolioSleeve::Trend,
+          research::SharedPortfolioSide::Long,
+          research::SharedPortfolioOrderKind::MarketAtOpen,
+          1.0, 0.0, 97.0, 107.5, false}},
+        {{0, market::Regime::Uptrend}, {1, market::Regime::Downtrend}}, {}, gatedCfg);
+    if (!gatedLong.valid || gatedLong.trades.size() != 1 ||
+        gatedLong.trades.front().exitReason != "trend_regime_handoff_after_rr_threshold" ||
+        !near(gatedLong.trades.front().exitPrice, 106.0) ||
+        gatedLong.trades.front().exitBar != 3) {
+        std::cerr << "long regime handoff must wait until 2R is reached\\n";
+        return 12;
+    }
+
+    auto gatedShortBars = bars();
+    gatedShortBars.candles[1] = {60000, 119999, 100.0, 101.0, 95.0, 97.0, 1.0};
+    gatedShortBars.candles[2] = {120000, 179999, 97.0, 98.0, 94.5, 96.0, 1.0};
+    gatedShortBars.candles[3] = {180000, 239999, 96.0, 97.0, 94.0, 95.0, 1.0};
+    const auto gatedShort = research::SharedTrendGridPortfolioExecution{}.run(
+        gatedShortBars,
+        {{52, 0, research::SharedPortfolioSleeve::Trend,
+          research::SharedPortfolioSide::Short,
+          research::SharedPortfolioOrderKind::MarketAtOpen,
+          1.0, 0.0, 103.0, 92.5, false}},
+        {{0, market::Regime::Downtrend}, {1, market::Regime::Uptrend}}, {}, gatedCfg);
+    if (!gatedShort.valid || gatedShort.trades.size() != 1 ||
+        gatedShort.trades.front().exitReason != "trend_regime_handoff_after_rr_threshold" ||
+        !near(gatedShort.trades.front().exitPrice, 94.0) ||
+        gatedShort.trades.front().exitBar != 3) {
+        std::cerr << "short regime handoff must wait until 2R is reached\\n";
+        return 13;
+    }
+
+    auto recoveredBars = bars();
+    recoveredBars.candles[1] = {60000, 119999, 100.0, 105.0, 99.0, 104.0, 1.0};
+    recoveredBars.candles[2] = {120000, 179999, 104.0, 105.5, 103.0, 104.0, 1.0};
+    recoveredBars.candles[3] = {180000, 239999, 104.0, 110.0, 103.0, 109.0, 1.0};
+    const auto recoveredRegime = research::SharedTrendGridPortfolioExecution{}.run(
+        recoveredBars,
+        {{53, 0, research::SharedPortfolioSleeve::Trend,
+          research::SharedPortfolioSide::Long,
+          research::SharedPortfolioOrderKind::MarketAtOpen,
+          1.0, 0.0, 97.0, 107.5, false}},
+        {{0, market::Regime::Uptrend}, {1, market::Regime::Downtrend},
+         {2, market::Regime::Uptrend}}, {}, gatedCfg);
+    if (!recoveredRegime.valid || recoveredRegime.trades.size() != 1 ||
+        recoveredRegime.trades.front().exitReason != "take_profit" ||
+        !near(recoveredRegime.trades.front().exitPrice, 107.5) ||
+        recoveredRegime.trades.front().exitBar != 3) {
+        std::cerr << "recovered entry regime must cancel the pending handoff exit\\n";
+        return 14;
+    }
+
     // A gap through the theoretical stop is measured separately from PnL.
     auto gapBars = bars();
     gapBars.candles[1] = {60000, 119999, 95.0, 96.0, 94.0, 95.0, 1.0};
