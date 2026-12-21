@@ -81,6 +81,21 @@ int testFlatMarketScoresAsRange() {
     return 0;
 }
 
+int testAtrNormalizedDiagnostics() {
+    const auto daily = makeSeries("1d", 760, 86400000, true);
+    market::RegimeClassifier classifier({2, 3, 5, 2, 3});
+    const auto features = classifier.extract(daily);
+    if (!features.valid || !(features.atrPercent > 0.0)) return 1;
+    const double expectedSlope = features.emaLongSlope /
+        (features.atrPercent * std::sqrt(10.0));
+    const double expectedSpread = features.emaSpread / features.atrPercent;
+    if (std::abs(features.emaLongSlopeAtr - expectedSlope) > 1e-10) return 2;
+    if (std::abs(features.emaSpreadAtr - expectedSpread) > 1e-10) return 3;
+    if (!std::isfinite(features.emaLongSlopeAtr) ||
+        !std::isfinite(features.emaSpreadAtr)) return 4;
+    return 0;
+}
+
 int testNoFutureCalendarCandleLeakage() {
     auto monthly = makeSeries("1M", 24, 30LL * 86400000, true);
     auto weekly = makeSeries("1w", 110, 7LL * 86400000, true);
@@ -117,6 +132,9 @@ int main() {
     }
     if (int result = testFlatMarketScoresAsRange()) {
         std::cerr << "flat market range classification " << result << "\\n"; return 15 + result;
+    }
+    if (int result = testAtrNormalizedDiagnostics()) {
+        std::cerr << "ATR-normalized diagnostics " << result << "\\n"; return 18 + result;
     }
     if (int result = testNoFutureCalendarCandleLeakage()) {
         std::cerr << "calendar causality " << result << "\n"; return 20 + result;
