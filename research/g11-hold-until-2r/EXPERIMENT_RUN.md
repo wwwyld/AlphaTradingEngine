@@ -1,0 +1,27 @@
+# G14: G11 fixed 2R target and hold-through-regime exit experiment
+
+This experiment adds one controlled exit-policy ablation to the existing G0-G13 shared-account tournament.
+
+## Hypothesis
+
+G11's trend entries are acceptable, but trend positions are being closed prematurely when the regime classifier changes state. G14 tests whether allowing the original position to continue until its initial stop or a fixed 2R target improves net expectancy.
+
+## Frozen inputs
+
+- Exact same G11 signal stream: long pullback in uptrend, short breakout in downtrend.
+- Same regime classifier, candles, funding events, dynamic-grid schedule, shared account, risk budget, fees and slippage.
+- Same position sizing and initial structural stop.
+- No pyramiding; one trend position at a time.
+
+## Sole exit-policy changes
+
+- Recalculate the trend target from the actual entry fill and initial stop: target distance = 2.0 × initial price risk.
+- Do not close trend inventory solely because the classified regime changes.
+- Preserve immediate initial-stop execution.
+- Preserve forced end-of-data liquidation for any position still open at the end of the sample.
+
+## Evaluation
+
+Compare G14 against baseline G11 using net PnL, return, max drawdown, profit factor, win rate, trade count, holding duration, fees, slippage, funding, MAE/MFE in R, and exit-reason distribution. Review the trade ledger and post-exit follow-through, not only aggregate return.
+
+G14 is research-only. It does not replace G11 or enable live trading.
