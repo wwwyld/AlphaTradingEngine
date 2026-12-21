@@ -13,6 +13,7 @@ struct RegimeFeatures {
     double emaSlow = 0.0;
     double emaLong = 0.0;
     double emaLongSlope = 0.0;
+    double emaSpread = 0.0;
     double adxProxy = 0.0;
     double atrPercent = 0.0;
     double rangeEfficiency = 0.0;
@@ -115,6 +116,7 @@ public:
             const double oldLong = emaAt(config_.longPeriod, slopeStart);
             f.emaLongSlope = oldLong > 0.0 ? (f.emaLong / oldLong - 1.0) : 0.0;
         }
+        f.emaSpread = f.emaSlow > 0.0 ? (f.emaFast - f.emaSlow) / f.emaSlow : 0.0;
 
         double trSum = 0.0, directional = 0.0;
         const std::size_t start = last + 1 > config_.atrPeriod ? last + 1 - config_.atrPeriod : 1;
