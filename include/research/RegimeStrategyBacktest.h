@@ -373,6 +373,19 @@ public:
                 trendSignals[i] = BacktestSignal{};
                 rangeSignals[i] = BacktestSignal{};
             }
+
+            // Strict directional ablation: shortOnly means no long entries and
+            // no range entries. A short signal is eligible only while the
+            // causal regime classifier is in Downtrend.
+            if (config.shortOnly) {
+                rangeSignals[i] = BacktestSignal{};
+                if (regimes[i] != market::Regime::Downtrend ||
+                    !trendSignals[i].valid ||
+                    trendSignals[i].side != TradeSide::Short) {
+                    trendSignals[i] = BacktestSignal{};
+                }
+            }
+
             switch (regimes[i]) {
             case market::Regime::Uptrend: ++out.uptrendBars; break;
             case market::Regime::Downtrend: ++out.downtrendBars; break;
