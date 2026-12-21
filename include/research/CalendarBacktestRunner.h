@@ -206,9 +206,9 @@ public:
                          "monthly_regime,weekly_regime,daily_regime,combined_regime,"
                          "monthly_up,monthly_down,monthly_range,weekly_up,weekly_down,weekly_range,"
                          "daily_up,daily_down,daily_range,combined_up,combined_down,combined_range,"
-                         "monthly_ema_long_slope,monthly_ema_spread,monthly_structure_direction,monthly_range_efficiency,monthly_adx_proxy,monthly_atr_percent,monthly_ema_long_slope_atr,monthly_ema_spread_atr,"
-                         "weekly_ema_long_slope,weekly_ema_spread,weekly_structure_direction,weekly_range_efficiency,weekly_adx_proxy,weekly_atr_percent,weekly_ema_long_slope_atr,weekly_ema_spread_atr,"
-                         "daily_ema_long_slope,daily_ema_spread,daily_structure_direction,daily_range_efficiency,daily_adx_proxy,daily_atr_percent,daily_ema_long_slope_atr,daily_ema_spread_atr\n";
+                         "monthly_ema_long_slope,monthly_ema_spread,monthly_structure_direction,monthly_range_efficiency,monthly_adx_proxy,monthly_atr_percent,monthly_ema_long_slope_atr,monthly_ema_spread_atr,monthly_range_width_atr,monthly_directional_flip_ratio,"
+                         "weekly_ema_long_slope,weekly_ema_spread,weekly_structure_direction,weekly_range_efficiency,weekly_adx_proxy,weekly_atr_percent,weekly_ema_long_slope_atr,weekly_ema_spread_atr,weekly_range_width_atr,weekly_directional_flip_ratio,"
+                         "daily_ema_long_slope,daily_ema_spread,daily_structure_direction,daily_range_efficiency,daily_adx_proxy,daily_atr_percent,daily_ema_long_slope_atr,daily_ema_spread_atr,daily_range_width_atr,daily_directional_flip_ratio\n";
             decisions << std::setprecision(12);
             for (const auto& d : result.decisions) {
                 const auto indexText = [](std::size_t index) {
@@ -246,6 +246,8 @@ public:
                     << featureValue(d.monthlyFeatures.atrPercent, d.valid) << ','
                     << featureValue(d.monthlyFeatures.emaLongSlopeAtr, d.valid) << ','
                     << featureValue(d.monthlyFeatures.emaSpreadAtr, d.valid) << ','
+                    << featureValue(d.monthlyFeatures.rangeWidthAtr, d.valid) << ','
+                    << featureValue(d.monthlyFeatures.directionalFlipRatio, d.valid) << ','
                     << featureValue(d.weeklyFeatures.emaLongSlope, d.valid) << ','
                     << featureValue(d.weeklyFeatures.emaSpread, d.valid) << ','
                     << featureValue(d.weeklyFeatures.structureDirection, d.valid) << ','
@@ -254,6 +256,8 @@ public:
                     << featureValue(d.weeklyFeatures.atrPercent, d.valid) << ','
                     << featureValue(d.weeklyFeatures.emaLongSlopeAtr, d.valid) << ','
                     << featureValue(d.weeklyFeatures.emaSpreadAtr, d.valid) << ','
+                    << featureValue(d.weeklyFeatures.rangeWidthAtr, d.valid) << ','
+                    << featureValue(d.weeklyFeatures.directionalFlipRatio, d.valid) << ','
                     << featureValue(d.dailyFeatures.emaLongSlope, d.valid) << ','
                     << featureValue(d.dailyFeatures.emaSpread, d.valid) << ','
                     << featureValue(d.dailyFeatures.structureDirection, d.valid) << ','
@@ -261,7 +265,9 @@ public:
                     << featureValue(d.dailyFeatures.adxProxy, d.valid) << ','
                     << featureValue(d.dailyFeatures.atrPercent, d.valid) << ','
                     << featureValue(d.dailyFeatures.emaLongSlopeAtr, d.valid) << ','
-                    << featureValue(d.dailyFeatures.emaSpreadAtr, d.valid) << '\n';
+                    << featureValue(d.dailyFeatures.emaSpreadAtr, d.valid) << ','
+                    << featureValue(d.dailyFeatures.rangeWidthAtr, d.valid) << ','
+                    << featureValue(d.dailyFeatures.directionalFlipRatio, d.valid) << '\n';
             }
             if (!decisions) {
                 std::cerr << "[FAIL] calendar decision diagnostics write failed\n";
