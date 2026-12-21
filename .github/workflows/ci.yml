@@ -12,6 +12,7 @@ on:
       - research/trend-trade-signal-attribution
       - feat/backtest-trade-visualizer
       - research/confirmed-breakout-pullback
+      - research/g11-hold-until-2r
   pull_request:
     branches:
       - main
