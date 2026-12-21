@@ -13,9 +13,12 @@ namespace market {
 struct CalendarRegimeClassifierConfig {
     // Baseline parameters are deliberately timeframe-specific. They are
     // starting values for walk-forward research, not optimized parameters.
-    RegimeClassifierConfig monthly{2, 4, 8, 3, 4};
-    RegimeClassifierConfig weekly{3, 6, 12, 5, 8};
-    RegimeClassifierConfig daily{5, 10, 20, 10, 20};
+    // Candidate thresholds are horizon-specific and intentionally remain
+    // fixed for this exploratory baseline. They must be selected on training
+    // windows and frozen before each out-of-sample fold.
+    RegimeClassifierConfig monthly{2, 4, 8, 3, 4, 0.025, 0.020, 0.55};
+    RegimeClassifierConfig weekly{3, 6, 12, 5, 8, 0.012, 0.010, 0.40};
+    RegimeClassifierConfig daily{5, 10, 20, 10, 20, 0.004, 0.003, 0.25};
     double monthlyWeight = 0.45;
     double weeklyWeight = 0.35;
     double dailyWeight = 0.20;
