@@ -81,6 +81,31 @@ int main() {
         !trendIt->signalFeatures.breakoutConfirmed ||
         result.regimeUnwinds != 2 || result.ledger.empty()) return 2;
 
+    // G14-style exit policy: ignore a regime handoff and rebuild the
+    // trend target at exactly 2R from the actual fill and initial stop.
+    auto rrBars = bars();
+    rrBars.candles[1].high = 105.0;
+    rrBars.candles[2].high = 106.0;
+    auto rr2Cfg = cfg;
+    rr2Cfg.trendTargetRiskReward = 2.0;
+    rr2Cfg.holdTrendUntilBarrier = true;
+    const auto rr2Held = research::SharedTrendGridPortfolioExecution{}.run(
+        rrBars,
+        {{41, 0, research::SharedPortfolioSleeve::Trend,
+          research::SharedPortfolioSide::Long,
+          research::SharedPortfolioOrderKind::MarketAtOpen,
+          1.0, 0.0, 97.0, 110.0, false}},
+        {{0, market::Regime::Uptrend}, {1, market::Regime::Downtrend}}, {}, rr2Cfg);
+    if (!rr2Held.valid || rr2Held.trades.size() != 1 ||
+        rr2Held.trades.front().exitReason != "take_profit" ||
+        !near(rr2Held.trades.front().entryPrice, 100.0) ||
+        !near(rr2Held.trades.front().exitPrice, 106.0) ||
+        rr2Held.trades.front().exitBar != 2 ||
+        rr2Held.regimeUnwinds != 0) {
+        std::cerr << "RR2 trend position must survive regime handoff and exit at 2R\\n";
+        return 10;
+    }
+
     // A gap through the theoretical stop is measured separately from PnL.
     auto gapBars = bars();
     gapBars.candles[1] = {60000, 119999, 95.0, 96.0, 94.0, 95.0, 1.0};
