@@ -120,10 +120,26 @@ private:
         return true;
     }
 
+    static bool validTimeframeConfig(const RegimeClassifierConfig& timeframe) {
+        return timeframe.fastPeriod > 0 &&
+               timeframe.slowPeriod > timeframe.fastPeriod &&
+               timeframe.longPeriod > timeframe.slowPeriod &&
+               timeframe.atrPeriod > 0 && timeframe.structureLookback >= 2 &&
+               std::isfinite(timeframe.trendSlopeThreshold) &&
+               timeframe.trendSlopeThreshold > 0.0 &&
+               std::isfinite(timeframe.trendSeparationThreshold) &&
+               timeframe.trendSeparationThreshold > 0.0 &&
+               std::isfinite(timeframe.rangeEfficiencyMax) &&
+               timeframe.rangeEfficiencyMax > 0.0;
+    }
+
     bool validConfig() const {
         const double total = config_.monthlyWeight + config_.weeklyWeight +
                              config_.dailyWeight;
-        return std::isfinite(config_.monthlyWeight) && config_.monthlyWeight > 0.0 &&
+        return validTimeframeConfig(config_.monthly) &&
+               validTimeframeConfig(config_.weekly) &&
+               validTimeframeConfig(config_.daily) &&
+               std::isfinite(config_.monthlyWeight) && config_.monthlyWeight > 0.0 &&
                std::isfinite(config_.weeklyWeight) && config_.weeklyWeight > 0.0 &&
                std::isfinite(config_.dailyWeight) && config_.dailyWeight > 0.0 &&
                std::isfinite(total) && total > 0.0;
