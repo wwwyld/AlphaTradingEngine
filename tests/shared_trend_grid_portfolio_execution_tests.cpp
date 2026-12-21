@@ -106,6 +106,26 @@ int main() {
         return 10;
     }
 
+    auto shortRrBars = bars();
+    shortRrBars.candles[1] = {60000, 119999, 100.0, 101.0, 95.0, 99.0, 1.0};
+    shortRrBars.candles[2] = {120000, 179999, 99.0, 100.0, 94.0, 98.0, 1.0};
+    const auto shortRr2Held = research::SharedTrendGridPortfolioExecution{}.run(
+        shortRrBars,
+        {{42, 0, research::SharedPortfolioSleeve::Trend,
+          research::SharedPortfolioSide::Short,
+          research::SharedPortfolioOrderKind::MarketAtOpen,
+          1.0, 0.0, 103.0, 90.0, false}},
+        {{0, market::Regime::Downtrend}, {1, market::Regime::Uptrend}}, {}, rr2Cfg);
+    if (!shortRr2Held.valid || shortRr2Held.trades.size() != 1 ||
+        shortRr2Held.trades.front().exitReason != "take_profit" ||
+        !near(shortRr2Held.trades.front().entryPrice, 100.0) ||
+        !near(shortRr2Held.trades.front().exitPrice, 94.0) ||
+        shortRr2Held.trades.front().exitBar != 2 ||
+        shortRr2Held.regimeUnwinds != 0) {
+        std::cerr << "short RR2 position must survive regime handoff and exit at 2R\\n";
+        return 11;
+    }
+
     // A gap through the theoretical stop is measured separately from PnL.
     auto gapBars = bars();
     gapBars.candles[1] = {60000, 119999, 95.0, 96.0, 94.0, 95.0, 1.0};
