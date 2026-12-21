@@ -44,6 +44,14 @@ jobs:
           test -s data/historical/binance_um/BTCUSDT/BTCUSDT_1M.csv
           python3 -c 'import json; m=json.load(open("data/historical/binance_um/BTCUSDT/derived-manifest.json")); assert "1w" in m["derived_files"] and "1M" in m["derived_files"]; assert m["calendar_policy"]["timezone"] == "UTC"'
 
+      - name: Run monthly weekly daily shared portfolio backtest
+        run: |
+          set -euo pipefail
+          mkdir -p reports/calendar-mwd
+          ./build/binance_trader --calendar-mwd-backtest --cache-dir="data/historical/binance_um/BTCUSDT" --report-dir="reports/calendar-mwd" 2>&1 | tee reports/calendar-mwd/calendar-backtest-console.txt
+          test -s reports/calendar-mwd/calendar_shared_portfolio_summary.txt
+          test -s reports/calendar-mwd/calendar_shared_portfolio_trades.csv
+
       - name: Generate historical BTC sentiment factors
         run: |
           set -euo pipefail
