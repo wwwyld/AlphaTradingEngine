@@ -2,7 +2,7 @@ name: BTCUSDT decision-matrix offline validation
 
 on:
   push:
-    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament]
+    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament, research/breakout-delay-combo]
 
 permissions:
   contents: read
@@ -33,6 +33,7 @@ jobs:
           set -euo pipefail
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
 
       - name: Build local 1m and derived kline caches from committed archives
         run: |
@@ -61,7 +62,10 @@ jobs:
             G9_matrix_breakout_only \
             G10_matrix_combined_only \
             G11_long_pullback_short_breakout \
-            G12_long_breakout_short_pullback; do
+            G12_long_breakout_short_pullback \
+            G13_breakout_only_stop_delay_4h \
+            G14_breakout_only_stop_delay_4h_emergency_15R \
+            G15_breakout_only_stop_delay_4h_emergency_20R; do
             grep -q "^${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
             test -s "$CACHE_DIR/${group}_trades.csv"
             test -s "$CACHE_DIR/${group}_folds.csv"
@@ -73,7 +77,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: btcusdt-decision-matrix-offline-report
+          name: btcusdt-breakout-delay-combo-report
           path: reports/*
           if-no-files-found: warn
           retention-days: 30
