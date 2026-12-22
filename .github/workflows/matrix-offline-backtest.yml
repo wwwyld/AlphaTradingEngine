@@ -67,7 +67,9 @@ jobs:
             G14_breakout_only_stop_delay_4h_emergency_15R \
             G15_breakout_only_stop_delay_4h_emergency_20R \
             G16_breakout_retest_only \
-            G17_breakout_retest_only_stop_delay_4h; do
+            G17_breakout_retest_only_stop_delay_4h \
+            G18_long_breakout_retest_short_breakout \
+            G19_long_breakout_short_breakout_retest; do
             grep -q "^${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
             test -s "$CACHE_DIR/${group}_trades.csv"
             test -s "$CACHE_DIR/${group}_folds.csv"
