@@ -260,6 +260,9 @@ int main(int argc, char** argv)
     if (fullPeriodShortBreakoutBacktest) {
         return research::FullPeriodShortBreakoutBacktestRunner::run(cacheDirectory, reportDirectory);
     }
+    if (freqtradeStrategy001Backtest) {
+        return research::FreqtradeStrategy001BacktestRunner::run(cacheDirectory, reportDirectory);
+    }
 
     if (historicalBacktest) {
         if (startTimeMs <= 0) {
