@@ -185,7 +185,7 @@ int main() {
     trailBars.candles[3].high = 105.0;
     trailBars.candles[3].low = 103.0;
     trailBars.candles[3].close = 104.0;
-    auto trailOrder = longOrder;
+    auto trailOrder = delayLong;
     trailOrder.orderId = 61;
     trailOrder.stopPrice = 95.0;
     trailOrder.targetPrice = 120.0;
