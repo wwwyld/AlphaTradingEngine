@@ -191,8 +191,8 @@ int main() {
     trailOrder.targetPrice = 120.0;
     const std::vector<research::SharedPortfolioEntryOrder> trailOrders{trailOrder};
     auto trailConfig = config;
-    trailConfig.trendTrailingActivationR = 1.0;
-    trailConfig.trendTrailingDistanceR = 0.5;
+    trailConfig.trendTrailingLongActivationR = 1.0;
+    trailConfig.trendTrailingLongDistanceR = 0.5;
     const auto trailed = research::SharedTrendGridPortfolioExecution{}.run(
         trailBars, trailOrders, upRegime, {}, trailConfig);
     if (!trailed.valid) { std::cerr << "trailing test invalid: " << trailed.error << "\\n"; return 9; }
@@ -209,6 +209,37 @@ int main() {
         std::cerr << "trailing net pnl: " << trailed.trades.front().netPnl << "\\n";
         return 13;
     }
+
+    // A long-only trailing override must not affect a short position.
+    auto noShortTrail = delayShort;
+    noShortTrail.orderId = 62;
+    noShortTrail.stopPrice = 105.0;
+    noShortTrail.targetPrice = 80.0;
+    auto shortTrailBars = trailBars;
+    shortTrailBars.candles[2].high = 100.0;
+    shortTrailBars.candles[2].low = 94.0;
+    shortTrailBars.candles[2].close = 96.0;
+    shortTrailBars.candles[3].open = 96.0;
+    shortTrailBars.candles[3].high = 97.0;
+    shortTrailBars.candles[3].low = 95.0;
+    shortTrailBars.candles[3].close = 96.0;
+    const std::vector<research::SharedPortfolioEntryOrder> shortTrailOrders{noShortTrail};
+    const auto shortUnaffected = research::SharedTrendGridPortfolioExecution{}.run(
+        shortTrailBars, shortTrailOrders, downRegime, {}, trailConfig);
+    if (!shortUnaffected.valid || shortUnaffected.trades.size() != 1 ||
+        shortUnaffected.trades.front().exitReason == "trailing_take_profit")
+        return 14;
+
+    auto shortOnlyTrailConfig = config;
+    shortOnlyTrailConfig.trendTrailingShortActivationR = 1.0;
+    shortOnlyTrailConfig.trendTrailingShortDistanceR = 0.5;
+    const auto shortTrailed = research::SharedTrendGridPortfolioExecution{}.run(
+        shortTrailBars, shortTrailOrders, downRegime, {}, shortOnlyTrailConfig);
+    if (!shortTrailed.valid || shortTrailed.trades.size() != 1 ||
+        shortTrailed.trades.front().exitReason != "trailing_take_profit" ||
+        shortTrailed.trades.front().exitBar != 3 ||
+        shortTrailed.trades.front().netPnl <= 0.0)
+        return 15;
 
     std::cout << "shared trend-grid portfolio backtest tests passed\n";
     return 0;
