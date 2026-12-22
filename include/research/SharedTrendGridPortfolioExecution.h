@@ -57,6 +57,9 @@ struct SharedPortfolioExecutionConfig {
         std::numeric_limits<std::size_t>::max();
     std::size_t trendShortStopActivationDelayMinutes =
         std::numeric_limits<std::size_t>::max();
+    // Optional emergency loss cap, expressed as a multiple of the original
+    // entry-to-stop distance. Zero disables the guard; enabled values must be >= 1R.
+    double trendStopDelayEmergencyRiskMultiple = 0.0;
     bool unwindGridOnRangeExit = true;
 };
 
@@ -120,7 +123,12 @@ public:
             config.maxRiskFraction > 1.0 || !finitePositive(config.maxGrossLeverage) ||
             !std::isfinite(config.takerFeeRate) || config.takerFeeRate < 0.0 ||
             config.takerFeeRate > 0.1 || !std::isfinite(config.slippageBps) ||
-            config.slippageBps < 0.0 || config.slippageBps >= 10000.0)
+            config.slippageBps < 0.0 || config.slippageBps >= 10000.0 ||
+            !std::isfinite(config.trendStopDelayEmergencyRiskMultiple) ||
+            config.trendStopDelayEmergencyRiskMultiple < 0.0 ||
+            (config.trendStopDelayEmergencyRiskMultiple > 0.0 &&
+             config.trendStopDelayEmergencyRiskMultiple < 1.0) ||
+            config.trendStopDelayEmergencyRiskMultiple > 10.0)
             return fail("invalid_shared_portfolio_execution_input");
 
         for (std::size_t i = 0; i < orders.size(); ++i) {
@@ -196,6 +204,7 @@ public:
             market::Regime entryRegime = market::Regime::Unknown;
             double entryPrice = 0.0, stop = 0.0, target = 0.0;
             double entryFee = 0.0, entrySlippage = 0.0, fundingPaid = 0.0;
+            double emergencyStop = 0.0;
             std::size_t stopActivationBar = 0;
         };
         struct Pending { SharedPortfolioEntryOrder order; bool active = true; };
@@ -352,21 +361,32 @@ public:
                 const bool isLong = p.account.side == SharedPortfolioSide::Long;
                 const bool stopActive = p.account.sleeve != SharedPortfolioSleeve::Trend ||
                     barIndex >= p.stopActivationBar;
-                const bool stopHit = stopActive && (isLong
+                const bool originalStopHit = stopActive && (isLong
                     ? (bar.open <= p.stop || bar.low <= p.stop)
                     : (bar.open >= p.stop || bar.high >= p.stop));
+                const bool emergencyStopActive =
+                    p.account.sleeve == SharedPortfolioSleeve::Trend &&
+                    barIndex < p.stopActivationBar && p.emergencyStop > 0.0;
+                const bool emergencyStopHit = emergencyStopActive && (isLong
+                    ? (bar.open <= p.emergencyStop || bar.low <= p.emergencyStop)
+                    : (bar.open >= p.emergencyStop || bar.high >= p.emergencyStop));
+                const bool stopHit = originalStopHit || emergencyStopHit;
                 const bool targetHit = p.target > 0.0 && (isLong
                     ? (bar.open >= p.target || bar.high >= p.target)
                     : (bar.open <= p.target || bar.low <= p.target));
+                const double activeStop = emergencyStopHit
+                    ? p.emergencyStop : p.stop;
                 if (stopHit || targetHit) {
                     const double raw = stopHit
-                        ? (isLong ? (bar.open <= p.stop ? bar.open : p.stop)
-                                  : (bar.open >= p.stop ? bar.open : p.stop))
+                        ? (isLong ? (bar.open <= activeStop ? bar.open : activeStop)
+                                  : (bar.open >= activeStop ? bar.open : activeStop))
                         : (isLong ? (bar.open >= p.target ? bar.open : p.target)
                                   : (bar.open <= p.target ? bar.open : p.target));
-                    if (!closePosition(p, barIndex, raw,
-                        stopHit ? (targetHit ? "both_barriers_stop_first" : "stop_loss")
-                                : "take_profit", false))
+                    const char* exitReason = emergencyStopHit
+                        ? "delay_emergency_stop"
+                        : (stopHit ? (targetHit ? "both_barriers_stop_first" : "stop_loss")
+                                   : "take_profit");
+                    if (!closePosition(p, barIndex, raw, exitReason, false))
                         return fail("shared_ledger_append_failed");
                 }
             }
@@ -473,6 +493,12 @@ public:
                 p.sourceOrderId = o.orderId; p.entryBar = barIndex;
                 p.entryRegime = currentRegime;
                 p.entryPrice = fill; p.stop = o.stopPrice; p.target = o.targetPrice;
+                if (o.sleeve == SharedPortfolioSleeve::Trend &&
+                    config.trendStopDelayEmergencyRiskMultiple > 0.0) {
+                    const double initialRiskDistance = std::abs(fill - o.stopPrice);
+                    p.emergencyStop = fill - direction * initialRiskDistance *
+                        config.trendStopDelayEmergencyRiskMultiple;
+                }
                 std::size_t stopDelayMinutes = 0;
                 if (o.sleeve == SharedPortfolioSleeve::Trend) {
                     stopDelayMinutes = config.trendStopActivationDelayMinutes;
