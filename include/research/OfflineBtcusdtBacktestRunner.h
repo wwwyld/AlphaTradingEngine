@@ -790,7 +790,11 @@ public:
                 !writeGroup(tournament.longBreakoutRetestShortBreakout) ||
                 !writeGroup(tournament.longBreakoutShortBreakoutRetest) ||
                 !writeGroup(tournament.breakoutOnlyTrail1RLock05R) ||
-                !writeGroup(tournament.breakoutOnlyTrail1RLock075R)) {
+                !writeGroup(tournament.breakoutOnlyTrail1RLock075R) ||
+                !writeGroup(tournament.breakoutLongTrail1RLock05R) ||
+                !writeGroup(tournament.breakoutShortTrail1RLock05R) ||
+                !writeGroup(tournament.breakoutLongTrail2RLock1R) ||
+                !writeGroup(tournament.breakoutShortTrail2RLock1R)) {
                 std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
                 return 31;
             }
@@ -853,6 +857,10 @@ public:
             printGroup(tournament.longBreakoutShortBreakoutRetest);
             printGroup(tournament.breakoutOnlyTrail1RLock05R);
             printGroup(tournament.breakoutOnlyTrail1RLock075R);
+            printGroup(tournament.breakoutLongTrail1RLock05R);
+            printGroup(tournament.breakoutShortTrail1RLock05R);
+            printGroup(tournament.breakoutLongTrail2RLock1R);
+            printGroup(tournament.breakoutShortTrail2RLock1R);
             std::cout << "trade_ledgers: " << directory
                       << "/G0_no_matrix_trades.csv, "
                       << directory << "/G1_matrix_trades.csv, "
@@ -874,7 +882,11 @@ public:
                       << directory << "/G18_long_breakout_retest_short_breakout_trades.csv, "
                       << directory << "/G19_long_breakout_short_breakout_retest_trades.csv, "
                       << directory << "/G20_breakout_only_trail_1R_lock_05R_trades.csv, "
-                      << directory << "/G21_breakout_only_trail_1R_lock_075R_trades.csv\n";
+                      << directory << "/G21_breakout_only_trail_1R_lock_075R_trades.csv, "
+                      << directory << "/G22_breakout_long_trail_1R_lock_05R_trades.csv, "
+                      << directory << "/G23_breakout_short_trail_1R_lock_05R_trades.csv, "
+                      << directory << "/G24_breakout_long_trail_2R_lock_1R_trades.csv, "
+                      << directory << "/G25_breakout_short_trail_2R_lock_1R_trades.csv\n";
             return 0;
         }
 
