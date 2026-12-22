@@ -86,6 +86,7 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup longPullbackShortBreakout;
     SharedRegimeGridTournamentGroup longBreakoutShortPullback;
     SharedRegimeGridTournamentGroup confirmedBreakoutPullback;
+    SharedRegimeGridTournamentGroup shortBreakoutOnly;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -425,6 +426,16 @@ public:
         const auto breakoutSignals = generateEntryMode(TrendEntryMode::BreakoutOnly);
         const auto combinedSignals = generateEntryMode(TrendEntryMode::Combined);
         const auto confirmedBreakoutPullbackSignals = generateEntryMode(TrendEntryMode::ConfirmedBreakoutPullback);
+        auto shortBreakoutStrategy = config.base.strategy;
+        shortBreakoutStrategy.useDecisionMatrix = true;
+        shortBreakoutStrategy.signalsOnly = true;
+        shortBreakoutStrategy.tradeStartTimeMs = 0;
+        shortBreakoutStrategy.forceTrendEntryModeOverride = true;
+        shortBreakoutStrategy.trend.entryMode = TrendEntryMode::BreakoutOnly;
+        shortBreakoutStrategy.shortOnly = true;
+        shortBreakoutStrategy.sentimentSeries.clear();
+        const auto shortBreakoutOnlySignals = RegimeStrategyBacktest{}.run(
+            m15Prefix, h1Prefix, h4Prefix, fundingOos, shortBreakoutStrategy);
         auto generateDirectionalEntryModes = [&](TrendEntryMode longMode,
                                                   TrendEntryMode shortMode) {
             auto strategy = config.base.strategy;
@@ -448,7 +459,8 @@ public:
             !pullbackSignals.valid || !breakoutSignals.valid || !combinedSignals.valid ||
             !confirmedBreakoutPullbackSignals.valid ||
             !longPullbackShortBreakoutSignals.valid ||
-            !longBreakoutShortPullbackSignals.valid)
+            !longBreakoutShortPullbackSignals.valid ||
+            !shortBreakoutOnlySignals.valid)
             return fail("one_or_more_group_signal_generators_failed");
         auto executionConfig = config.base;
         executionConfig.estimatedGridFundingCostRate = out.estimatedGridFundingCostRate;
@@ -619,13 +631,22 @@ public:
             m15Prefix, h1Prefix, fundingOos, confirmedBreakoutPullbackSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig);
+        // G14 preserves the old groups and isolates short breakout entries in
+        // classifier-confirmed downtrends, with longs, range entries and grid off.
+        auto shortBreakoutExecutionConfig = executionConfig;
+        shortBreakoutExecutionConfig.disableGridOrders = true;
+        out.shortBreakoutOnly = runGroup("G14_short_breakout_only", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, shortBreakoutOnlySignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            shortBreakoutExecutionConfig);
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
             !out.pullbackOnly.valid || !out.breakoutOnly.valid || !out.combinedOnly.valid ||
             !out.longPullbackShortBreakout.valid ||
             !out.longBreakoutShortPullback.valid ||
-            !out.confirmedBreakoutPullback.valid) {
+            !out.confirmedBreakoutPullback.valid ||
+            !out.shortBreakoutOnly.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -651,6 +672,8 @@ public:
                 out.error += ";G12=" + out.longBreakoutShortPullback.error;
             if (!out.confirmedBreakoutPullback.valid)
                 out.error += ";G13=" + out.confirmedBreakoutPullback.error;
+            if (!out.shortBreakoutOnly.valid)
+                out.error += ";G14=" + out.shortBreakoutOnly.error;
             return out;
         }
 
