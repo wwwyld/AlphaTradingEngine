@@ -131,7 +131,6 @@ public:
         // Aggregate complete UTC-aligned 5m candles from the committed 1m cache.
         market::KlineSeries m5;
         m5.symbol = "BTCUSDT"; m5.interval = "5m";
-        std::vector<std::size_t> m5LastMinute;
         for (std::size_t i = 0; i < m1.candles.size();) {
             const auto bucket = m1.candles[i].openTimeMs / 300000;
             const auto bucketStart = bucket * 300000;
@@ -153,7 +152,6 @@ public:
                     c.volume += m1.candles[k].volume;
                 }
                 m5.candles.push_back(c);
-                m5LastMinute.push_back(j - 1);
             }
             i = j;
         }
@@ -308,6 +306,8 @@ public:
             totalFees += trade.fees; totalSlippage += trade.slippage;
             if (trade.net > 0.0) ++wins; else ++losses;
             pos.open = false;
+            peak = std::max(peak, cash);
+            if (peak > 0.0) maxDd = std::max(maxDd, (peak - cash) / peak);
         }
         const double finalEquity = cash;
         double grossWins = 0.0, grossLosses = 0.0;
