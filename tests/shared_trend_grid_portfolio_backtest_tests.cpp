@@ -198,7 +198,7 @@ int main() {
     if (!trailed.valid || trailed.trades.size() != 1 ||
         trailed.trades.front().exitReason != "trailing_take_profit" ||
         trailed.trades.front().exitBar != 3 ||
-        trailed.trades.front().netPnlUsdt <= 0.0)
+        trailed.trades.front().netPnl <= 0.0)
         return 9;
 
     std::cout << "shared trend-grid portfolio backtest tests passed\n";
