@@ -794,7 +794,9 @@ public:
                 !writeGroup(tournament.breakoutLongTrail1RLock05R) ||
                 !writeGroup(tournament.breakoutShortTrail1RLock05R) ||
                 !writeGroup(tournament.breakoutLongTrail2RLock1R) ||
-                !writeGroup(tournament.breakoutShortTrail2RLock1R)) {
+                !writeGroup(tournament.breakoutShortTrail2RLock1R) ||
+                !writeGroup(tournament.breakoutBothTrail2RLock1R) ||
+                !writeGroup(tournament.breakoutBothTrail3RLock15R)) {
                 std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
                 return 31;
             }
@@ -861,6 +863,8 @@ public:
             printGroup(tournament.breakoutShortTrail1RLock05R);
             printGroup(tournament.breakoutLongTrail2RLock1R);
             printGroup(tournament.breakoutShortTrail2RLock1R);
+            printGroup(tournament.breakoutBothTrail2RLock1R);
+            printGroup(tournament.breakoutBothTrail3RLock15R);
             std::cout << "trade_ledgers: " << directory
                       << "/G0_no_matrix_trades.csv, "
                       << directory << "/G1_matrix_trades.csv, "
@@ -886,7 +890,9 @@ public:
                       << directory << "/G22_breakout_long_trail_1R_lock_05R_trades.csv, "
                       << directory << "/G23_breakout_short_trail_1R_lock_05R_trades.csv, "
                       << directory << "/G24_breakout_long_trail_2R_lock_1R_trades.csv, "
-                      << directory << "/G25_breakout_short_trail_2R_lock_1R_trades.csv\n";
+                      << directory << "/G25_breakout_short_trail_2R_lock_1R_trades.csv, "
+                      << directory << "/G26_breakout_both_trail_2R_lock_1R_trades.csv, "
+                      << directory << "/G27_breakout_both_trail_3R_lock_15R_trades.csv\n";
             return 0;
         }
 
