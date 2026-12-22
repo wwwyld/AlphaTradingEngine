@@ -90,6 +90,8 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup breakoutOnlyStopDelay4hEmergency20R;
     SharedRegimeGridTournamentGroup breakoutRetestOnly;
     SharedRegimeGridTournamentGroup breakoutRetestOnlyStopDelay4h;
+    SharedRegimeGridTournamentGroup longBreakoutRetestShortBreakout;
+    SharedRegimeGridTournamentGroup longBreakoutShortBreakoutRetest;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -448,11 +450,19 @@ public:
         const auto longBreakoutShortPullbackSignals =
             generateDirectionalEntryModes(TrendEntryMode::BreakoutOnly,
                                           TrendEntryMode::PullbackOnly);
+        const auto longBreakoutRetestShortBreakoutSignals =
+            generateDirectionalEntryModes(TrendEntryMode::BreakoutRetestOnly,
+                                          TrendEntryMode::BreakoutOnly);
+        const auto longBreakoutShortBreakoutRetestSignals =
+            generateDirectionalEntryModes(TrendEntryMode::BreakoutOnly,
+                                          TrendEntryMode::BreakoutRetestOnly);
         if (!g0Signals.valid || !g1Signals.valid || !g2Signals.valid ||
             !pullbackSignals.valid || !breakoutSignals.valid ||
             !breakoutRetestSignals.valid || !combinedSignals.valid ||
             !longPullbackShortBreakoutSignals.valid ||
-            !longBreakoutShortPullbackSignals.valid)
+            !longBreakoutShortPullbackSignals.valid ||
+            !longBreakoutRetestShortBreakoutSignals.valid ||
+            !longBreakoutShortBreakoutRetestSignals.valid)
             return fail("one_or_more_group_signal_generators_failed");
         auto executionConfig = config.base;
         executionConfig.estimatedGridFundingCostRate = out.estimatedGridFundingCostRate;
@@ -659,6 +669,18 @@ public:
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             breakoutRetestDelay);
 
+        out.longBreakoutRetestShortBreakout = runGroup(
+            "G18_long_breakout_retest_short_breakout", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, longBreakoutRetestShortBreakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            executionConfig);
+
+        out.longBreakoutShortBreakoutRetest = runGroup(
+            "G19_long_breakout_short_breakout_retest", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, longBreakoutShortBreakoutRetestSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            executionConfig);
+
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
@@ -669,7 +691,9 @@ public:
             !out.breakoutOnlyStopDelay4hEmergency15R.valid ||
             !out.breakoutOnlyStopDelay4hEmergency20R.valid ||
             !out.breakoutRetestOnly.valid ||
-            !out.breakoutRetestOnlyStopDelay4h.valid) {
+            !out.breakoutRetestOnlyStopDelay4h.valid ||
+            !out.longBreakoutRetestShortBreakout.valid ||
+            !out.longBreakoutShortBreakoutRetest.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -703,6 +727,10 @@ public:
                 out.error += ";G16=" + out.breakoutRetestOnly.error;
             if (!out.breakoutRetestOnlyStopDelay4h.valid)
                 out.error += ";G17=" + out.breakoutRetestOnlyStopDelay4h.error;
+            if (!out.longBreakoutRetestShortBreakout.valid)
+                out.error += ";G18=" + out.longBreakoutRetestShortBreakout.error;
+            if (!out.longBreakoutShortBreakoutRetest.valid)
+                out.error += ";G19=" + out.longBreakoutShortBreakoutRetest.error;
             return out;
         }
 
