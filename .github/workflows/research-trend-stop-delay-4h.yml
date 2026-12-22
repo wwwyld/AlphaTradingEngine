@@ -1,8 +1,8 @@
-name: Four-hour delayed trend stop paired backtest
+name: Four-hour delayed trend stop emergency guard paired backtest
 
 on:
   push:
-    branches: [research/trend-stop-delay-4h]
+    branches: [research/trend-stop-delay-emergency-guard]
     paths:
       - ".github/workflows/research-trend-stop-delay-4h.yml"
       - "include/research/SharedTrendGridPortfolioExecution.h"
@@ -65,13 +65,14 @@ jobs:
           echo "source_start_ms=$START_MS" | tee reports/run-metadata.txt
           echo "stop_delay_minutes=240" | tee -a reports/run-metadata.txt
           echo "directional_ablation_groups=G6_long_only_240m,G7_short_only_240m" | tee -a reports/run-metadata.txt
+          echo "emergency_guard_groups=G8_1.5R,G9_2.0R" | tee -a reports/run-metadata.txt
           ./build/binance_trader --shared-portfolio-tournament --start-ms="$START_MS" --cache-dir=data/historical/binance_um/BTCUSDT 2>&1 | tee reports/paired-backtest.txt
 
       - name: Upload paired results and ledgers
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: btcusdt-trend-stop-delay-4h-paired-results
+          name: btcusdt-trend-stop-delay-emergency-guard-results
           path: |
             reports/*
             data/historical/binance_um/BTCUSDT/G2_matrix_plus_sentiment_trades.csv
@@ -82,5 +83,9 @@ jobs:
             data/historical/binance_um/BTCUSDT/G6_matrix_sentiment_trend_long_stop_delay_4h_folds.csv
             data/historical/binance_um/BTCUSDT/G7_matrix_sentiment_trend_short_stop_delay_4h_trades.csv
             data/historical/binance_um/BTCUSDT/G7_matrix_sentiment_trend_short_stop_delay_4h_folds.csv
+            data/historical/binance_um/BTCUSDT/G8_matrix_sentiment_trend_stop_delay_4h_emergency_15R_trades.csv
+            data/historical/binance_um/BTCUSDT/G8_matrix_sentiment_trend_stop_delay_4h_emergency_15R_folds.csv
+            data/historical/binance_um/BTCUSDT/G9_matrix_sentiment_trend_stop_delay_4h_emergency_20R_trades.csv
+            data/historical/binance_um/BTCUSDT/G9_matrix_sentiment_trend_stop_delay_4h_emergency_20R_folds.csv
           if-no-files-found: warn
           retention-days: 30
