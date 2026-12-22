@@ -1,0 +1,56 @@
+name: Strategy001 exit management ablation
+
+on:
+  push:
+    branches: [research/freqtrade-strategy001-exit-ablation]
+  pull_request:
+    branches: [research/freqtrade-strategy001-exit-ablation]
+
+permissions:
+  contents: read
+
+jobs:
+  strategy001-exit-ablation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2 --target binance_trader freqtrade_strategy001_tests
+          ctest --test-dir build --output-on-failure -R '^freqtrade_strategy001_tests$'
+      - name: Prepare committed local BTCUSDT history
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_btcusdt_history.py
+          test -s data/historical/binance_um/BTCUSDT/BTCUSDT_1m.csv
+          test -s data/historical/binance_um/BTCUSDT/funding_events.csv
+      - name: Run trailing exit ablation
+        run: |
+          set -euo pipefail
+          cache="data/historical/binance_um/BTCUSDT"
+          for pct in 0.0025 0.005 0.01; do
+            tag=$(echo "$pct" | tr '.' '_')
+            out="reports/strategy001-trailing-$tag"
+            mkdir -p "$out"
+            ./build/binance_trader --freqtrade-strategy001-trailing-backtest \
+              --trailing-stop-pct="$pct" --cache-dir="$cache" --report-dir="$out" \
+              2>&1 | tee "$out/console.txt"
+            test -s "$out/strategy001_perpetual_summary.txt"
+            test -s "$out/strategy001_perpetual_trades.csv"
+          done
+      - name: Upload exit ablation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy001-exit-ablation-three-year
+          path: reports/strategy001-trailing-*
+          if-no-files-found: warn
+          retention-days: 30
