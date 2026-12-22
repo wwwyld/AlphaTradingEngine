@@ -168,7 +168,7 @@ int main() {
         guardedShort.trades.front().exitBar != 10)
         return 8;
 
-    // Trailing profit activates only after the prior completed 1m bar has
+    // Trailing profit activates only after the prior fully completed 1m bar has
     // reached +1R, then protects +0.5R with no same-bar look-ahead.
     market::KlineSeries trailBars;
     trailBars.symbol = "BTCUSDT";
