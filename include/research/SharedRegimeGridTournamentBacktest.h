@@ -80,6 +80,8 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup trendStopDelay4h;
     SharedRegimeGridTournamentGroup trendLongStopDelay4h;
     SharedRegimeGridTournamentGroup trendShortStopDelay4h;
+    SharedRegimeGridTournamentGroup trendStopDelayEmergency15R;
+    SharedRegimeGridTournamentGroup trendStopDelayEmergency20R;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -505,10 +507,27 @@ public:
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             shortOnlyDelayExecution);
 
+        auto emergency15RExecution = delayedStopExecution;
+        emergency15RExecution.execution.trendStopDelayEmergencyRiskMultiple = 1.5;
+        out.trendStopDelayEmergency15R = runGroup(
+            "G8_matrix_sentiment_trend_stop_delay_4h_emergency_15R",
+            minuteOos, m15Prefix, h1Prefix, fundingOos, g2Signals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            emergency15RExecution);
+
+        auto emergency20RExecution = delayedStopExecution;
+        emergency20RExecution.execution.trendStopDelayEmergencyRiskMultiple = 2.0;
+        out.trendStopDelayEmergency20R = runGroup(
+            "G9_matrix_sentiment_trend_stop_delay_4h_emergency_20R",
+            minuteOos, m15Prefix, h1Prefix, fundingOos, g2Signals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            emergency20RExecution);
+
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.trendStopDelay4h.valid || !out.trendLongStopDelay4h.valid ||
-            !out.trendShortStopDelay4h.valid) {
+            !out.trendShortStopDelay4h.valid || !out.trendStopDelayEmergency15R.valid ||
+            !out.trendStopDelayEmergency20R.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -524,6 +543,10 @@ public:
                 out.error += ";G6_LONG_DELAY4H=" + out.trendLongStopDelay4h.error;
             if (!out.trendShortStopDelay4h.valid)
                 out.error += ";G7_SHORT_DELAY4H=" + out.trendShortStopDelay4h.error;
+            if (!out.trendStopDelayEmergency15R.valid)
+                out.error += ";G8_EMERGENCY_15R=" + out.trendStopDelayEmergency15R.error;
+            if (!out.trendStopDelayEmergency20R.valid)
+                out.error += ";G9_EMERGENCY_20R=" + out.trendStopDelayEmergency20R.error;
             return out;
         }
 
