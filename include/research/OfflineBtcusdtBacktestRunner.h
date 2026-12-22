@@ -781,7 +781,10 @@ public:
                 !writeGroup(tournament.breakoutOnly) ||
                 !writeGroup(tournament.combinedOnly) ||
                 !writeGroup(tournament.longPullbackShortBreakout) ||
-                !writeGroup(tournament.longBreakoutShortPullback)) {
+                !writeGroup(tournament.longBreakoutShortPullback) ||
+                !writeGroup(tournament.breakoutOnlyStopDelay4h) ||
+                !writeGroup(tournament.breakoutOnlyStopDelay4hEmergency15R) ||
+                !writeGroup(tournament.breakoutOnlyStopDelay4hEmergency20R)) {
                 std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
                 return 31;
             }
@@ -835,6 +838,9 @@ public:
             printGroup(tournament.combinedOnly);
             printGroup(tournament.longPullbackShortBreakout);
             printGroup(tournament.longBreakoutShortPullback);
+            printGroup(tournament.breakoutOnlyStopDelay4h);
+            printGroup(tournament.breakoutOnlyStopDelay4hEmergency15R);
+            printGroup(tournament.breakoutOnlyStopDelay4hEmergency20R);
             std::cout << "trade_ledgers: " << directory
                       << "/G0_no_matrix_trades.csv, "
                       << directory << "/G1_matrix_trades.csv, "
@@ -847,7 +853,10 @@ public:
                       << directory << "/G9_matrix_breakout_only_trades.csv, "
                       << directory << "/G10_matrix_combined_only_trades.csv, "
                       << directory << "/G11_long_pullback_short_breakout_trades.csv, "
-                      << directory << "/G12_long_breakout_short_pullback_trades.csv\n";
+                      << directory << "/G12_long_breakout_short_pullback_trades.csv, "
+                      << directory << "/G13_breakout_only_stop_delay_4h_trades.csv, "
+                      << directory << "/G14_breakout_only_stop_delay_4h_emergency_15R_trades.csv, "
+                      << directory << "/G15_breakout_only_stop_delay_4h_emergency_20R_trades.csv\n";
             return 0;
         }
 
