@@ -2,7 +2,7 @@ name: BTCUSDT decision-matrix offline validation
 
 on:
   push:
-    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament, research/breakout-delay-combo, research/breakout-retest-entry, research/breakout-trailing-exit]
+    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament, research/breakout-delay-combo, research/breakout-retest-entry, research/breakout-trailing-exit, research/directional-trailing-exit]
 
 permissions:
   contents: read
@@ -71,7 +71,11 @@ jobs:
             G18_long_breakout_retest_short_breakout \
             G19_long_breakout_short_breakout_retest \
             G20_breakout_only_trail_1R_lock_05R \
-            G21_breakout_only_trail_1R_lock_075R; do
+            G21_breakout_only_trail_1R_lock_075R \
+            G22_breakout_long_trail_1R_lock_05R \
+            G23_breakout_short_trail_1R_lock_05R \
+            G24_breakout_long_trail_2R_lock_1R \
+            G25_breakout_short_trail_2R_lock_1R; do
             grep -q "^${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
             test -s "$CACHE_DIR/${group}_trades.csv"
             test -s "$CACHE_DIR/${group}_folds.csv"
@@ -83,7 +87,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: btcusdt-breakout-trailing-exit-report
+          name: btcusdt-directional-trailing-exit-report
           path: reports/*
           if-no-files-found: warn
           retention-days: 30
