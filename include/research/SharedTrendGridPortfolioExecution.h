@@ -427,30 +427,28 @@ public:
                         : p.entryPrice - priorMfePrice + lockDistance;
                 }
 
+                const bool originalStopActive =
+                    p.account.sleeve != SharedPortfolioSleeve::Trend ||
+                    barIndex >= p.stopActivationBar;
                 const bool emergencyStopActive =
                     p.account.sleeve == SharedPortfolioSleeve::Trend &&
-                    barIndex < p.stopActivationBar && p.emergencyStop > 0.0;
-                double activeStop = p.stop;
-                if (emergencyStopActive)
-                    activeStop = p.account.side == SharedPortfolioSide::Long
-                        ? std::max(activeStop, p.emergencyStop)
-                        : std::min(activeStop, p.emergencyStop);
+                    !originalStopActive && p.emergencyStop > 0.0;
+                double activeStop = originalStopActive ? p.stop : p.emergencyStop;
+                if (!originalStopActive && !emergencyStopActive)
+                    activeStop = trailingStop;
                 if (trailingStopActive)
                     activeStop = isLong ? std::max(activeStop, trailingStop)
                                         : std::min(activeStop, trailingStop);
                 p.activeStop = activeStop;
-                const bool stopActive = p.account.sleeve != SharedPortfolioSleeve::Trend ||
-                    barIndex >= p.stopActivationBar || emergencyStopActive ||
+                const bool stopActive = originalStopActive || emergencyStopActive ||
                     trailingStopActive;
                 const bool stopHit = stopActive && (isLong
                     ? (bar.open <= activeStop || bar.low <= activeStop)
                     : (bar.open >= activeStop || bar.high >= activeStop));
                 const bool emergencyStopHit = stopHit && emergencyStopActive &&
-                    !trailingStopActive &&
-                    ((isLong && activeStop == p.emergencyStop) ||
-                     (!isLong && activeStop == p.emergencyStop));
+                    activeStop == p.emergencyStop;
                 const bool trailingStopHit = stopHit && trailingStopActive &&
-                    activeStop != p.stop && !emergencyStopHit;
+                    activeStop == trailingStop && activeStop != p.stop;
                 const bool targetHit = p.target > 0.0 && (isLong
                     ? (bar.open >= p.target || bar.high >= p.target)
                     : (bar.open <= p.target || bar.low <= p.target));
