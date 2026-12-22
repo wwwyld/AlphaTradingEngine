@@ -99,6 +99,75 @@ int main() {
         gridded.execution.trades.front().netPnl <= 0.0)
         return 4;
 
+    // A delayed original stop ignores an early touch and activates after 240
+    // executable 1m bars. The optional emergency guard remains active meanwhile.
+    market::KlineSeries delayBars;
+    delayBars.symbol = "BTCUSDT";
+    delayBars.interval = "1m";
+    for (int i = 0; i < 300; ++i) {
+        const auto open = static_cast<std::int64_t>(i) * 60000;
+        delayBars.candles.push_back(
+            {open, open + 59999, 100.0, 101.0, 99.0, 100.0, 1.0});
+    }
+    delayBars.candles[10].low = 90.0;
+    delayBars.candles[241].low = 90.0;
+    research::SharedPortfolioEntryOrder delayLong;
+    delayLong.orderId = 51;
+    delayLong.activationBar = 1;
+    delayLong.sleeve = research::SharedPortfolioSleeve::Trend;
+    delayLong.side = research::SharedPortfolioSide::Long;
+    delayLong.requestedQuantity = 0.001;
+    delayLong.stopPrice = 95.0;
+    const std::vector<research::SharedPortfolioEntryOrder> delayLongOrders{delayLong};
+    const std::vector<research::SharedPortfolioRegimePoint> upRegime{
+        {0, market::Regime::Uptrend}
+    };
+    auto delayConfig = config;
+    delayConfig.trendStopActivationDelayMinutes = 240;
+    const auto delayed = research::SharedTrendGridPortfolioExecution{}.run(
+        delayBars, delayLongOrders, upRegime, {}, delayConfig);
+    if (!delayed.valid || delayed.trades.size() != 1 ||
+        delayed.trades.front().exitReason != "stop_loss" ||
+        delayed.trades.front().exitBar != 241)
+        return 5;
+
+    auto guardConfig = delayConfig;
+    guardConfig.trendStopDelayEmergencyRiskMultiple = 1.5;
+    const auto guarded = research::SharedTrendGridPortfolioExecution{}.run(
+        delayBars, delayLongOrders, upRegime, {}, guardConfig);
+    if (!guarded.valid || guarded.trades.size() != 1 ||
+        guarded.trades.front().exitReason != "delay_emergency_stop" ||
+        guarded.trades.front().exitBar != 10)
+        return 6;
+
+    market::KlineSeries shortDelayBars = delayBars;
+    for (auto& candle : shortDelayBars.candles) {
+        candle.high = 101.0;
+        candle.low = 99.0;
+    }
+    shortDelayBars.candles[10].high = 110.0;
+    shortDelayBars.candles[241].high = 110.0;
+    auto delayShort = delayLong;
+    delayShort.orderId = 52;
+    delayShort.side = research::SharedPortfolioSide::Short;
+    delayShort.stopPrice = 105.0;
+    const std::vector<research::SharedPortfolioEntryOrder> delayShortOrders{delayShort};
+    const std::vector<research::SharedPortfolioRegimePoint> downRegime{
+        {0, market::Regime::Downtrend}
+    };
+    const auto delayedShort = research::SharedTrendGridPortfolioExecution{}.run(
+        shortDelayBars, delayShortOrders, downRegime, {}, delayConfig);
+    if (!delayedShort.valid || delayedShort.trades.size() != 1 ||
+        delayedShort.trades.front().exitReason != "stop_loss" ||
+        delayedShort.trades.front().exitBar != 241)
+        return 7;
+    const auto guardedShort = research::SharedTrendGridPortfolioExecution{}.run(
+        shortDelayBars, delayShortOrders, downRegime, {}, guardConfig);
+    if (!guardedShort.valid || guardedShort.trades.size() != 1 ||
+        guardedShort.trades.front().exitReason != "delay_emergency_stop" ||
+        guardedShort.trades.front().exitBar != 10)
+        return 8;
+
     std::cout << "shared trend-grid portfolio backtest tests passed\n";
     return 0;
 }
