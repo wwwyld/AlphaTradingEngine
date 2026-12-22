@@ -202,6 +202,8 @@ int main(int argc, char** argv)
     bool shortOnlyBacktest = false;
     bool fullPeriodShortBreakoutBacktest = false;
     bool freqtradeStrategy001Backtest = false;
+    bool freqtradeStrategy001TrailingBacktest = false;
+    double trailingStopPct = 0.005;
     std::string reportDirectory = "reports/calendar-mwd";
     std::int64_t startTimeMs = -1;
     std::int64_t endTimeMs = 0;
@@ -214,6 +216,21 @@ int main(int argc, char** argv)
         else if (arg == "--short-only-backtest") shortOnlyBacktest = true;
         else if (arg == "--full-3y-short-breakout-backtest") fullPeriodShortBreakoutBacktest = true;
         else if (arg == "--freqtrade-strategy001-backtest") freqtradeStrategy001Backtest = true;
+        else if (arg == "--freqtrade-strategy001-trailing-backtest") freqtradeStrategy001TrailingBacktest = true;
+        else if (arg.rfind("--trailing-stop-pct=", 0) == 0) {
+            try {
+                std::size_t used = 0;
+                trailingStopPct = std::stod(arg.substr(20), &used);
+                if (used != arg.size() - 20 || !std::isfinite(trailingStopPct) ||
+                    trailingStopPct <= 0.0 || trailingStopPct >= 0.10) {
+                    std::cerr << "invalid --trailing-stop-pct value\n";
+                    return 2;
+                }
+            } catch (...) {
+                std::cerr << "invalid --trailing-stop-pct value\n";
+                return 2;
+            }
+        }
         else if (arg.rfind("--report-dir=", 0) == 0) reportDirectory = arg.substr(13);
         else if (arg == "--shared-portfolio-tournament") {
             historicalBacktest = true;
@@ -262,6 +279,10 @@ int main(int argc, char** argv)
     }
     if (freqtradeStrategy001Backtest) {
         return research::FreqtradeStrategy001BacktestRunner::run(cacheDirectory, reportDirectory);
+    }
+    if (freqtradeStrategy001TrailingBacktest) {
+        return research::FreqtradeStrategy001BacktestRunner::run(
+            cacheDirectory, reportDirectory, trailingStopPct);
     }
 
     if (historicalBacktest) {
