@@ -63,6 +63,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: strategy001-three-year-perpetual-backtest
-          path: reports/strategy001-perpetual/*\n            reports/strategy001-trailing-*
+          path: |\n            reports/strategy001-perpetual/*\n            reports/strategy001-trailing-*
           if-no-files-found: warn
           retention-days: 30
