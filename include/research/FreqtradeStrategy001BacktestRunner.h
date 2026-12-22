@@ -31,6 +31,8 @@ class FreqtradeStrategy001BacktestRunner {
         std::size_t entry = 0;
         double entryPrice = 0.0, stop = 0.0, qty = 0.0, entryFee = 0.0;
         double funding = 0.0, entrySlippage = 0.0, mae = 0.0, mfe = 0.0;
+        bool trailingArmed = false;
+        double trailingPeak = 0.0;
     };
     struct Period {
         std::size_t trades = 0, wins = 0;
@@ -93,7 +95,13 @@ class FreqtradeStrategy001BacktestRunner {
     }
 
 public:
-    static int run(const std::string& directory, const std::string& reportDirectory) {
+    static int run(const std::string& directory, const std::string& reportDirectory,
+                   double trailingStopPct = 0.0) {
+        if (!std::isfinite(trailingStopPct) || trailingStopPct < 0.0 ||
+            trailingStopPct >= 0.10) {
+            std::cerr << "[FAIL] trailing stop percentage must be in [0, 0.10)\n";
+            return 2;
+        }
         const auto path = [&](const char* name) {
             return (std::filesystem::path(directory) / name).string();
         };
@@ -231,20 +239,42 @@ public:
                                    ageMinutes >= 20 ? 0.04 : 0.05;
                 const double roiPrice = pos.entryPrice * (1.0 + feeRate + roi) /
                     ((1.0 - slipRate) * (1.0 - feeRate));
-                const bool stopHit = bar.open <= stop || bar.low <= stop;
-                const bool roiHit = bar.open >= roiPrice || bar.high >= roiPrice;
-                if (stopHit || roiHit) {
-                    if (stopHit && roiHit) ++ambiguous;
-                    const double raw = stopHit
-                        ? (bar.open <= stop ? bar.open : stop)
-                        : (bar.open >= roiPrice ? bar.open : roiPrice);
-                    const auto trade = closePosition(i, raw,
-                        stopHit ? (roiHit ? "both_barriers_stop_first" : "stop_loss")
-                                : "roi_tier", pos, cash);
+
+                // Once the ROI threshold is reached, trailing variants arm a
+                // protective stop. The new trail is evaluated from the next
+                // 1m bar onward, avoiding optimistic same-bar high/low ordering.
+                const double trailStop = pos.trailingArmed
+                    ? pos.trailingPeak * (1.0 - trailingStopPct) : 0.0;
+                const double effectiveStop = pos.trailingArmed
+                    ? std::max(stop, trailStop) : stop;
+                const bool stopHit = bar.open <= effectiveStop || bar.low <= effectiveStop;
+                const bool roiHit = !pos.trailingArmed &&
+                    (bar.open >= roiPrice || bar.high >= roiPrice);
+
+                if (stopHit) {
+                    if (roiHit) ++ambiguous;
+                    const double raw = bar.open <= effectiveStop ? bar.open : effectiveStop;
+                    const std::string reason = pos.trailingArmed && trailStop >= stop
+                        ? "trailing_stop" : "stop_loss";
+                    const auto trade = closePosition(i, raw, reason, pos, cash);
                     grossTotal += trade.gross; netTotal += trade.net;
                     totalFees += trade.fees; totalSlippage += trade.slippage;
                     if (trade.net > 0.0) ++wins; else ++losses;
                     pos.open = false; closedThisBar = true;
+                } else if (roiHit && trailingStopPct > 0.0) {
+                    pos.trailingArmed = true;
+                    pos.trailingPeak = bar.high;
+                } else if (roiHit) {
+                    const double raw = bar.open >= roiPrice ? bar.open : roiPrice;
+                    const auto trade = closePosition(i, raw, "roi_tier", pos, cash);
+                    grossTotal += trade.gross; netTotal += trade.net;
+                    totalFees += trade.fees; totalSlippage += trade.slippage;
+                    if (trade.net > 0.0) ++wins; else ++losses;
+                    pos.open = false; closedThisBar = true;
+                } else if (pos.trailingArmed) {
+                    // Update only after testing the stop derived from the prior
+                    // bar's peak: no same-candle look-ahead.
+                    pos.trailingPeak = std::max(pos.trailingPeak, bar.high);
                 } else if ((action[i] & 2) &&
                            bar.open * (1.0 - slipRate) * (1.0 - feeRate) >
                            pos.entryPrice * (1.0 + feeRate)) {
@@ -279,12 +309,20 @@ public:
                         ((1.0 - slipRate) * (1.0 - feeRate));
                     const bool entryStopHit = bar.low <= pos.stop;
                     const bool entryRoiHit = bar.high >= entryRoi;
-                    if (entryStopHit || entryRoiHit) {
-                        if (entryStopHit && entryRoiHit) ++ambiguous;
-                        const double raw = entryStopHit ? pos.stop : entryRoi;
-                        const auto trade = closePosition(i, raw,
-                            entryStopHit ? (entryRoiHit ? "entry_bar_both_stop_first" : "entry_bar_stop")
-                                         : "entry_bar_roi", pos, cash);
+                    if (entryStopHit) {
+                        if (entryRoiHit) ++ambiguous;
+                        const auto trade = closePosition(i, pos.stop,
+                            entryRoiHit ? "entry_bar_both_stop_first" : "entry_bar_stop",
+                            pos, cash);
+                        grossTotal += trade.gross; netTotal += trade.net;
+                        totalFees += trade.fees; totalSlippage += trade.slippage;
+                        if (trade.net > 0.0) ++wins; else ++losses;
+                        pos.open = false; closedThisBar = true;
+                    } else if (entryRoiHit && trailingStopPct > 0.0) {
+                        pos.trailingArmed = true;
+                        pos.trailingPeak = bar.high;
+                    } else if (entryRoiHit) {
+                        const auto trade = closePosition(i, entryRoi, "entry_bar_roi", pos, cash);
                         grossTotal += trade.gross; netTotal += trade.net;
                         totalFees += trade.fees; totalSlippage += trade.slippage;
                         if (trade.net > 0.0) ++wins; else ++losses;
@@ -353,7 +391,11 @@ public:
             << "\nmax_leverage: 1\nrisk_budget_fraction: 0.01\n"
             << "\nsource_exit_cross: EMA50 crosses ABOVE EMA100 (preserved as written)\n"
             << "roi_table: 0m=5%,20m=4%,30m=3%,60m=1%\nstoploss: -10%\n"
-            << "exit_profit_only: true\ntrailing_stop: false\n"
+            << "exit_profit_only: true\n"
+            << "trailing_stop: " << (trailingStopPct > 0.0 ? "true" : "false") << "\n"
+            << "trailing_stop_pct: " << trailingStopPct << "\n"
+            << "trailing_trigger: original ROI tier\n"
+            << "trailing_same_bar_policy: arm on trigger bar, evaluate from next 1m bar\n"
             << "real_orders_enabled: no\n";
         summary.close();
 
