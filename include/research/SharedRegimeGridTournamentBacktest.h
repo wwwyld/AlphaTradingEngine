@@ -85,6 +85,9 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup combinedOnly;
     SharedRegimeGridTournamentGroup longPullbackShortBreakout;
     SharedRegimeGridTournamentGroup longBreakoutShortPullback;
+    SharedRegimeGridTournamentGroup breakoutOnlyStopDelay4h;
+    SharedRegimeGridTournamentGroup breakoutOnlyStopDelay4hEmergency15R;
+    SharedRegimeGridTournamentGroup breakoutOnlyStopDelay4hEmergency20R;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -611,12 +614,42 @@ public:
             m15Prefix, h1Prefix, fundingOos, longBreakoutShortPullbackSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig);
+
+        // G13-G15 reuse the exact G9 breakout-only signals. Only Trend stop
+        // handling changes; the matrix gate, grid, costs, and OOS folds stay fixed.
+        auto breakoutDelayExecution = executionConfig;
+        breakoutDelayExecution.execution.trendStopActivationDelayMinutes = 240;
+        out.breakoutOnlyStopDelay4h = runGroup(
+            "G13_breakout_only_stop_delay_4h", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            breakoutDelayExecution);
+
+        auto breakoutDelayEmergency15R = breakoutDelayExecution;
+        breakoutDelayEmergency15R.execution.trendStopDelayEmergencyRiskMultiple = 1.5;
+        out.breakoutOnlyStopDelay4hEmergency15R = runGroup(
+            "G14_breakout_only_stop_delay_4h_emergency_15R", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            breakoutDelayEmergency15R);
+
+        auto breakoutDelayEmergency20R = breakoutDelayExecution;
+        breakoutDelayEmergency20R.execution.trendStopDelayEmergencyRiskMultiple = 2.0;
+        out.breakoutOnlyStopDelay4hEmergency20R = runGroup(
+            "G15_breakout_only_stop_delay_4h_emergency_20R", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            breakoutDelayEmergency20R);
+
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
             !out.pullbackOnly.valid || !out.breakoutOnly.valid || !out.combinedOnly.valid ||
             !out.longPullbackShortBreakout.valid ||
-            !out.longBreakoutShortPullback.valid) {
+            !out.longBreakoutShortPullback.valid ||
+            !out.breakoutOnlyStopDelay4h.valid ||
+            !out.breakoutOnlyStopDelay4hEmergency15R.valid ||
+            !out.breakoutOnlyStopDelay4hEmergency20R.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -640,6 +673,12 @@ public:
                 out.error += ";G11=" + out.longPullbackShortBreakout.error;
             if (!out.longBreakoutShortPullback.valid)
                 out.error += ";G12=" + out.longBreakoutShortPullback.error;
+            if (!out.breakoutOnlyStopDelay4h.valid)
+                out.error += ";G13=" + out.breakoutOnlyStopDelay4h.error;
+            if (!out.breakoutOnlyStopDelay4hEmergency15R.valid)
+                out.error += ";G14=" + out.breakoutOnlyStopDelay4hEmergency15R.error;
+            if (!out.breakoutOnlyStopDelay4hEmergency20R.valid)
+                out.error += ";G15=" + out.breakoutOnlyStopDelay4hEmergency20R.error;
             return out;
         }
 
