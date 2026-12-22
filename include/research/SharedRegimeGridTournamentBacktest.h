@@ -94,6 +94,10 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup longBreakoutShortBreakoutRetest;
     SharedRegimeGridTournamentGroup breakoutOnlyTrail1RLock05R;
     SharedRegimeGridTournamentGroup breakoutOnlyTrail1RLock075R;
+    SharedRegimeGridTournamentGroup breakoutLongTrail1RLock05R;
+    SharedRegimeGridTournamentGroup breakoutShortTrail1RLock05R;
+    SharedRegimeGridTournamentGroup breakoutLongTrail2RLock1R;
+    SharedRegimeGridTournamentGroup breakoutShortTrail2RLock1R;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -701,6 +705,42 @@ public:
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             breakoutTrail075);
 
+        auto longTrail1R = executionConfig;
+        longTrail1R.execution.trendTrailingLongActivationR = 1.0;
+        longTrail1R.execution.trendTrailingLongDistanceR = 0.5;
+        out.breakoutLongTrail1RLock05R = runGroup(
+            "G22_breakout_long_trail_1R_lock_05R", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            longTrail1R);
+
+        auto shortTrail1R = executionConfig;
+        shortTrail1R.execution.trendTrailingShortActivationR = 1.0;
+        shortTrail1R.execution.trendTrailingShortDistanceR = 0.5;
+        out.breakoutShortTrail1RLock05R = runGroup(
+            "G23_breakout_short_trail_1R_lock_05R", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            shortTrail1R);
+
+        auto longTrail2R = executionConfig;
+        longTrail2R.execution.trendTrailingLongActivationR = 2.0;
+        longTrail2R.execution.trendTrailingLongDistanceR = 1.0;
+        out.breakoutLongTrail2RLock1R = runGroup(
+            "G24_breakout_long_trail_2R_lock_1R", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            longTrail2R);
+
+        auto shortTrail2R = executionConfig;
+        shortTrail2R.execution.trendTrailingShortActivationR = 2.0;
+        shortTrail2R.execution.trendTrailingShortDistanceR = 1.0;
+        out.breakoutShortTrail2RLock1R = runGroup(
+            "G25_breakout_short_trail_2R_lock_1R", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            shortTrail2R);
+
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
@@ -715,7 +755,11 @@ public:
             !out.longBreakoutRetestShortBreakout.valid ||
             !out.longBreakoutShortBreakoutRetest.valid ||
             !out.breakoutOnlyTrail1RLock05R.valid ||
-            !out.breakoutOnlyTrail1RLock075R.valid) {
+            !out.breakoutOnlyTrail1RLock075R.valid ||
+            !out.breakoutLongTrail1RLock05R.valid ||
+            !out.breakoutShortTrail1RLock05R.valid ||
+            !out.breakoutLongTrail2RLock1R.valid ||
+            !out.breakoutShortTrail2RLock1R.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -757,6 +801,14 @@ public:
                 out.error += ";G20=" + out.breakoutOnlyTrail1RLock05R.error;
             if (!out.breakoutOnlyTrail1RLock075R.valid)
                 out.error += ";G21=" + out.breakoutOnlyTrail1RLock075R.error;
+            if (!out.breakoutLongTrail1RLock05R.valid)
+                out.error += ";G22=" + out.breakoutLongTrail1RLock05R.error;
+            if (!out.breakoutShortTrail1RLock05R.valid)
+                out.error += ";G23=" + out.breakoutShortTrail1RLock05R.error;
+            if (!out.breakoutLongTrail2RLock1R.valid)
+                out.error += ";G24=" + out.breakoutLongTrail2RLock1R.error;
+            if (!out.breakoutShortTrail2RLock1R.valid)
+                out.error += ";G25=" + out.breakoutShortTrail2RLock1R.error;
             return out;
         }
 
