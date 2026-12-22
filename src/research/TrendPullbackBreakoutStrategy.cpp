@@ -47,6 +47,9 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
         config_.trendFastEma == 0 || config_.trendSlowEma <= config_.trendFastEma ||
         config_.pullbackEma == 0 || config_.atrPeriod == 0 ||
         config_.pullbackLookback == 0 || config_.breakoutLookback == 0 ||
+        config_.breakoutRetestMaxWaitBars == 0 ||
+        config_.breakoutRetestToleranceAtr < 0.0 ||
+        config_.breakoutRetestMaxPenetrationAtr <= 0.0 ||
         config_.atrStopMultiplier <= 0.0 || config_.rewardRisk <= 0.0 ||
         config_.minAtrPercent < 0.0) return signals;
 
@@ -57,6 +60,9 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
     const auto m15Ema = ema(m15.candles, config_.pullbackEma);
     const auto m15Atr = atr(m15.candles, config_.atrPeriod);
     std::size_t p1 = 0, p4 = 0;
+    bool pendingLongRetest = false, pendingShortRetest = false;
+    double pendingLongLevel = 0.0, pendingShortLevel = 0.0;
+    std::size_t pendingLongExpiry = 0, pendingShortExpiry = 0;
 
     for (std::size_t i = 0; i < m15.candles.size(); ++i) {
         const auto& bar = m15.candles[i];
@@ -89,6 +95,112 @@ std::vector<BacktestSignal> TrendPullbackBreakoutStrategy::generate(
         }
         const bool bullish = h1Fast[p1] > h1Slow[p1] && h4Fast[p4] > h4Slow[p4];
         const bool bearish = h1Fast[p1] < h1Slow[p1] && h4Fast[p4] < h4Slow[p4];
+
+        if (config_.entryMode == TrendEntryMode::BreakoutRetestOnly) {
+            if (!bullish) pendingLongRetest = false;
+            if (!bearish) pendingShortRetest = false;
+            const double retestTolerance =
+                config_.breakoutRetestToleranceAtr * m15Atr[i];
+            const double maxPenetration =
+                config_.breakoutRetestMaxPenetrationAtr * m15Atr[i];
+
+            if (pendingLongRetest) {
+                if (i > pendingLongExpiry ||
+                    bar.close < pendingLongLevel - maxPenetration) {
+                    pendingLongRetest = false;
+                } else if (i > 0 &&
+                           bar.low <= pendingLongLevel + retestTolerance &&
+                           bar.low >= pendingLongLevel - maxPenetration &&
+                           bar.close > pendingLongLevel) {
+                    const double stop = std::min({swingLow, bar.low,
+                        bar.close - config_.atrStopMultiplier * m15Atr[i]});
+                    const double risk = bar.close - stop;
+                    pendingLongRetest = false;
+                    if (risk > 0.0) {
+                        auto& signal = signals[i];
+                        signal = {TradeSide::Long, stop,
+                            bar.close + config_.rewardRisk * risk, true};
+                        signal.signalClose = bar.close;
+                        signal.strategyAtr = m15Atr[i];
+                        signal.trendEma = m15Ema[i];
+                        signal.h1FastEma = h1Fast[p1];
+                        signal.h1SlowEma = h1Slow[p1];
+                        signal.h4FastEma = h4Fast[p4];
+                        signal.h4SlowEma = h4Slow[p4];
+                        signal.priorHigh = pendingLongLevel;
+                        signal.priorLow = priorLow;
+                        signal.swingLow = std::min(swingLow, bar.low);
+                        signal.swingHigh = swingHigh;
+                        signal.pullbackDetected = true;
+                        signal.breakoutConfirmed = true;
+                        signal.breakoutDistanceAtr =
+                            (bar.close - pendingLongLevel) / m15Atr[i];
+                        signal.stopDistanceAtr = risk / m15Atr[i];
+                        signal.targetDistanceAtr =
+                            (signal.targetPrice - bar.close) / m15Atr[i];
+                    }
+                    continue;
+                }
+            }
+
+            if (pendingShortRetest) {
+                if (i > pendingShortExpiry ||
+                    bar.close > pendingShortLevel + maxPenetration) {
+                    pendingShortRetest = false;
+                } else if (i > 0 &&
+                           bar.high >= pendingShortLevel - retestTolerance &&
+                           bar.high <= pendingShortLevel + maxPenetration &&
+                           bar.close < pendingShortLevel) {
+                    const double stop = std::max({swingHigh, bar.high,
+                        bar.close + config_.atrStopMultiplier * m15Atr[i]});
+                    const double risk = stop - bar.close;
+                    pendingShortRetest = false;
+                    if (risk > 0.0) {
+                        auto& signal = signals[i];
+                        signal = {TradeSide::Short, stop,
+                            bar.close - config_.rewardRisk * risk, true};
+                        signal.signalClose = bar.close;
+                        signal.strategyAtr = m15Atr[i];
+                        signal.trendEma = m15Ema[i];
+                        signal.h1FastEma = h1Fast[p1];
+                        signal.h1SlowEma = h1Slow[p1];
+                        signal.h4FastEma = h4Fast[p4];
+                        signal.h4SlowEma = h4Slow[p4];
+                        signal.priorHigh = priorHigh;
+                        signal.priorLow = pendingShortLevel;
+                        signal.swingLow = swingLow;
+                        signal.swingHigh = std::max(swingHigh, bar.high);
+                        signal.pullbackDetected = true;
+                        signal.breakoutConfirmed = true;
+                        signal.breakoutDistanceAtr =
+                            (pendingShortLevel - bar.close) / m15Atr[i];
+                        signal.stopDistanceAtr = risk / m15Atr[i];
+                        signal.targetDistanceAtr =
+                            (bar.close - signal.targetPrice) / m15Atr[i];
+                    }
+                    continue;
+                }
+            }
+
+            // Confirm breakout on this closed 15m bar; never enter on the
+            // confirmation candle. Wait for a later retest/reclaim instead.
+            if (!pendingLongRetest && bullish && bar.close > priorHigh) {
+                pendingLongRetest = true;
+                pendingLongLevel = priorHigh;
+                pendingLongExpiry = i + std::min(
+                    config_.breakoutRetestMaxWaitBars,
+                    m15.candles.size() - 1 - i);
+            }
+            if (!pendingShortRetest && bearish && bar.close < priorLow) {
+                pendingShortRetest = true;
+                pendingShortLevel = priorLow;
+                pendingShortExpiry = i + std::min(
+                    config_.breakoutRetestMaxWaitBars,
+                    m15.candles.size() - 1 - i);
+            }
+            continue;
+        }
+
         const bool useBreakout = config_.entryMode == TrendEntryMode::BreakoutOnly;
         const bool usePullback = config_.entryMode == TrendEntryMode::PullbackOnly;
         const bool longSetup = useBreakout ? bar.close > priorHigh
