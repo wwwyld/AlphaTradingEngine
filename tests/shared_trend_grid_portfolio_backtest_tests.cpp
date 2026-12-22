@@ -99,6 +99,64 @@ int main() {
         gridded.execution.trades.front().netPnl <= 0.0)
         return 4;
 
+    // Direction-specific stop activation: the selected side ignores an early
+    // stop touch but exits on the first touch after exactly 240 executable 1m bars.
+    market::KlineSeries delayedMinute;
+    delayedMinute.symbol = "BTCUSDT";
+    delayedMinute.interval = "1m";
+    for (int i = 0; i < 300; ++i) {
+        const auto open = static_cast<std::int64_t>(i) * 60000;
+        delayedMinute.candles.push_back(
+            {open, open + 59999, 100.0, 101.0, 99.0, 100.0, 1.0});
+    }
+    delayedMinute.candles[10].low = 90.0;
+    delayedMinute.candles[241].low = 90.0;
+    research::SharedPortfolioEntryOrder longOrder;
+    longOrder.orderId = 1;
+    longOrder.activationBar = 1;
+    longOrder.sleeve = research::SharedPortfolioSleeve::Trend;
+    longOrder.side = research::SharedPortfolioSide::Long;
+    longOrder.requestedQuantity = 0.001;
+    longOrder.stopPrice = 95.0;
+    const std::vector<research::SharedPortfolioEntryOrder> longOrders{longOrder};
+    const std::vector<research::SharedPortfolioRegimePoint> upRegime{
+        {0, market::Regime::Uptrend}
+    };
+    auto longDelayConfig = config;
+    longDelayConfig.trendLongStopActivationDelayMinutes = 240;
+    longDelayConfig.trendShortStopActivationDelayMinutes = 0;
+    const auto delayedLong = research::SharedTrendGridPortfolioExecution{}.run(
+        delayedMinute, longOrders, upRegime, {}, longDelayConfig);
+    if (!delayedLong.valid || delayedLong.trades.size() != 1 ||
+        delayedLong.trades.front().exitReason != "stop_loss" ||
+        delayedLong.trades.front().exitBar != 241)
+        return 5;
+
+    market::KlineSeries delayedShortMinute = delayedMinute;
+    for (auto& candle : delayedShortMinute.candles) {
+        candle.high = 101.0;
+        candle.low = 99.0;
+    }
+    delayedShortMinute.candles[10].high = 110.0;
+    delayedShortMinute.candles[241].high = 110.0;
+    auto shortOrder = longOrder;
+    shortOrder.orderId = 2;
+    shortOrder.side = research::SharedPortfolioSide::Short;
+    shortOrder.stopPrice = 105.0;
+    const std::vector<research::SharedPortfolioEntryOrder> shortOrders{shortOrder};
+    const std::vector<research::SharedPortfolioRegimePoint> downRegime{
+        {0, market::Regime::Downtrend}
+    };
+    auto shortDelayConfig = config;
+    shortDelayConfig.trendLongStopActivationDelayMinutes = 0;
+    shortDelayConfig.trendShortStopActivationDelayMinutes = 240;
+    const auto delayedShort = research::SharedTrendGridPortfolioExecution{}.run(
+        delayedShortMinute, shortOrders, downRegime, {}, shortDelayConfig);
+    if (!delayedShort.valid || delayedShort.trades.size() != 1 ||
+        delayedShort.trades.front().exitReason != "stop_loss" ||
+        delayedShort.trades.front().exitBar != 241)
+        return 6;
+
     std::cout << "shared trend-grid portfolio backtest tests passed\n";
     return 0;
 }
