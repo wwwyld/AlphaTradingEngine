@@ -56,8 +56,14 @@ struct SharedPortfolioExecutionConfig {
     // Optional trailing profit protection for Trend positions. Activation and
     // trail distance are measured in multiples of the original stop risk.
     // Zero activation disables trailing; otherwise 0 < distance < activation.
+    // Common fallback plus optional side-specific overrides. A side override
+    // is enabled only when its activation value is positive.
     double trendTrailingActivationR = 0.0;
     double trendTrailingDistanceR = 0.0;
+    double trendTrailingLongActivationR = 0.0;
+    double trendTrailingLongDistanceR = 0.0;
+    double trendTrailingShortActivationR = 0.0;
+    double trendTrailingShortDistanceR = 0.0;
     bool unwindGridOnRangeExit = true;
 };
 
@@ -136,14 +142,34 @@ public:
             config.trendStopDelayEmergencyRiskMultiple > 10.0 ||
             !std::isfinite(config.trendTrailingActivationR) ||
             !std::isfinite(config.trendTrailingDistanceR) ||
+            !std::isfinite(config.trendTrailingLongActivationR) ||
+            !std::isfinite(config.trendTrailingLongDistanceR) ||
+            !std::isfinite(config.trendTrailingShortActivationR) ||
+            !std::isfinite(config.trendTrailingShortDistanceR) ||
             config.trendTrailingActivationR < 0.0 ||
             config.trendTrailingDistanceR < 0.0 ||
+            config.trendTrailingLongActivationR < 0.0 ||
+            config.trendTrailingLongDistanceR < 0.0 ||
+            config.trendTrailingShortActivationR < 0.0 ||
+            config.trendTrailingShortDistanceR < 0.0 ||
             (config.trendTrailingActivationR == 0.0 &&
              config.trendTrailingDistanceR != 0.0) ||
             (config.trendTrailingActivationR > 0.0 &&
              (config.trendTrailingDistanceR <= 0.0 ||
               config.trendTrailingDistanceR >= config.trendTrailingActivationR)) ||
-            config.trendTrailingActivationR > 10.0)
+            (config.trendTrailingLongActivationR == 0.0 &&
+             config.trendTrailingLongDistanceR != 0.0) ||
+            (config.trendTrailingLongActivationR > 0.0 &&
+             (config.trendTrailingLongDistanceR <= 0.0 ||
+              config.trendTrailingLongDistanceR >= config.trendTrailingLongActivationR)) ||
+            (config.trendTrailingShortActivationR == 0.0 &&
+             config.trendTrailingShortDistanceR != 0.0) ||
+            (config.trendTrailingShortActivationR > 0.0 &&
+             (config.trendTrailingShortDistanceR <= 0.0 ||
+              config.trendTrailingShortDistanceR >= config.trendTrailingShortActivationR)) ||
+            config.trendTrailingActivationR > 10.0 ||
+            config.trendTrailingLongActivationR > 10.0 ||
+            config.trendTrailingShortActivationR > 10.0)
             return fail("invalid_shared_portfolio_execution_input");
 
         for (std::size_t i = 0; i < orders.size(); ++i) {
@@ -413,15 +439,28 @@ public:
                     : std::max(0.0, p.entryPrice - bar.low));
 
                 const double initialStopDistance = std::abs(p.entryPrice - p.stop);
+                const double trailingActivationR = isLong
+                    ? (config.trendTrailingLongActivationR > 0.0
+                        ? config.trendTrailingLongActivationR
+                        : config.trendTrailingActivationR)
+                    : (config.trendTrailingShortActivationR > 0.0
+                        ? config.trendTrailingShortActivationR
+                        : config.trendTrailingActivationR);
+                const double trailingDistanceR = isLong
+                    ? (config.trendTrailingLongActivationR > 0.0
+                        ? config.trendTrailingLongDistanceR
+                        : config.trendTrailingDistanceR)
+                    : (config.trendTrailingShortActivationR > 0.0
+                        ? config.trendTrailingShortDistanceR
+                        : config.trendTrailingDistanceR);
                 bool trailingStopActive = false;
                 double trailingStop = p.stop;
                 if (p.account.sleeve == SharedPortfolioSleeve::Trend &&
-                    config.trendTrailingActivationR > 0.0 &&
+                    trailingActivationR > 0.0 &&
                     initialStopDistance > 0.0 &&
-                    priorMfePrice >= config.trendTrailingActivationR * initialStopDistance) {
+                    priorMfePrice >= trailingActivationR * initialStopDistance) {
                     trailingStopActive = true;
-                    const double lockDistance =
-                        config.trendTrailingDistanceR * initialStopDistance;
+                    const double lockDistance = trailingDistanceR * initialStopDistance;
                     trailingStop = isLong
                         ? p.entryPrice + priorMfePrice - lockDistance
                         : p.entryPrice - priorMfePrice + lockDistance;
