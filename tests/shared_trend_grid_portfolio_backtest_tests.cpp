@@ -132,6 +132,15 @@ int main() {
         delayedLong.trades.front().exitBar != 241)
         return 5;
 
+    auto guardedLongConfig = longDelayConfig;
+    guardedLongConfig.trendStopDelayEmergencyRiskMultiple = 1.5;
+    const auto guardedLong = research::SharedTrendGridPortfolioExecution{}.run(
+        delayedMinute, longOrders, upRegime, {}, guardedLongConfig);
+    if (!guardedLong.valid || guardedLong.trades.size() != 1 ||
+        guardedLong.trades.front().exitReason != "delay_emergency_stop" ||
+        guardedLong.trades.front().exitBar != 10)
+        return 7;
+
     market::KlineSeries delayedShortMinute = delayedMinute;
     for (auto& candle : delayedShortMinute.candles) {
         candle.high = 101.0;
@@ -156,6 +165,15 @@ int main() {
         delayedShort.trades.front().exitReason != "stop_loss" ||
         delayedShort.trades.front().exitBar != 241)
         return 6;
+
+    auto guardedShortConfig = shortDelayConfig;
+    guardedShortConfig.trendStopDelayEmergencyRiskMultiple = 1.5;
+    const auto guardedShort = research::SharedTrendGridPortfolioExecution{}.run(
+        delayedShortMinute, shortOrders, downRegime, {}, guardedShortConfig);
+    if (!guardedShort.valid || guardedShort.trades.size() != 1 ||
+        guardedShort.trades.front().exitReason != "delay_emergency_stop" ||
+        guardedShort.trades.front().exitBar != 10)
+        return 8;
 
     std::cout << "shared trend-grid portfolio backtest tests passed\n";
     return 0;
