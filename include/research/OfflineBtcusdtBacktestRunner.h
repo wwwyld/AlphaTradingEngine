@@ -788,7 +788,9 @@ public:
                 !writeGroup(tournament.breakoutRetestOnly) ||
                 !writeGroup(tournament.breakoutRetestOnlyStopDelay4h) ||
                 !writeGroup(tournament.longBreakoutRetestShortBreakout) ||
-                !writeGroup(tournament.longBreakoutShortBreakoutRetest)) {
+                !writeGroup(tournament.longBreakoutShortBreakoutRetest) ||
+                !writeGroup(tournament.breakoutOnlyTrail1RLock05R) ||
+                !writeGroup(tournament.breakoutOnlyTrail1RLock075R)) {
                 std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
                 return 31;
             }
@@ -849,6 +851,8 @@ public:
             printGroup(tournament.breakoutRetestOnlyStopDelay4h);
             printGroup(tournament.longBreakoutRetestShortBreakout);
             printGroup(tournament.longBreakoutShortBreakoutRetest);
+            printGroup(tournament.breakoutOnlyTrail1RLock05R);
+            printGroup(tournament.breakoutOnlyTrail1RLock075R);
             std::cout << "trade_ledgers: " << directory
                       << "/G0_no_matrix_trades.csv, "
                       << directory << "/G1_matrix_trades.csv, "
@@ -868,7 +872,9 @@ public:
                       << directory << "/G16_breakout_retest_only_trades.csv, "
                       << directory << "/G17_breakout_retest_only_stop_delay_4h_trades.csv, "
                       << directory << "/G18_long_breakout_retest_short_breakout_trades.csv, "
-                      << directory << "/G19_long_breakout_short_breakout_retest_trades.csv\n";
+                      << directory << "/G19_long_breakout_short_breakout_retest_trades.csv, "
+                      << directory << "/G20_breakout_only_trail_1R_lock_05R_trades.csv, "
+                      << directory << "/G21_breakout_only_trail_1R_lock_075R_trades.csv\n";
             return 0;
         }
 
