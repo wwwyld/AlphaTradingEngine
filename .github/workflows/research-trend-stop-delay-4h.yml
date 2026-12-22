@@ -1,0 +1,80 @@
+name: Four-hour delayed trend stop paired backtest
+
+on:
+  push:
+    branches: [research/trend-stop-delay-4h]
+    paths:
+      - ".github/workflows/research-trend-stop-delay-4h.yml"
+      - "include/research/SharedTrendGridPortfolioExecution.h"
+      - "include/research/SharedRegimeGridTournamentBacktest.h"
+      - "include/research/OfflineBtcusdtBacktestRunner.h"
+      - "include/research/SharedRegimeGridPortfolioBacktest.h"
+      - "include/research/SharedTrendGridPortfolioBacktest.h"
+      - "include/research/SharedPortfolioStrategyAdapter.h"
+      - "scripts/prepare_btcusdt_history.py"
+      - "scripts/prepare_btcusdt_sentiment_factors.py"
+      - "data/historical/binance_um/BTCUSDT/**"
+
+permissions:
+  contents: read
+
+jobs:
+  paired-backtest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev
+
+      - name: Build C++17 engine and run tests
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
+
+      - name: Materialize complete local 1m history and derived candles
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_btcusdt_history.py
+          test -s data/historical/binance_um/BTCUSDT/BTCUSDT_1m.csv
+          test -s data/historical/binance_um/BTCUSDT/BTCUSDT_15m.csv
+          test -s data/historical/binance_um/BTCUSDT/BTCUSDT_1h.csv
+          test -s data/historical/binance_um/BTCUSDT/BTCUSDT_4h.csv
+          test -s data/historical/binance_um/BTCUSDT/funding_events.csv
+
+      - name: Build causal daily sentiment factors
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_btcusdt_sentiment_factors.py
+          test -s data/historical/binance_um/BTCUSDT/daily_sentiment_factors.csv
+
+      - name: Run paired 3-year walk-forward portfolio backtest
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          START_MS=$(python3 -c 'import json; print(json.load(open("data/historical/binance_um/BTCUSDT/derived-manifest.json"))["first_open_time_ms"])')
+          echo "source_start_ms=$START_MS" | tee reports/run-metadata.txt
+          echo "stop_delay_minutes=240" | tee -a reports/run-metadata.txt
+          ./build/binance_trader --shared-portfolio-tournament --start-ms="$START_MS" --cache-dir=data/historical/binance_um/BTCUSDT 2>&1 | tee reports/paired-backtest.txt
+
+      - name: Upload paired results and ledgers
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: btcusdt-trend-stop-delay-4h-paired-results
+          path: |
+            reports/*
+            data/historical/binance_um/BTCUSDT/G2_matrix_plus_sentiment_trades.csv
+            data/historical/binance_um/BTCUSDT/G2_matrix_plus_sentiment_folds.csv
+            data/historical/binance_um/BTCUSDT/G3_matrix_sentiment_trend_stop_delay_4h_trades.csv
+            data/historical/binance_um/BTCUSDT/G3_matrix_sentiment_trend_stop_delay_4h_folds.csv
+          if-no-files-found: warn
+          retention-days: 30
