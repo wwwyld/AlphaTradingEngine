@@ -1,4 +1,4 @@
-name: Strategy001 isolated signal tests
+name: Strategy001 isolated perpetual backtest
 
 on:
   push:
@@ -10,18 +10,45 @@ permissions:
   contents: read
 
 jobs:
-  strategy001-signal-tests:
+  strategy001-perpetual-backtest:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          lfs: false
       - name: Install build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-      - name: Build application and Strategy001 tests
+      - name: Build engine and Strategy001 tests
         run: cmake --build build --parallel 2 --target binance_trader freqtrade_strategy001_tests
       - name: Run Strategy001 signal tests
         run: ctest --test-dir build --output-on-failure -R '^freqtrade_strategy001_tests$'
+      - name: Prepare committed local BTCUSDT history
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_btcusdt_history.py
+          test -s data/historical/binance_um/BTCUSDT/BTCUSDT_1m.csv
+          test -s data/historical/binance_um/BTCUSDT/funding_events.csv
+      - name: Run isolated three-year Strategy001 perpetual adaptation
+        run: |
+          set -euo pipefail
+          mkdir -p reports/strategy001-perpetual
+          ./build/binance_trader --freqtrade-strategy001-backtest \
+            --cache-dir="data/historical/binance_um/BTCUSDT" \
+            --report-dir="reports/strategy001-perpetual" 2>&1 | tee reports/strategy001-perpetual/console.txt
+          test -s reports/strategy001-perpetual/strategy001_perpetual_summary.txt
+          test -s reports/strategy001-perpetual/strategy001_perpetual_trades.csv
+          test -s reports/strategy001-perpetual/strategy001_perpetual_monthly.csv
+          grep -q "^window_days: 1096$" reports/strategy001-perpetual/strategy001_perpetual_summary.txt
+      - name: Upload Strategy001 report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy001-three-year-perpetual-backtest
+          path: reports/strategy001-perpetual/*
+          if-no-files-found: warn
+          retention-days: 30
