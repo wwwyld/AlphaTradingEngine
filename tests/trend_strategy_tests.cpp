@@ -1,5 +1,8 @@
 #include "research/TrendPullbackBreakoutStrategy.h"
+#include <algorithm>
+#include <cmath>
 #include <iostream>
+#include <limits>
 int main() {
     market::KlineSeries m15,h1,h4;
     m15.symbol=h1.symbol=h4.symbol="BTCUSDT";
