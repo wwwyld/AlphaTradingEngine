@@ -2,7 +2,7 @@ name: BTCUSDT decision-matrix offline validation
 
 on:
   push:
-    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament, research/trend-trade-signal-attribution, feat/backtest-trade-visualizer, research/confirmed-breakout-pullback, research/month-week-day-timeframes]
+    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament, research/trend-trade-signal-attribution, feat/backtest-trade-visualizer, research/confirmed-breakout-pullback, research/month-week-day-timeframes, research/short-breakout-only-isolated]
 
 permissions:
   contents: read
@@ -88,7 +88,8 @@ jobs:
             G10_matrix_combined_only \
             G11_long_pullback_short_breakout \
             G12_long_breakout_short_pullback \
-            G13_confirmed_breakout_pullback; do
+            G13_confirmed_breakout_pullback \
+            G14_short_breakout_only; do
             grep -q "^${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
             test -s "$CACHE_DIR/${group}_trades.csv"
             test -s "$CACHE_DIR/${group}_folds.csv"
