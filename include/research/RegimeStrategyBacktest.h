@@ -130,14 +130,18 @@ public:
             ? TrendEntryMode::Combined : TrendEntryMode::PullbackOnly;
         auto breakoutConfig = config.trend;
         breakoutConfig.entryMode = TrendEntryMode::BreakoutOnly;
+        auto breakoutRetestConfig = config.trend;
+        breakoutRetestConfig.entryMode = TrendEntryMode::BreakoutRetestOnly;
         TrendPullbackBreakoutStrategy pullbackTrend(pullbackConfig);
         TrendPullbackBreakoutStrategy breakoutTrend(breakoutConfig);
+        TrendPullbackBreakoutStrategy breakoutRetestTrend(breakoutRetestConfig);
         auto baselineConfig = config.trend;
         baselineConfig.entryMode = TrendEntryMode::Combined;
         TrendPullbackBreakoutStrategy baselineTrend(baselineConfig);
         RangeMeanReversionStrategy range(config.range);
         auto pullbackSignals = pullbackTrend.generate(m15, h1, h4);
         auto breakoutSignals = breakoutTrend.generate(m15, h1, h4);
+        auto breakoutRetestSignals = breakoutRetestTrend.generate(m15, h1, h4);
         auto baselineSignals = baselineTrend.generate(m15, h1, h4);
         std::vector<BacktestSignal> trendSignals(m15.candles.size());
         std::vector<BacktestSetup> setups(m15.candles.size(), BacktestSetup::Unknown);
@@ -147,6 +151,7 @@ public:
                 if (m15.candles[i].closeTimeMs < config.tradeStartTimeMs) {
                     pullbackSignals[i] = BacktestSignal{};
                     breakoutSignals[i] = BacktestSignal{};
+                    breakoutRetestSignals[i] = BacktestSignal{};
                     baselineSignals[i] = BacktestSignal{};
                     rangeSignals[i] = BacktestSignal{};
                 }
@@ -326,6 +331,10 @@ public:
                         break;
                     case TrendEntryMode::BreakoutOnly:
                         trendSignals[i] = breakoutSignals[i];
+                        if (trendSignals[i].valid) setups[i] = BacktestSetup::TrendBreakout;
+                        break;
+                    case TrendEntryMode::BreakoutRetestOnly:
+                        trendSignals[i] = breakoutRetestSignals[i];
                         if (trendSignals[i].valid) setups[i] = BacktestSetup::TrendBreakout;
                         break;
                     case TrendEntryMode::Combined:
