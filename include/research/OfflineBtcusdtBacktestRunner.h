@@ -759,7 +759,8 @@ public:
             };
             if (!writeGroup(tournament.g0) || !writeGroup(tournament.g1) ||
                 !writeGroup(tournament.g2) || !writeGroup(tournament.matrixGridTuned) ||
-                !writeGroup(tournament.sentimentGridTuned)) {
+                !writeGroup(tournament.sentimentGridTuned) ||
+                !writeGroup(tournament.trendStopDelay4h)) {
                 std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
                 return 31;
             }
@@ -798,12 +799,14 @@ public:
             printGroup(tournament.g2);
             printGroup(tournament.matrixGridTuned);
             printGroup(tournament.sentimentGridTuned);
+            printGroup(tournament.trendStopDelay4h);
             std::cout << "trade_ledgers: " << directory
                       << "/G0_no_matrix_trades.csv, "
                       << directory << "/G1_matrix_trades.csv, "
                       << directory << "/G2_matrix_plus_sentiment_trades.csv, "
                       << directory << "/G4_matrix_grid_tuned_trades.csv, "
-                      << directory << "/G5_matrix_sentiment_grid_tuned_trades.csv\n";
+                      << directory << "/G5_matrix_sentiment_grid_tuned_trades.csv, "
+                      << directory << "/G3_matrix_sentiment_trend_stop_delay_4h_trades.csv\n";
             return 0;
         }
 
