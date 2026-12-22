@@ -272,8 +272,7 @@ public:
                     pos.stop = stop; pos.qty = qty;
                     pos.entryFee = qty * fill * feeRate;
                     pos.entrySlippage = qty * std::abs(fill - rawEntry);
-                    cash -= pos.entryFee; totalFees += pos.entryFee;
-                    totalSlippage += pos.entrySlippage;
+                    cash -= pos.entryFee;
                     ++entries;
                     // The entry-minute OHLC is after the market-open fill. Apply
                     // stop/ROI checks immediately; if both barriers are touched,
