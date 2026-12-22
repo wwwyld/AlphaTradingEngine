@@ -195,11 +195,20 @@ int main() {
     trailConfig.trendTrailingDistanceR = 0.5;
     const auto trailed = research::SharedTrendGridPortfolioExecution{}.run(
         trailBars, trailOrders, upRegime, {}, trailConfig);
-    if (!trailed.valid || trailed.trades.size() != 1 ||
-        trailed.trades.front().exitReason != "trailing_take_profit" ||
-        trailed.trades.front().exitBar != 3 ||
-        trailed.trades.front().netPnl <= 0.0)
-        return 9;
+    if (!trailed.valid) { std::cerr << "trailing test invalid: " << trailed.error << "\\n"; return 9; }
+    if (trailed.trades.size() != 1) { std::cerr << "trailing trade count: " << trailed.trades.size() << "\\n"; return 10; }
+    if (trailed.trades.front().exitReason != "trailing_take_profit") {
+        std::cerr << "trailing exit reason: " << trailed.trades.front().exitReason << "\\n";
+        return 11;
+    }
+    if (trailed.trades.front().exitBar != 3) {
+        std::cerr << "trailing exit bar: " << trailed.trades.front().exitBar << "\\n";
+        return 12;
+    }
+    if (trailed.trades.front().netPnl <= 0.0) {
+        std::cerr << "trailing net pnl: " << trailed.trades.front().netPnl << "\\n";
+        return 13;
+    }
 
     std::cout << "shared trend-grid portfolio backtest tests passed\n";
     return 0;
