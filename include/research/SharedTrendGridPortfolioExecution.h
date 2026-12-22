@@ -48,6 +48,9 @@ struct SharedPortfolioExecutionConfig {
     double maxGrossLeverage = 1.0;
     double takerFeeRate = 0.0005;
     double slippageBps = 2.0;
+    // Research-only: disable the original stop for Trend sleeve positions
+    // until N executable 1m bars after entry. Grid stops remain unchanged.
+    std::size_t trendStopActivationDelayMinutes = 0;
     bool unwindGridOnRangeExit = true;
 };
 
@@ -187,6 +190,7 @@ public:
             market::Regime entryRegime = market::Regime::Unknown;
             double entryPrice = 0.0, stop = 0.0, target = 0.0;
             double entryFee = 0.0, entrySlippage = 0.0, fundingPaid = 0.0;
+            std::size_t stopActivationBar = 0;
         };
         struct Pending { SharedPortfolioEntryOrder order; bool active = true; };
         std::vector<Position> positions;
@@ -340,9 +344,11 @@ public:
             // Existing inventory exits before any new entry on this minute.
             for (auto& p : positions) if (p.account.quantity > 0.0) {
                 const bool isLong = p.account.side == SharedPortfolioSide::Long;
-                const bool stopHit = isLong
+                const bool stopActive = p.account.sleeve != SharedPortfolioSleeve::Trend ||
+                    barIndex >= p.stopActivationBar;
+                const bool stopHit = stopActive && (isLong
                     ? (bar.open <= p.stop || bar.low <= p.stop)
-                    : (bar.open >= p.stop || bar.high >= p.stop);
+                    : (bar.open >= p.stop || bar.high >= p.stop));
                 const bool targetHit = p.target > 0.0 && (isLong
                     ? (bar.open >= p.target || bar.high >= p.target)
                     : (bar.open <= p.target || bar.low <= p.target));
@@ -461,6 +467,9 @@ public:
                 p.sourceOrderId = o.orderId; p.entryBar = barIndex;
                 p.entryRegime = currentRegime;
                 p.entryPrice = fill; p.stop = o.stopPrice; p.target = o.targetPrice;
+                p.stopActivationBar = barIndex +
+                    (o.sleeve == SharedPortfolioSleeve::Trend
+                        ? config.trendStopActivationDelayMinutes : 0U);
                 p.entrySlippage = assessment.approvedQuantity * std::abs(fill - rawEntry);
                 p.entryFee = assessment.candidateNotional * config.takerFeeRate;
                 account.realizedEquity -= p.entryFee;
@@ -476,8 +485,8 @@ public:
                 e.reason = "shared_budget_approved";
                 if (!emit(std::move(e))) return fail("shared_ledger_append_failed");
                 auto& opened = positions.back();
-                const bool sameBarStop = direction > 0.0
-                    ? bar.low <= opened.stop : bar.high >= opened.stop;
+                const bool sameBarStop = barIndex >= opened.stopActivationBar &&
+                    (direction > 0.0 ? bar.low <= opened.stop : bar.high >= opened.stop);
                 const bool sameBarTarget = opened.target > 0.0 && (direction > 0.0
                     ? bar.high >= opened.target : bar.low <= opened.target);
                 if (sameBarStop || sameBarTarget) {
