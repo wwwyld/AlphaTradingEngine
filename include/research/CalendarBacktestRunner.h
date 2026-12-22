@@ -202,7 +202,7 @@ public:
                 std::cerr << "[FAIL] cannot write calendar decision diagnostics\n";
                 return 6;
             }
-            decisions << "daily_close_time_ms,monthly_index,weekly_index,daily_index,"
+            decisions << "daily_close_time_ms,daily_open,daily_high,daily_low,daily_close,monthly_index,weekly_index,daily_index,"
                          "monthly_regime,weekly_regime,daily_regime,combined_regime,"
                          "monthly_up,monthly_down,monthly_range,weekly_up,weekly_down,weekly_range,"
                          "daily_up,daily_down,daily_range,combined_up,combined_down,combined_range,"
@@ -224,6 +224,8 @@ public:
                 };
                 const auto& candle = daily.candles[d.dailyIndex];
                 decisions << candle.closeTimeMs << ','
+                    << candle.open << ',' << candle.high << ','
+                    << candle.low << ',' << candle.close << ','
                     << indexText(d.monthlyIndex) << ',' << indexText(d.weeklyIndex) << ','
                     << d.dailyIndex << ','
                     << regimeText(d.monthlyScores, d.valid) << ','
