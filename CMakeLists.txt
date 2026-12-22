@@ -198,6 +198,6 @@ target_include_directories(shared_regime_grid_portfolio_backtest_tests PRIVATE i
 add_test(NAME shared_regime_grid_portfolio_backtest_tests
   COMMAND shared_regime_grid_portfolio_backtest_tests)
 
-add_executable(freqtrade_strategy001_tests tests/freqtrade_strategy001_tests.cpp)
+add_executable(freqtrade_strategy001_tests\n  tests/freqtrade_strategy001_tests.cpp\n  src/research/FreqtradeStrategy001.cpp\n)
 target_include_directories(freqtrade_strategy001_tests PRIVATE include)
 add_test(NAME freqtrade_strategy001_tests COMMAND freqtrade_strategy001_tests)
