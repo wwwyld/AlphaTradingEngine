@@ -231,7 +231,8 @@ public:
                 const double roi = ageMinutes >= 60 ? 0.01 :
                                    ageMinutes >= 30 ? 0.03 :
                                    ageMinutes >= 20 ? 0.04 : 0.05;
-                const double roiPrice = pos.entryPrice * (1.0 + roi);
+                const double roiPrice = pos.entryPrice * (1.0 + feeRate + roi) /
+                    ((1.0 - slipRate) * (1.0 - feeRate));
                 const bool stopHit = bar.open <= stop || bar.low <= stop;
                 const bool roiHit = bar.open >= roiPrice || bar.high >= roiPrice;
                 if (stopHit || roiHit) {
@@ -246,7 +247,9 @@ public:
                     totalFees += trade.fees; totalSlippage += trade.slippage;
                     if (trade.net > 0.0) ++wins; else ++losses;
                     pos.open = false; closedThisBar = true;
-                } else if ((action[i] & 2) && bar.open > pos.entryPrice) {
+                } else if ((action[i] & 2) &&
+                           bar.open * (1.0 - slipRate) * (1.0 - feeRate) >
+                           pos.entryPrice * (1.0 + feeRate)) {
                     const auto trade = closePosition(i, bar.open, "exit_signal_profit_only", pos, cash);
                     grossTotal += trade.gross; netTotal += trade.net;
                     totalFees += trade.fees; totalSlippage += trade.slippage;
@@ -272,6 +275,24 @@ public:
                     cash -= pos.entryFee; totalFees += pos.entryFee;
                     totalSlippage += pos.entrySlippage;
                     ++entries;
+                    // The entry-minute OHLC is after the market-open fill. Apply
+                    // stop/ROI checks immediately; if both barriers are touched,
+                    // conservatively assume the stop happened first.
+                    const double entryRoi = pos.entryPrice * (1.0 + feeRate + 0.05) /
+                        ((1.0 - slipRate) * (1.0 - feeRate));
+                    const bool entryStopHit = bar.low <= pos.stop;
+                    const bool entryRoiHit = bar.high >= entryRoi;
+                    if (entryStopHit || entryRoiHit) {
+                        if (entryStopHit && entryRoiHit) ++ambiguous;
+                        const double raw = entryStopHit ? pos.stop : entryRoi;
+                        const auto trade = closePosition(i, raw,
+                            entryStopHit ? (entryRoiHit ? "entry_bar_both_stop_first" : "entry_bar_stop")
+                                         : "entry_bar_roi", pos, cash);
+                        grossTotal += trade.gross; netTotal += trade.net;
+                        totalFees += trade.fees; totalSlippage += trade.slippage;
+                        if (trade.net > 0.0) ++wins; else ++losses;
+                        pos.open = false; closedThisBar = true;
+                    }
                 }
             }
 
