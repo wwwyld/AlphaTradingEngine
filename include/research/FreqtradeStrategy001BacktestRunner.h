@@ -275,6 +275,16 @@ public:
                     // Update only after testing the stop derived from the prior
                     // bar's peak: no same-candle look-ahead.
                     pos.trailingPeak = std::max(pos.trailingPeak, bar.high);
+                    if ((action[i] & 2) &&
+                        bar.open * (1.0 - slipRate) * (1.0 - feeRate) >
+                        pos.entryPrice * (1.0 + feeRate)) {
+                        const auto trade = closePosition(i, bar.open,
+                            "exit_signal_profit_only", pos, cash);
+                        grossTotal += trade.gross; netTotal += trade.net;
+                        totalFees += trade.fees; totalSlippage += trade.slippage;
+                        if (trade.net > 0.0) ++wins; else ++losses;
+                        pos.open = false; closedThisBar = true;
+                    }
                 } else if ((action[i] & 2) &&
                            bar.open * (1.0 - slipRate) * (1.0 - feeRate) >
                            pos.entryPrice * (1.0 + feeRate)) {
