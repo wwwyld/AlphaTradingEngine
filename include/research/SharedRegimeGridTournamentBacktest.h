@@ -92,6 +92,8 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup breakoutRetestOnlyStopDelay4h;
     SharedRegimeGridTournamentGroup longBreakoutRetestShortBreakout;
     SharedRegimeGridTournamentGroup longBreakoutShortBreakoutRetest;
+    SharedRegimeGridTournamentGroup breakoutOnlyTrail1RLock05R;
+    SharedRegimeGridTournamentGroup breakoutOnlyTrail1RLock075R;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -681,6 +683,24 @@ public:
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig);
 
+        auto breakoutTrail05 = executionConfig;
+        breakoutTrail05.execution.trendTrailingActivationR = 1.0;
+        breakoutTrail05.execution.trendTrailingDistanceR = 0.5;
+        out.breakoutOnlyTrail1RLock05R = runGroup(
+            "G20_breakout_only_trail_1R_lock_05R", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            breakoutTrail05);
+
+        auto breakoutTrail075 = executionConfig;
+        breakoutTrail075.execution.trendTrailingActivationR = 1.0;
+        breakoutTrail075.execution.trendTrailingDistanceR = 0.75;
+        out.breakoutOnlyTrail1RLock075R = runGroup(
+            "G21_breakout_only_trail_1R_lock_075R", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            breakoutTrail075);
+
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
@@ -693,7 +713,9 @@ public:
             !out.breakoutRetestOnly.valid ||
             !out.breakoutRetestOnlyStopDelay4h.valid ||
             !out.longBreakoutRetestShortBreakout.valid ||
-            !out.longBreakoutShortBreakoutRetest.valid) {
+            !out.longBreakoutShortBreakoutRetest.valid ||
+            !out.breakoutOnlyTrail1RLock05R.valid ||
+            !out.breakoutOnlyTrail1RLock075R.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -731,6 +753,10 @@ public:
                 out.error += ";G18=" + out.longBreakoutRetestShortBreakout.error;
             if (!out.longBreakoutShortBreakoutRetest.valid)
                 out.error += ";G19=" + out.longBreakoutShortBreakoutRetest.error;
+            if (!out.breakoutOnlyTrail1RLock05R.valid)
+                out.error += ";G20=" + out.breakoutOnlyTrail1RLock05R.error;
+            if (!out.breakoutOnlyTrail1RLock075R.valid)
+                out.error += ";G21=" + out.breakoutOnlyTrail1RLock075R.error;
             return out;
         }
 
