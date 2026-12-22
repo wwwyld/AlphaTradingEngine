@@ -51,6 +51,12 @@ struct SharedPortfolioExecutionConfig {
     // Research-only: disable the original stop for Trend sleeve positions
     // until N executable 1m bars after entry. Grid stops remain unchanged.
     std::size_t trendStopActivationDelayMinutes = 0;
+    // max() means inherit trendStopActivationDelayMinutes; explicit zero disables
+    // the delay for one direction while the other direction is delayed.
+    std::size_t trendLongStopActivationDelayMinutes =
+        std::numeric_limits<std::size_t>::max();
+    std::size_t trendShortStopActivationDelayMinutes =
+        std::numeric_limits<std::size_t>::max();
     bool unwindGridOnRangeExit = true;
 };
 
@@ -467,9 +473,19 @@ public:
                 p.sourceOrderId = o.orderId; p.entryBar = barIndex;
                 p.entryRegime = currentRegime;
                 p.entryPrice = fill; p.stop = o.stopPrice; p.target = o.targetPrice;
-                p.stopActivationBar = barIndex +
-                    (o.sleeve == SharedPortfolioSleeve::Trend
-                        ? config.trendStopActivationDelayMinutes : 0U);
+                std::size_t stopDelayMinutes = 0;
+                if (o.sleeve == SharedPortfolioSleeve::Trend) {
+                    stopDelayMinutes = config.trendStopActivationDelayMinutes;
+                    if (o.side == SharedPortfolioSide::Long &&
+                        config.trendLongStopActivationDelayMinutes !=
+                            std::numeric_limits<std::size_t>::max())
+                        stopDelayMinutes = config.trendLongStopActivationDelayMinutes;
+                    else if (o.side == SharedPortfolioSide::Short &&
+                             config.trendShortStopActivationDelayMinutes !=
+                                std::numeric_limits<std::size_t>::max())
+                        stopDelayMinutes = config.trendShortStopActivationDelayMinutes;
+                }
+                p.stopActivationBar = barIndex + stopDelayMinutes;
                 p.entrySlippage = assessment.approvedQuantity * std::abs(fill - rawEntry);
                 p.entryFee = assessment.candidateNotional * config.takerFeeRate;
                 account.realizedEquity -= p.entryFee;
