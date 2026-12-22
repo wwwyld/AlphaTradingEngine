@@ -63,6 +63,7 @@ jobs:
           START_MS=$(python3 -c 'import json; print(json.load(open("data/historical/binance_um/BTCUSDT/derived-manifest.json"))["first_open_time_ms"])')
           echo "source_start_ms=$START_MS" | tee reports/run-metadata.txt
           echo "stop_delay_minutes=240" | tee -a reports/run-metadata.txt
+          echo "directional_ablation_groups=G6_long_only_240m,G7_short_only_240m" | tee -a reports/run-metadata.txt
           ./build/binance_trader --shared-portfolio-tournament --start-ms="$START_MS" --cache-dir=data/historical/binance_um/BTCUSDT 2>&1 | tee reports/paired-backtest.txt
 
       - name: Upload paired results and ledgers
@@ -76,5 +77,9 @@ jobs:
             data/historical/binance_um/BTCUSDT/G2_matrix_plus_sentiment_folds.csv
             data/historical/binance_um/BTCUSDT/G3_matrix_sentiment_trend_stop_delay_4h_trades.csv
             data/historical/binance_um/BTCUSDT/G3_matrix_sentiment_trend_stop_delay_4h_folds.csv
+            data/historical/binance_um/BTCUSDT/G6_matrix_sentiment_trend_long_stop_delay_4h_trades.csv
+            data/historical/binance_um/BTCUSDT/G6_matrix_sentiment_trend_long_stop_delay_4h_folds.csv
+            data/historical/binance_um/BTCUSDT/G7_matrix_sentiment_trend_short_stop_delay_4h_trades.csv
+            data/historical/binance_um/BTCUSDT/G7_matrix_sentiment_trend_short_stop_delay_4h_folds.csv
           if-no-files-found: warn
           retention-days: 30
