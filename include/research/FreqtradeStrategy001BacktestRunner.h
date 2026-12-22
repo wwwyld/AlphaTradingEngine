@@ -203,7 +203,7 @@ public:
             t.funding = p.funding;
             t.slippage = p.entrySlippage + p.qty * std::abs(t.exitPrice - rawExit);
             t.net = t.gross - t.fees + t.funding;
-            t.mae = p.mae; t.mfe = p.mfe; t.reason = reason;
+            t.mae = p.mae * p.qty; t.mfe = p.mfe * p.qty; t.reason = reason;
             balance += p.qty * (t.exitPrice - p.entryPrice) - exitFee;
             trades.push_back(t);
             return t;
