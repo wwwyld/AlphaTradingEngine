@@ -78,6 +78,8 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup sentimentGridTuned;
     // Paired ablation: G2 strategy and baseline grid, but trend stops activate 4h after entry.
     SharedRegimeGridTournamentGroup trendStopDelay4h;
+    SharedRegimeGridTournamentGroup trendLongStopDelay4h;
+    SharedRegimeGridTournamentGroup trendShortStopDelay4h;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -484,9 +486,29 @@ public:
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             delayedStopExecution);
 
+        // Direction-isolated ablations: only one trend side receives the 4h delay.
+        auto longOnlyDelayExecution = executionConfig;
+        longOnlyDelayExecution.execution.trendLongStopActivationDelayMinutes = 240;
+        longOnlyDelayExecution.execution.trendShortStopActivationDelayMinutes = 0;
+        out.trendLongStopDelay4h = runGroup(
+            "G6_matrix_sentiment_trend_long_stop_delay_4h",
+            minuteOos, m15Prefix, h1Prefix, fundingOos, g2Signals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            longOnlyDelayExecution);
+
+        auto shortOnlyDelayExecution = executionConfig;
+        shortOnlyDelayExecution.execution.trendLongStopActivationDelayMinutes = 0;
+        shortOnlyDelayExecution.execution.trendShortStopActivationDelayMinutes = 240;
+        out.trendShortStopDelay4h = runGroup(
+            "G7_matrix_sentiment_trend_short_stop_delay_4h",
+            minuteOos, m15Prefix, h1Prefix, fundingOos, g2Signals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            shortOnlyDelayExecution);
+
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
-            !out.trendStopDelay4h.valid) {
+            !out.trendStopDelay4h.valid || !out.trendLongStopDelay4h.valid ||
+            !out.trendShortStopDelay4h.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -498,6 +520,10 @@ public:
                 out.error += ";G5=" + out.sentimentGridTuned.error;
             if (!out.trendStopDelay4h.valid)
                 out.error += ";G3_DELAY4H=" + out.trendStopDelay4h.error;
+            if (!out.trendLongStopDelay4h.valid)
+                out.error += ";G6_LONG_DELAY4H=" + out.trendLongStopDelay4h.error;
+            if (!out.trendShortStopDelay4h.valid)
+                out.error += ";G7_SHORT_DELAY4H=" + out.trendShortStopDelay4h.error;
             return out;
         }
 
