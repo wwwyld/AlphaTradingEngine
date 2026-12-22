@@ -11,6 +11,7 @@ on:
       - "include/research/SharedRegimeGridPortfolioBacktest.h"
       - "include/research/SharedTrendGridPortfolioBacktest.h"
       - "include/research/SharedPortfolioStrategyAdapter.h"
+      - "tests/shared_trend_grid_portfolio_backtest_tests.cpp"
       - "scripts/prepare_btcusdt_history.py"
       - "scripts/prepare_btcusdt_sentiment_factors.py"
       - "data/historical/binance_um/BTCUSDT/**"
