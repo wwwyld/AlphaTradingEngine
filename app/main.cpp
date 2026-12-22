@@ -7,6 +7,7 @@
 #include "research/OfflineBtcusdtBacktestRunner.h"
 #include "research/CalendarBacktestRunner.h"
 #include "research/ShortOnlyBacktestRunner.h"
+#include "research/FullPeriodShortBreakoutBacktestRunner.h"
 #include "utils/Logger.h"
 #include "utils/SimpleJson.h"
 
@@ -198,6 +199,7 @@ int main(int argc, char** argv)
     bool sharedTournamentOnly = false;
     bool calendarBacktest = false;
     bool shortOnlyBacktest = false;
+    bool fullPeriodShortBreakoutBacktest = false;
     std::string reportDirectory = "reports/calendar-mwd";
     std::int64_t startTimeMs = -1;
     std::int64_t endTimeMs = 0;
@@ -208,6 +210,7 @@ int main(int argc, char** argv)
         else if (arg == "--backtest-btcusdt") historicalBacktest = true;
         else if (arg == "--calendar-mwd-backtest") calendarBacktest = true;
         else if (arg == "--short-only-backtest") shortOnlyBacktest = true;
+        else if (arg == "--full-3y-short-breakout-backtest") fullPeriodShortBreakoutBacktest = true;
         else if (arg.rfind("--report-dir=", 0) == 0) reportDirectory = arg.substr(13);
         else if (arg == "--shared-portfolio-tournament") {
             historicalBacktest = true;
@@ -250,6 +253,9 @@ int main(int argc, char** argv)
     }
     if (shortOnlyBacktest) {
         return research::ShortOnlyBacktestRunner::run(cacheDirectory, reportDirectory);
+    }
+    if (fullPeriodShortBreakoutBacktest) {
+        return research::FullPeriodShortBreakoutBacktestRunner::run(cacheDirectory, reportDirectory);
     }
 
     if (historicalBacktest) {
