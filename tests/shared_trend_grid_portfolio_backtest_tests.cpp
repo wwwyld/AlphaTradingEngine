@@ -168,6 +168,39 @@ int main() {
         guardedShort.trades.front().exitBar != 10)
         return 8;
 
+    // Trailing profit activates only after the prior completed 1m bar has
+    // reached +1R, then protects +0.5R with no same-bar look-ahead.
+    market::KlineSeries trailBars;
+    trailBars.symbol = "BTCUSDT";
+    trailBars.interval = "1m";
+    for (int i = 0; i < 5; ++i) {
+        const auto open = static_cast<std::int64_t>(i) * 60000;
+        trailBars.candles.push_back(
+            {open, open + 59999, 100.0, 101.0, 99.0, 100.0, 1.0});
+    }
+    trailBars.candles[2].high = 106.0;
+    trailBars.candles[2].low = 100.0;
+    trailBars.candles[2].close = 104.0;
+    trailBars.candles[3].open = 104.0;
+    trailBars.candles[3].high = 105.0;
+    trailBars.candles[3].low = 103.0;
+    trailBars.candles[3].close = 104.0;
+    auto trailOrder = longOrder;
+    trailOrder.orderId = 61;
+    trailOrder.stopPrice = 95.0;
+    trailOrder.targetPrice = 120.0;
+    const std::vector<research::SharedPortfolioEntryOrder> trailOrders{trailOrder};
+    auto trailConfig = config;
+    trailConfig.trendTrailingActivationR = 1.0;
+    trailConfig.trendTrailingDistanceR = 0.5;
+    const auto trailed = research::SharedTrendGridPortfolioExecution{}.run(
+        trailBars, trailOrders, upRegime, {}, trailConfig);
+    if (!trailed.valid || trailed.trades.size() != 1 ||
+        trailed.trades.front().exitReason != "trailing_take_profit" ||
+        trailed.trades.front().exitBar != 3 ||
+        trailed.trades.front().netPnlUsdt <= 0.0)
+        return 9;
+
     std::cout << "shared trend-grid portfolio backtest tests passed\n";
     return 0;
 }
