@@ -76,6 +76,8 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup g2;
     SharedRegimeGridTournamentGroup matrixGridTuned;
     SharedRegimeGridTournamentGroup sentimentGridTuned;
+    // Paired ablation: G2 strategy and baseline grid, but trend stops activate 4h after entry.
+    SharedRegimeGridTournamentGroup trendStopDelay4h;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -472,8 +474,19 @@ public:
             minuteOos, m15Prefix, h1Prefix, fundingOos, g2Signals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             tunedExecutionConfig);
+
+        // Paired G2 ablation: only Trend stops are delayed; grid, signals, costs,
+        // account, risk limits and OOS folds remain identical.
+        auto delayedStopExecution = executionConfig;
+        delayedStopExecution.execution.trendStopActivationDelayMinutes = 240;
+        out.trendStopDelay4h = runGroup("G3_matrix_sentiment_trend_stop_delay_4h",
+            minuteOos, m15Prefix, h1Prefix, fundingOos, g2Signals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            delayedStopExecution);
+
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
-            !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid) {
+            !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
+            !out.trendStopDelay4h.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -483,6 +496,8 @@ public:
                 out.error += ";G4=" + out.matrixGridTuned.error;
             if (!out.sentimentGridTuned.valid)
                 out.error += ";G5=" + out.sentimentGridTuned.error;
+            if (!out.trendStopDelay4h.valid)
+                out.error += ";G3_DELAY4H=" + out.trendStopDelay4h.error;
             return out;
         }
 
