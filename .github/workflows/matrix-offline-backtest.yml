@@ -2,7 +2,7 @@ name: BTCUSDT decision-matrix offline validation
 
 on:
   push:
-    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament, research/breakout-delay-combo]
+    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament, research/breakout-delay-combo, research/breakout-retest-entry]
 
 permissions:
   contents: read
@@ -65,7 +65,9 @@ jobs:
             G12_long_breakout_short_pullback \
             G13_breakout_only_stop_delay_4h \
             G14_breakout_only_stop_delay_4h_emergency_15R \
-            G15_breakout_only_stop_delay_4h_emergency_20R; do
+            G15_breakout_only_stop_delay_4h_emergency_20R \
+            G16_breakout_retest_only \
+            G17_breakout_retest_only_stop_delay_4h; do
             grep -q "^${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
             test -s "$CACHE_DIR/${group}_trades.csv"
             test -s "$CACHE_DIR/${group}_folds.csv"
@@ -77,7 +79,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: btcusdt-breakout-delay-combo-report
+          name: btcusdt-breakout-retest-entry-report
           path: reports/*
           if-no-files-found: warn
           retention-days: 30
