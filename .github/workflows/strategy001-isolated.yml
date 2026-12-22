@@ -44,25 +44,11 @@ jobs:
           test -s reports/strategy001-perpetual/strategy001_perpetual_trades.csv
           test -s reports/strategy001-perpetual/strategy001_perpetual_monthly.csv
           grep -q "^window_days: 1096$" reports/strategy001-perpetual/strategy001_perpetual_summary.txt
-      - name: Run ROI-triggered trailing exit ablation
-        run: |
-          set -euo pipefail
-          cache="data/historical/binance_um/BTCUSDT"
-          for pct in 0.0025 0.005 0.01; do
-            tag=$(echo "$pct" | tr '.' '_')
-            out="reports/strategy001-trailing-$tag"
-            mkdir -p "$out"
-            ./build/binance_trader --freqtrade-strategy001-trailing-backtest \
-              --trailing-stop-pct="$pct" --cache-dir="$cache" --report-dir="$out" \
-              2>&1 | tee "$out/console.txt"
-            test -s "$out/strategy001_perpetual_summary.txt"
-            test -s "$out/strategy001_perpetual_trades.csv"
-          done
       - name: Upload Strategy001 report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: strategy001-three-year-perpetual-backtest
-          path: |\n            reports/strategy001-perpetual/*\n            reports/strategy001-trailing-*
+          path: reports/strategy001-perpetual/*
           if-no-files-found: warn
           retention-days: 30
