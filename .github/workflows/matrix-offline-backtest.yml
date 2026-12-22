@@ -67,6 +67,17 @@ jobs:
           test -s reports/short-only/short_only_summary.txt
           test -s reports/short-only/short_only_trades.csv
 
+      - name: Run continuous full three-year short-breakout backtest
+        run: |
+          set -euo pipefail
+          mkdir -p reports/full-3y-short-breakout
+          ./build/binance_trader --full-3y-short-breakout-backtest --cache-dir="data/historical/binance_um/BTCUSDT" --report-dir="reports/full-3y-short-breakout" 2>&1 | tee reports/full-3y-short-breakout/full-3y-short-breakout-console.txt
+          test -s reports/full-3y-short-breakout/full_3y_short_breakout_summary.txt
+          test -s reports/full-3y-short-breakout/full_3y_short_breakout_trades.csv
+          grep -q "^window_days: 1096$" reports/full-3y-short-breakout/full_3y_short_breakout_summary.txt
+          grep -q "^entry_mode: breakout_only$" reports/full-3y-short-breakout/full_3y_short_breakout_summary.txt
+          grep -q "^direction: short_only$" reports/full-3y-short-breakout/full_3y_short_breakout_summary.txt
+
       - name: Generate historical BTC sentiment factors
         run: |
           set -euo pipefail
