@@ -206,3 +206,6 @@ Two variants are run against the unchanged baseline:
 - The same weekly gate with a 0.5% planned stop-risk cap and 5x as the leverage ceiling.
 
 Because the 36-month execution cache starts on 2023-12-01, the first 12 weeks do not have a complete 12-week momentum history. Those early signals are explicitly rejected as unavailable; this warm-up effect will be reported separately from positive-momentum gate rejections. The gate is a hypothesis test, not an accepted strategy change.
+
+
+Retrospective signal-count cross-check from the full 1m replay bars: 1,481 eligible G9 short signals split into 733 with negative 12-week momentum, 694 with non-negative momentum, and 54 with unavailable 12-week history. The C++ run must reproduce these counts before its PnL comparison is accepted.
