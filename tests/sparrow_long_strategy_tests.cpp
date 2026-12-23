@@ -1,4 +1,5 @@
 #include "research/SparrowLongStrategy.h"
+#include "research/SparrowLongExecutionAdapter.h"
 
 #include <algorithm>
 #include <cassert>
