@@ -283,3 +283,12 @@
 - Main finding: OHLC bars cannot reveal actual holder identities, account cost bases, taker direction, liquidations, or crowd sentiment. A bar-equal-weight hypothetical entry cohort can be constructed as a price-path exposure proxy, but it is not actual position distribution and must never be labelled as such.
 - Proposed first hypothesis: test whether price reactions differ near dense regions of this synthetic cost cohort, after controlling for distance, volatility, trend state, event age, and overlap. If it does not add stable out-of-time value over simple baselines, stop this proxy route.
 - Attention-feedback research requires timestamp-aligned external data: taker buy/sell volume, open interest, funding, liquidations, order-book depth, and social/search attention. Price-only data cannot identify the attention → participation → order-flow feedback loop.
+
+
+## 2026-12-24 — Round 36: G40 behavioral-data schema audit
+
+- Report: [G40 behavioral research data-schema audit](./2026-12-24-g40-behavioral-data-schema-audit-test-36.md)
+- The local CSV was actually read: 1,578,240 rows × 14 columns, 2023-12-01 00:00 through 2026-11-30 23:59 UTC; timestamp_ms is unique on every row.
+- Fields include trade OHLC, mark OHLC, mark availability, and account/simulation fields (equity, liquidation_price, in_position, liquidation_triggered). Two rows have mark_price_available=0; liquidation_triggered is zero for every row.
+- No volume, taker direction, OI, funding, market liquidation volume, order-book depth, trader identity, or attention/sentiment series is present.
+- Critical interpretation: account/simulation fields are not market-wide positioning or liquidation observations. The current data supports only a price-path synthetic cohort proxy, not direct measurement of crowd psychology or actual trapped holders.
