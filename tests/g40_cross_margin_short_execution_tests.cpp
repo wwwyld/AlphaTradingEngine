@@ -62,6 +62,22 @@ int main() {
         return 2;
     }
 
+    auto gapTrades = trades;
+    auto gapMarks = marks;
+    gapMarks.candles[0].open = 150000.0;
+    gapMarks.candles[0].high = 151000.0;
+    gapMarks.candles[0].low = 149000.0;
+    gapMarks.candles[0].close = 150000.0;
+    const auto bankrupt = engine.run(gapTrades, gapMarks, {order}, regimes, {}, cfg);
+    if (!bankrupt.valid || !bankrupt.bankrupt ||
+        bankrupt.liquidationCount != 1 ||
+        !(bankrupt.bankruptcyDeficit > 0.0) ||
+        !near(bankrupt.finalWalletBalance, 0.0)) {
+        std::cerr << "gap-through liquidation must report account bankruptcy: "
+                  << bankrupt.error << "\\n";
+        return 5;
+    }
+
     auto misalignedMarks = marks;
     misalignedMarks.candles[1].openTimeMs += 1;
     if (engine.run(trades, misalignedMarks, {order}, regimes, {}, cfg).valid) {
