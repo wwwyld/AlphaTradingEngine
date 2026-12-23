@@ -3,6 +3,7 @@
 #include "research/RangeGridPlanSchedule.h"
 #include "research/RegimeStrategyBacktest.h"
 #include "research/SharedTrendGridPortfolioBacktest.h"
+#include "research/SparrowLongPortfolioAdapter.h"
 
 #include <cmath>
 #include <cstddef>
@@ -62,6 +63,49 @@ public:
                                generated.trendSignals, fundingEvents, config);
         out.strategy = std::move(generated);
         return out;
+    }
+
+    // Full replacement experiment: Sparrow owns long entries/exits; the
+    // original regime-generated short stream and dynamic grid are preserved.
+    SharedRegimeGridPortfolioBacktestResult runSparrowLongSwap(
+        const market::KlineSeries& minuteBars,
+        const market::KlineSeries& m15,
+        const market::KlineSeries& h1,
+        const std::vector<market::Regime>& regimes15,
+        const std::vector<BacktestSignal>& originalShortSignals,
+        const std::vector<FundingEvent>& fundingEvents,
+        SharedRegimeGridPortfolioBacktestConfig config = {}) const {
+        SharedRegimeGridPortfolioBacktestResult failed;
+        if (originalShortSignals.size() != m15.candles.size() ||
+            regimes15.size() != m15.candles.size()) {
+            failed.error = "invalid_sparrow_swap_short_signal_stream";
+            return failed;
+        }
+        market::KlineSeries fiveMinuteBars;
+        std::string error;
+        if (!aggregateClosedMinuteBarsToFiveMinutes(minuteBars, fiveMinuteBars, &error)) {
+            failed.error = error;
+            return failed;
+        }
+        const auto signals = SparrowLongStrategy{}.generate(fiveMinuteBars);
+        std::vector<SparrowLongExecutionEvent> mapped;
+        if (!mapSparrowEventsToNextMinuteOpen(signals, minuteBars, mapped, &error)) {
+            failed.error = error;
+            return failed;
+        }
+        const auto sparrow = buildSparrowLongPortfolioEvents(
+            fiveMinuteBars, minuteBars, mapped,
+            config.execution.initialEquity, config.execution.maxRiskFraction);
+        if (!sparrow.valid) {
+            failed.error = sparrow.error;
+            return failed;
+        }
+        std::vector<BacktestSignal> shortOnly(m15.candles.size());
+        for (std::size_t i = 0; i < regimes15.size(); ++i)
+            if (regimes15[i] == market::Regime::Downtrend)
+                shortOnly[i] = originalShortSignals[i];
+        return runPrepared(minuteBars, m15, h1, regimes15, shortOnly,
+            fundingEvents, config, sparrow.orders, sparrow.exits);
     }
 
     // Reuses already-generated causal signals across OOS folds. The minute
