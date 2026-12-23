@@ -742,12 +742,14 @@ public:
                         << trade.sourceOrderId << ','
                         << (trade.sleeve == SharedPortfolioSleeve::Trend ? "trend" : "dynamic_grid") << ','
                         << (trade.side == SharedPortfolioSide::Long ? "long" : "short") << ','
-                        << ((trade.sourceOrderId & (std::uint64_t{1} << 63)) != 0
-                            ? "sparrow_long"
-                            : (trade.sleeve == SharedPortfolioSleeve::DynamicGrid
-                                ? "dynamic_grid"
-                                : (trade.side == SharedPortfolioSide::Short
-                                    ? "original_short" : "original_trend_long"))) << ','
+                        << (((trade.sourceOrderId & 0xF000000000000000ULL) == 0x9000000000000000ULL)
+                            ? "strategy001_long"
+                            : (((trade.sourceOrderId & 0xF000000000000000ULL) == 0x8000000000000000ULL)
+                                ? "sparrow_ema_only_long"
+                                : (trade.sleeve == SharedPortfolioSleeve::DynamicGrid
+                                    ? "dynamic_grid"
+                                    : (trade.side == SharedPortfolioSide::Short
+                                        ? "original_short" : "original_trend_long")))) << ','
                         << minuteOos.candles[trade.entryBar].openTimeMs << ','
                         << minuteOos.candles[trade.exitBar].openTimeMs << ','
                         << trade.quantity << ',' << trade.entryPrice << ','
@@ -803,7 +805,8 @@ public:
                 !writeGroup(tournament.breakoutShortTrail2RLock1R) ||
                 !writeGroup(tournament.breakoutBothTrail2RLock1R) ||
                 !writeGroup(tournament.breakoutBothTrail3RLock15R) ||
-                !writeGroup(tournament.sparrowLongSwap)) {
+                !writeGroup(tournament.sparrowLongSwap) ||
+                !writeGroup(tournament.strategy001LongSwap)) {
                 std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
                 return 31;
             }
@@ -873,6 +876,7 @@ public:
             printGroup(tournament.breakoutBothTrail2RLock1R);
             printGroup(tournament.breakoutBothTrail3RLock15R);
             printGroup(tournament.sparrowLongSwap);
+            printGroup(tournament.strategy001LongSwap);
             double sparrowLongNet = 0.0, originalShortNet = 0.0, gridNet = 0.0;
             std::size_t sparrowLongTrades = 0, originalShortTrades = 0, gridTrades = 0;
             for (const auto& trade : tournament.sparrowLongSwap.tradeLedger) {
@@ -890,6 +894,23 @@ public:
                       << "G28_original_short_net_pnl_usdt: " << originalShortNet << "\n"
                       << "G28_unchanged_grid_trades: " << gridTrades << "\n"
                       << "G28_unchanged_grid_net_pnl_usdt: " << gridNet << "\n";
+            double strategy001LongNet = 0.0, strategy001ShortNet = 0.0, strategy001GridNet = 0.0;
+            std::size_t strategy001LongTrades = 0, strategy001ShortTrades = 0, strategy001GridTrades = 0;
+            for (const auto& trade : tournament.strategy001LongSwap.tradeLedger) {
+                if ((trade.sourceOrderId & 0xF000000000000000ULL) == 0x9000000000000000ULL) {
+                    strategy001LongNet += trade.netPnl; ++strategy001LongTrades;
+                } else if (trade.sleeve == SharedPortfolioSleeve::DynamicGrid) {
+                    strategy001GridNet += trade.netPnl; ++strategy001GridTrades;
+                } else {
+                    strategy001ShortNet += trade.netPnl; ++strategy001ShortTrades;
+                }
+            }
+            std::cout << "G29_strategy001_long_trades: " << strategy001LongTrades << "\n"
+                      << "G29_strategy001_long_net_pnl_usdt: " << strategy001LongNet << "\n"
+                      << "G29_original_short_trades: " << strategy001ShortTrades << "\n"
+                      << "G29_original_short_net_pnl_usdt: " << strategy001ShortNet << "\n"
+                      << "G29_unchanged_grid_trades: " << strategy001GridTrades << "\n"
+                      << "G29_unchanged_grid_net_pnl_usdt: " << strategy001GridNet << "\n";
             std::cout << "trade_ledgers: " << directory
                       << "/G0_no_matrix_trades.csv, "
                       << directory << "/G1_matrix_trades.csv, "
@@ -918,7 +939,8 @@ public:
                       << directory << "/G25_breakout_short_trail_2R_lock_1R_trades.csv, "
                       << directory << "/G26_breakout_both_trail_2R_lock_1R_trades.csv, "
                       << directory << "/G27_breakout_both_trail_3R_lock_15R_trades.csv, "
-                      << directory << "/G28_sparrow_long_original_short_original_grid_trades.csv\n";
+                      << directory << "/G28_sparrow_long_original_short_original_grid_trades.csv, "
+                      << directory << "/G29_strategy001_full_rules_original_short_original_grid_trades.csv\n";
             return 0;
         }
 
