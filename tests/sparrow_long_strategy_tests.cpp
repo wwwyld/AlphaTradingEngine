@@ -73,6 +73,42 @@ int main() {
     assert(mapped[1].executionBar1m == 10);
     assert(mapped[1].executionOpenTimeMs == 600000);
 
+    // Official Strategy001 conditions: EMA20/50 golden cross with a green
+    // Heikin-Ashi candle above EMA20; EMA50/100 golden cross with a red
+    // Heikin-Ashi candle below EMA20.
+    market::KlineSeries officialM5{"BTCUSDT", "5m", {}};
+    double officialClose = 100.0;
+    for (std::size_t i = 0; i < 400; ++i) {
+        if (i > 0) {
+            const auto k = static_cast<double>(i - 1);
+            const double drift = (i - 1 < 120 ? -0.15 : 0.2) +
+                0.3 * std::sin(k * 0.4) + 0.3 * std::cos(k * 0.17);
+            officialClose += drift;
+        }
+        const double officialOpen = i == 0
+            ? officialClose : officialM5.candles.back().close;
+        officialM5.candles.push_back({
+            static_cast<std::int64_t>(i) * 300000,
+            static_cast<std::int64_t>(i + 1) * 300000 - 1,
+            officialOpen, std::max(officialOpen, officialClose) + 0.5,
+            std::min(officialOpen, officialClose) - 0.5,
+            officialClose, 10.0
+        });
+    }
+    const auto officialEvents = research::Strategy001LongStrategy{}.generate(officialM5);
+    const auto officialEntry = std::find_if(officialEvents.begin(), officialEvents.end(),
+        [](const research::SparrowLongEvent& e) {
+            return e.type == research::SparrowLongEventType::EnterLong;
+        });
+    const auto officialExit = std::find_if(officialEvents.begin(), officialEvents.end(),
+        [](const research::SparrowLongEvent& e) {
+            return e.type == research::SparrowLongEventType::ExitLong;
+        });
+    assert(officialEntry != officialEvents.end());
+    assert(officialExit != officialEvents.end());
+    assert(officialEntry->signalBar == 148);
+    assert(officialExit->signalBar == 173);
+
     std::cout << "sparrow_long_signal_tests_passed events=" << events.size()
               << " mapped=" << mapped.size() << "\\n";
     return 0;
