@@ -242,7 +242,7 @@ public:
                 *activeBrackets, activeLiquidationFee);
             const double closeCosts = snapshot.grossNotional *
                 (slip + (1.0 + slip) *
-                 (config.takerFeeRate + config.liquidationFeeRate));
+                 (config.takerFeeRate + activeLiquidationFee));
             snapshot.liquidationTriggered =
                 snapshot.marginBalance <= snapshot.maintenanceMargin + closeCosts;
             snapshot.valid = snapshot.liquidationPrice > 0.0 &&
