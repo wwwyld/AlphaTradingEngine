@@ -182,3 +182,14 @@ Artifacts from the completed workflow:
 - Run: https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51341399141
 
 Both the regular build/test job and the dedicated G40 build/backtest job passed. The baseline and all three risk-cap runs completed successfully.
+
+
+## Stop-out continuation study
+
+Using the 1m trade-price replay bars, each stop-loss was followed forward for 1h, 4h, and 24h. This is a diagnostic of post-stop path, not a claim that holding beyond the stop would have been safe.
+
+- Across all 182 stop-losses, 53.8% saw a later 1m low at or below the original entry price within 24h.
+- In 2024 Q1/Q2, 43.8% of the 32 stop-outs saw a later low at or below entry within 24h, while 81.2% saw a further adverse high at least 1% above the stop exit within 24h.
+- In 2026 Q3, 72.7% of 11 stop-outs later traded at or below entry within 24h, but 81.8% also printed a high at least 1% above the stop exit within 24h.
+
+This does not support a blanket claim that stops are simply too tight: many stop-outs continued materially against the short before any later retracement. The next diagnostic therefore records each G9 signal's H1/H4 fast/slow EMA context, breakout distance, ATR and stop/target geometry. The signal timestamp is the M15 close; the corresponding next-minute entry is expected at signal close + 1 ms. These fields will let us distinguish a valid lower-timeframe pullback inside a higher-timeframe uptrend from a genuine multi-timeframe bearish setup.
