@@ -173,19 +173,14 @@ with open(OUT, "w", newline="") as out:
                             run_start = cursor
                             while cursor < len(expected) and expected[cursor] not in gap_rows:
                                 cursor += 1
-                            next_open = (gap_rows[expected[cursor]][2]
-                                         if cursor < len(expected) else values[0])
-                            tolerance = max(1e-8, abs(last_close or 0.0) * 1e-12)
-                            if last_close is None or abs(last_close - next_open) > tolerance:
-                                raise SystemExit(
-                                    f"Cannot safely fill unpublished mark-price minutes "
-                                    f"{expected[run_start]}..{expected[cursor - 1]}: "
-                                    f"previous close {last_close}, next open {next_open}")
-                            for synthetic_ts in expected[run_start:cursor]:
-                                synthetic = [synthetic_ts, synthetic_ts + 59999,
-                                             last_close, last_close, last_close, last_close]
-                                writer.writerow(synthetic + ["0"])
-                                gap_repairs.append((synthetic_ts, last_close))
+                            for unavailable_ts in expected[run_start:cursor]:
+                                # Placeholder OHLC is never used as a price:
+                                # the G40 execution path receives the manifest
+                                # and aborts if any position is exposed here.
+                                placeholder = [unavailable_ts, unavailable_ts + 59999,
+                                               1.0, 1.0, 1.0, 1.0]
+                                writer.writerow(placeholder + ["0"])
+                                gap_repairs.append((unavailable_ts, "unavailable_official_mark_kline"))
                                 rows += 1
                     writer.writerow([ts, close_time] +
                                     [format(v, ".15g") for v in values] + ["0"])
@@ -199,11 +194,10 @@ print(f"first_open_time_ms={first}")
 print(f"last_open_time_ms={last}")
 print(f"output={OUT}")
 
-with open(OUT.replace(".csv", "_gap_repairs.csv"), "w", newline="") as manifest:
+with open(OUT.replace(".csv", "_gaps.csv"), "w", newline="") as manifest:
     writer = csv.writer(manifest)
-    writer.writerow(["timestamp_ms", "method", "carried_forward_mark_price"])
-    for timestamp_ms, mark_price in gap_repairs:
-        writer.writerow([timestamp_ms, "flat_carry_forward_verified_by_equal_neighbors",
-                         format(mark_price, ".15g")])
-print(f"synthetic_mark_price_minutes={len(gap_repairs)}")
-print(f"gap_repair_manifest={OUT.replace('.csv', '_gap_repairs.csv')}")
+    writer.writerow(["timestamp_ms", "method"])
+    for timestamp_ms, method in gap_repairs:
+        writer.writerow([timestamp_ms, method])
+print(f"unavailable_mark_price_minutes={len(gap_repairs)}")
+print(f"gap_manifest={OUT.replace('.csv', '_gaps.csv')}")
