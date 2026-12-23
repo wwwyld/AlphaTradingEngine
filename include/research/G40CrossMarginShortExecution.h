@@ -14,14 +14,22 @@
 
 namespace research {
 
+struct G40MarginTierSchedule {
+    std::int64_t effectiveFromMs = 0;
+    double liquidationFeeRate = 0.0;
+    std::vector<CrossMarginBracket> brackets;
+};
+
 struct G40CrossMarginConfig {
     double initialWalletBalance = 10000.0;
     double targetLeverage = 5.0;
     double takerFeeRate = 0.0005;
     double slippageBps = 2.0;
-    // Must be explicitly selected from the applicable exchange tier schedule.
+    // Static schedule remains useful for isolated unit tests. Historical runs
+    // should provide dated tierSchedules so risk-tier changes are replayed.
     double liquidationFeeRate = 0.0;
     std::vector<CrossMarginBracket> brackets;
+    std::vector<G40MarginTierSchedule> tierSchedules;
 };
 
 struct G40CrossMarginTrade {
@@ -104,9 +112,27 @@ public:
             !std::isfinite(config.slippageBps) || config.slippageBps < 0.0 ||
             config.slippageBps >= 10000.0 ||
             !std::isfinite(config.liquidationFeeRate) ||
-            config.liquidationFeeRate < 0.0 || config.liquidationFeeRate > 0.1 ||
-            !validCrossMarginBrackets(config.brackets))
+            config.liquidationFeeRate < 0.0 || config.liquidationFeeRate > 0.1)
             return fail("invalid_g40_cross_margin_input");
+        if (config.tierSchedules.empty()) {
+            if (!validCrossMarginBrackets(config.brackets))
+                return fail("invalid_g40_static_margin_tiers");
+        } else {
+            if (config.tierSchedules.front().effectiveFromMs >
+                tradeBars.candles.front().openTimeMs)
+                return fail("missing_g40_margin_tiers_at_window_start");
+            for (std::size_t i = 0; i < config.tierSchedules.size(); ++i) {
+                const auto& schedule = config.tierSchedules[i];
+                if (schedule.effectiveFromMs <= 0 ||
+                    !std::isfinite(schedule.liquidationFeeRate) ||
+                    schedule.liquidationFeeRate < 0.0 ||
+                    schedule.liquidationFeeRate > 0.1 ||
+                    !validCrossMarginBrackets(schedule.brackets) ||
+                    (i && schedule.effectiveFromMs <=
+                          config.tierSchedules[i - 1].effectiveFromMs))
+                    return fail("invalid_g40_dated_margin_tier_schedule");
+            }
+        }
 
         for (std::size_t i = 0; i < n; ++i) {
             const auto& t = tradeBars.candles[i];
@@ -159,12 +185,35 @@ public:
         OpenTrade position;
         bool hasPosition = false;
         double peakEquity = wallet;
+        const auto bracketsAt = [&](std::int64_t timestampMs)
+                -> const std::vector<CrossMarginBracket>* {
+            if (config.tierSchedules.empty()) return &config.brackets;
+            const auto it = std::upper_bound(
+                config.tierSchedules.begin(), config.tierSchedules.end(), timestampMs,
+                [](std::int64_t ts, const G40MarginTierSchedule& schedule) {
+                    return ts < schedule.effectiveFromMs;
+                });
+            if (it == config.tierSchedules.begin()) return nullptr;
+            return &std::prev(it)->brackets;
+        };
+        const auto liquidationFeeRateAt = [&](std::int64_t timestampMs) {
+            if (config.tierSchedules.empty()) return config.liquidationFeeRate;
+            const auto it = std::upper_bound(
+                config.tierSchedules.begin(), config.tierSchedules.end(), timestampMs,
+                [](std::int64_t ts, const G40MarginTierSchedule& schedule) {
+                    return ts < schedule.effectiveFromMs;
+                });
+            return it == config.tierSchedules.begin()
+                ? config.liquidationFeeRate : std::prev(it)->liquidationFeeRate;
+        };
         const auto liquidationPriceWithCloseCosts = [&](double balance,
-                double quantity, double entry) {
-            for (const auto& tier : config.brackets) {
+                double quantity, double entry,
+                const std::vector<CrossMarginBracket>& brackets,
+                double liquidationFeeRate) {
+            for (const auto& tier : brackets) {
                 const double closeCostRate = slip +
                     (1.0 + slip) *
-                    (config.takerFeeRate + config.liquidationFeeRate);
+                    (config.takerFeeRate + liquidationFeeRate);
                 const double denominator = quantity *
                     (1.0 + tier.maintenanceMarginRate + closeCostRate);
                 const double candidate = (balance + quantity * entry +
@@ -176,16 +225,21 @@ public:
             }
             return -1.0;
         };
-        const auto snapshotAt = [&](double mark) -> CrossMarginSnapshot {
+        const auto snapshotAt = [&](double mark, std::int64_t timestampMs)
+                -> CrossMarginSnapshot {
             if (!hasPosition) return CrossMarginSnapshot{};
+            const auto* activeBrackets = bracketsAt(timestampMs);
+            if (!activeBrackets) return CrossMarginSnapshot{};
             CrossMarginAccount account;
             account.walletBalance = wallet;
             account.positions.push_back({position.trade.quantity,
                 position.trade.entryPrice, mark, config.targetLeverage, true});
-            auto snapshot = evaluateSingleShortCrossMargin(account, config.brackets);
+            auto snapshot = evaluateSingleShortCrossMargin(account, *activeBrackets);
             if (!snapshot.valid) return snapshot;
+            const double activeLiquidationFee = liquidationFeeRateAt(timestampMs);
             snapshot.liquidationPrice = liquidationPriceWithCloseCosts(
-                wallet, position.trade.quantity, position.trade.entryPrice);
+                wallet, position.trade.quantity, position.trade.entryPrice,
+                *activeBrackets, activeLiquidationFee);
             const double closeCosts = snapshot.grossNotional *
                 (slip + (1.0 + slip) *
                  (config.takerFeeRate + config.liquidationFeeRate));
@@ -203,7 +257,8 @@ public:
             const double notional = position.trade.quantity * exit;
             const double exitFee = notional * config.takerFeeRate;
             const double liqFee = liquidated
-                ? notional * config.liquidationFeeRate : 0.0;
+                ? notional * liquidationFeeRateAt(
+                    tradeBars.candles[bar].openTimeMs) : 0.0;
             const double gross = position.trade.quantity *
                 (position.trade.entryPrice - exit);
             wallet += gross - exitFee - liqFee;
@@ -248,14 +303,14 @@ public:
             }
 
             if (hasPosition) {
-                auto s = snapshotAt(mark.open);
+                auto s = snapshotAt(mark.open, trade.openTimeMs);
                 if (!s.valid) return fail("g40_invalid_cross_margin_open_snapshot");
                 if (s.liquidationTriggered || mark.open >= s.liquidationPrice) {
                     if (!closeAt(bar, std::max(mark.open, s.liquidationPrice),
                                  "cross_margin_liquidation", true))
                         return fail("g40_wallet_depleted_on_liquidation");
                 } else {
-                    s = snapshotAt(mark.high);
+                    s = snapshotAt(mark.high, trade.openTimeMs);
                     if (!s.valid) return fail("g40_invalid_cross_margin_high_snapshot");
                     if (mark.high >= s.liquidationPrice) {
                         if (!closeAt(bar, s.liquidationPrice,
@@ -311,8 +366,13 @@ public:
                     position.trade.actualGrossLeverage = sized.actualLeverage;
                     position.trade.entryFee = sized.entryFee;
                     wallet -= sized.entryFee;
+                    const auto* activeBrackets = bracketsAt(trade.openTimeMs);
+                    if (!activeBrackets)
+                        return fail("g40_no_margin_tiers_at_entry");
                     position.trade.liquidationPriceAtEntry =
-                        liquidationPriceWithCloseCosts(wallet, sized.quantity, fill);
+                        liquidationPriceWithCloseCosts(wallet, sized.quantity, fill,
+                            *activeBrackets,
+                            liquidationFeeRateAt(trade.openTimeMs));
                     if (!(position.trade.liquidationPriceAtEntry > fill))
                         return fail("g40_entry_has_no_valid_liquidation_price");
                     out.totalFees += sized.entryFee;
@@ -325,14 +385,14 @@ public:
             if (hasPosition) {
                 // Mark-price liquidation always has priority over traded-price
                 // stop/target checks when both are touched in the same 1m bar.
-                const auto atOpen = snapshotAt(mark.open);
+                const auto atOpen = snapshotAt(mark.open, trade.openTimeMs);
                 if (!atOpen.valid) return fail("g40_invalid_post_entry_open_snapshot");
                 if (mark.open >= atOpen.liquidationPrice) {
                     if (!closeAt(bar, mark.open,
                                  "cross_margin_liquidation", true))
                         return fail("g40_wallet_depleted_on_liquidation");
                 } else {
-                    const auto s = snapshotAt(mark.high);
+                    const auto s = snapshotAt(mark.high, trade.openTimeMs);
                     if (!s.valid) return fail("g40_invalid_post_entry_mark_snapshot");
                     if (mark.high >= s.liquidationPrice) {
                         if (!closeAt(bar, s.liquidationPrice,
@@ -364,7 +424,7 @@ public:
             minute.walletBalance = wallet;
             minute.inPosition = hasPosition;
             if (hasPosition) {
-                const auto s = snapshotAt(mark.close);
+                const auto s = snapshotAt(mark.close, trade.openTimeMs);
                 if (!s.valid) return fail("g40_invalid_minute_snapshot");
                 minute.marginBalance = s.marginBalance;
                 minute.maintenanceMargin = s.maintenanceMargin;
