@@ -30,11 +30,13 @@ public:
         const std::vector<SharedPortfolioFundingPoint>& funding = {},
         SharedPortfolioExecutionConfig config = {},
         const std::vector<SharedPortfolioEntryOrder>& additionalOrders = {},
-        const std::vector<SharedPortfolioStrategyExitEvent>& strategyExits = {}) const {
+        const std::vector<SharedPortfolioStrategyExitEvent>& strategyExits = {},
+        const std::vector<BacktestSignal>& unknownLongSignals = {}) const {
         SharedTrendGridPortfolioBacktestResult out;
         out.adapted = SharedPortfolioStrategyAdapter{}.build(
             minuteBars, m15, regimes15, uptrendSignals, downtrendSignals,
-            gridSchedule, config.initialEquity, config.maxRiskFraction);
+            gridSchedule, config.initialEquity, config.maxRiskFraction,
+            unknownLongSignals);
         if (!out.adapted.valid) {
             out.error = out.adapted.error;
             return out;
