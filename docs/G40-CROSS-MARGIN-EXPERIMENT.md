@@ -67,7 +67,7 @@ The dedicated execution path now exists in:
 
 The minute engine validates exact trade/mark candle timestamp alignment, sizes each entry from the current wallet balance at the configured leverage while reserving entry commission, settles short funding with the correct sign, and records per-minute cross-margin snapshots. It checks mark-price liquidation before traded-price stop/target handling. The liquidation trigger price includes configured taker fee, liquidation fee, and liquidation execution slippage so the simulated close does not spend collateral that the trigger equation failed to reserve.
 
-This is an execution primitive and G9 signal adapter, not yet a completed historical G40 report. The offline runner still needs to load the generated `BTCUSDT_markPrice_1m.csv`, load an explicit versioned margin-tier schedule and liquidation-fee assumption, call `runG9` over the full requested date window, and export monthly/quarterly/yearly results and replay data. Until that runner is wired and the three-year job completes, do not quote G40 profitability or claim the full historical test has run.
+This is an execution primitive and G9 signal adapter with a dedicated offline CLI and CSV report exporter. The full three-year run remains gated on authentic dated margin-tier snapshots and a successful end-to-end CI run; do not quote G40 profitability before those gates pass.
 
 
 ## Running the offline G40 experiment
@@ -91,16 +91,12 @@ It requires these local files in the cache directory:
 The margin file must use this exact header:
 
 ```csv
-notional_floor,notional_cap,maintenance_margin_rate,maintenance_amount,liquidation_fee_rate
-```
-
-Each row belongs to a dated schedule. Use this exact header:
-```csv
 effective_from_ms,notional_floor,notional_cap,maintenance_margin_rate,maintenance_amount,liquidation_fee_rate
 ```
-For each effective timestamp, include a complete contiguous tier schedule from notional zero to the unbounded final tier. The liquidation fee rate must be consistent across rows in that schedule. Effective timestamps must be strictly increasing between schedules, and the first schedule must be effective on or before the backtest start. The runner intentionally stops if this file is absent or invalid; it will not invent exchange maintenance tiers.
 
-The runner now switches maintenance tiers and liquidation-fee rates by each row group's effective timestamp. Historical fidelity still depends on supplying authentic dated Binance BTCUSDT bracket snapshots for the entire window. A single schedule can be supplied as a scenario, but it must be labelled a fixed-tier sensitivity run, not exact historical exchange liquidation replay.
+Each effective timestamp starts one complete contiguous tier schedule from notional zero to the unbounded final tier. Rows belonging to the same effective timestamp must have the same liquidation fee rate. Effective timestamps must be strictly increasing, and the first schedule must be effective on or before the backtest start. The runner intentionally stops if this file is absent or invalid; it will not invent exchange maintenance tiers.
+
+The runner switches maintenance tiers and liquidation-fee rates by effective timestamp. Historical fidelity depends on authentic dated Binance BTCUSDT bracket snapshots for the full window. A single schedule may be used for a sensitivity scenario, but it must be labelled a fixed-tier scenario rather than exact historical exchange liquidation replay.
 
 The runner preserves M15/H1/H4 warmup history, but executes only the requested 1m trade/mark window. Signals from before the requested start are prevented from opening a new position. Outputs are written to `reports/g40/`:
 
