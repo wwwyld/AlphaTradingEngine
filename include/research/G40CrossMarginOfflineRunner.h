@@ -137,18 +137,36 @@ public:
                   << " | first liquidation fee rate: "
                   << config.tierSchedules.front().liquidationFeeRate << '\n';
 
+        std::size_t syntheticMarkPriceMinutes = 0;
+        std::ifstream repairInput(path("BTCUSDT_markPrice_1m_gap_repairs.csv"));
+        if (!repairInput || !std::getline(repairInput, line) ||
+            line != "timestamp_ms,method,carried_forward_mark_price")
+            return fail("mark-price gap repair manifest missing or malformed", 5);
+        while (std::getline(repairInput, line)) {
+            stripCr(line);
+            if (!line.empty()) ++syntheticMarkPriceMinutes;
+        }
+
         G40CrossMarginShortBacktest backtest;
-        const auto result = backtest.runG9(
+        auto result = backtest.runG9(
             trade, mark, m15, h1, h4, allFunding, config);
         if (!result.valid) {
             std::cerr << "[G40 FAIL] " << result.error << '\n';
             return 6;
         }
+        result.syntheticMarkPriceMinutes = syntheticMarkPriceMinutes;
         if (!G40CrossMarginReport::write(reportDirectory, trade, result, &error)) {
             std::cerr << "[G40 FAIL] report export: " << error << '\n';
             return 7;
         }
-        std::cout << "[G40 COMPLETE] G9 short signals: " << result.sourceG9ShortSignals
+        std::filesystem::copy_file(
+            path("BTCUSDT_markPrice_1m_gap_repairs.csv"),
+            std::filesystem::path(reportDirectory) / "G40_mark_price_gap_repairs.csv",
+            std::filesystem::copy_options::overwrite_existing, ec);
+        if (ec) return fail("cannot copy G40 mark-price repair manifest", 7);
+        std::cout << "[G40 COMPLETE] synthetic mark-price minutes: "
+                  << result.syntheticMarkPriceMinutes
+                  << " | G9 short signals: " << result.sourceG9ShortSignals
                   << " | adapted orders: " << result.adapterShortOrders
                   << " | accepted entries: " << result.execution.acceptedEntries
                   << " | liquidations: " << result.execution.liquidationCount
