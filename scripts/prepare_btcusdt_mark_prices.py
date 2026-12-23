@@ -19,7 +19,7 @@ if not archives:
 rows = 0
 first = last = None
 with open(OUT, "w", newline="") as out:
-    out.write("ALPHA_MARK_KLINES_V1\nBTCUSDT,1m\n")
+    out.write("ALPHA_KLINES_V1\nBTCUSDT,1m\n")
     writer = csv.writer(out)
     for archive in archives:
         with zipfile.ZipFile(archive) as z:
@@ -43,7 +43,7 @@ with open(OUT, "w", newline="") as out:
                         continue
                     if last is not None and ts - last != 60000:
                         raise SystemExit(f"Mark-price continuity failure: {last} -> {ts}")
-                    writer.writerow([ts, close_time] + [format(v, ".15g") for v in values])
+                    writer.writerow([ts, close_time] + [format(v, ".15g") for v in values] + ["0"])
                     first = ts if first is None else first
                     last, rows = ts, rows + 1
 
