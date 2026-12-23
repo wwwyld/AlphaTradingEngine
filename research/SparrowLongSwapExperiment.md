@@ -227,6 +227,19 @@ G35 materially outperforms every tested Strategy001 long replacement:
 - Versus G34, G35 has 1,590.69 USDT more ending equity.
 - The G35 result shows that the short/grid system has a positive aggregate edge without a long sleeve. It also establishes that adding Strategy001 longs is not required for the current system to make money.
 
+### G35 risk concentration audit
+
+The positive total is fragile and must not be presented as a stable daily-profit system:
+- The 243 trend shorts have a 33.74% win rate, PF 1.077, average winner +168.72 USDT and average loser -79.78 USDT. The edge relies on asymmetric winners, not frequent small wins.
+- The 619 grid trades lose -34.74 USDT net. The short sleeve supplies essentially all portfolio profit.
+- Only 110 of 329 active exit-days were positive; 219 were negative. Only 13/31 exit months and 6/11 exit quarters were positive.
+- The longest consecutive losing trade sequence was 28 trades (2026-07-02 through 2026-07-28); the longest consecutive losing exit-day sequence was 17 days (2026-07-02 through 2026-08-12), totaling -450.26 USDT.
+- The best month was 2026-06 at +1,099.60 USDT. Removing that one month makes the full-period net -143.44 USDT. The best quarter was 2026-Q2 at +1,047.32 USDT; removing it makes the full-period net -91.15 USDT.
+- The five largest short winners total +1,223.34 USDT, more than the entire +990.90 USDT short-sleeve net. Removing those five trades makes the short sleeve -232.44 USDT and the full portfolio -267.18 USDT.
+- The worst quarter was 2026-Q3 at -1,159.72 USDT, largely offsetting the strong 2026-Q2 result.
+
+G35 is therefore a better research baseline than any tested long-sleeve combination, but its edge is concentrated in a few large winners and has long losing periods. Do not deploy it live from this result alone. The untouched 2026-11-15 onward forward holdout is required before considering even paper acceptance.
+
 ### G36 completed three-year result
 
 G36 rejects both 4h range and up-impulse long entries, retaining only transition and down-impulse entries. It completed the same 30-fold OOS test:
