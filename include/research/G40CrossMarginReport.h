@@ -64,7 +64,9 @@ public:
                    << t.exitReason << '\n';
         }
         minute << "timestamp_ms,mark_price,wallet_balance,margin_balance,maintenance_margin,available_balance,margin_ratio,liquidation_price,in_position,liquidation_triggered\n";
+        minute << std::setprecision(15);
         daily << "date,timestamp_ms,mark_price,wallet_balance,equity,maintenance_margin,available_balance,margin_ratio,liquidation_price,in_position\n";
+        daily << std::setprecision(15);
         for (const auto& m : result.execution.minutes)
             minute << m.timestampMs << ',' << m.markPrice << ',' << m.walletBalance << ','
                    << m.marginBalance << ',' << m.maintenanceMargin << ','
@@ -179,6 +181,7 @@ public:
 
         const auto writePeriods = [](std::ostream& out,
                                       const std::map<std::string, Period>& values) {
+            out << std::setprecision(15);
             out << "period,trades,wins,liquidations,start_equity_usdt,end_equity_usdt,realized_net_pnl_usdt,return_pct,gross_pnl_usdt,fees_usdt,funding_usdt\n";
             for (const auto& item : values) {
                 const auto& p = item.second;
