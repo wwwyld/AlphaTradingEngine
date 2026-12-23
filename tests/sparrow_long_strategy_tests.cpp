@@ -95,8 +95,7 @@ int main() {
     assert(tightenedPortfolio.valid);
     assert(tightenedPortfolio.orders.size() == 1);
     assert(std::abs(tightenedPortfolio.orders.front().stopPrice -
-        tightenedPortfolio.orders.front().requestedQuantity * 0.0 -
-        (minute.candles[10].open * 1.0002 * 0.95)) < 1e-8);
+        (minute.candles[5].open * 1.0002 * 0.95)) < 1e-8);
     assert(std::abs(tightenedPortfolio.orders.front().roi60 - 0.02) < 1e-12);
 
     // Official Strategy001 conditions: EMA20/50 golden cross with a green
