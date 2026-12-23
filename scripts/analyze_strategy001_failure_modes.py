@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 ROOT = "data/historical/binance_um/BTCUSDT"
 REPORTS = "reports"
-G9 = os.path.join(REPORTS, "G9_matrix_breakout_only_trades.csv")
+G9 = os.path.join(ROOT, "G9_matrix_breakout_only_trades.csv")
 G29 = os.path.join(ROOT, "G29_strategy001_full_rules_original_short_original_grid_trades.csv")
 MINUTE = os.path.join(ROOT, "BTCUSDT_1m.csv")
 
