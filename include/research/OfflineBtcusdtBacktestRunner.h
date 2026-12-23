@@ -797,6 +797,42 @@ public:
                         << fold.wins << ',' << fold.fees << ','
                         << fold.slippage << ',' << fold.funding << ',' << fold.netPnl << '\n';
                 }
+
+                if (group.name.find("G39_") == 0) {
+                    const auto schedulePath = path("G39_swing_grid_schedule.csv");
+                    std::ofstream scheduleOut(schedulePath);
+                    if (!scheduleOut) return false;
+                    scheduleOut << "execution_bar_index,execution_time_ms,closed_h1_index,range_active,bounds_valid,support,resistance,atr,height,height_atr,plan_eligible,proposed_levels,accepted_levels,rejected_levels,level_index,side,entry,target,stop,quantity\n";
+                    scheduleOut << std::setprecision(12);
+                    for (const auto& revision : group.gridSchedule) {
+                        const auto& b = revision.bounds;
+                        if (revision.plan.levels.empty()) {
+                            scheduleOut << revision.executionBarIndex << ',' << revision.executionTimeMs
+                                << ',' << revision.closedH1Index << ',' << (revision.rangeActive ? 1 : 0)
+                                << ',' << (b.valid ? 1 : 0) << ',' << b.support << ',' << b.resistance
+                                << ',' << b.atr << ',' << b.height << ',' << b.heightAtr
+                                << ',' << (revision.plan.eligible ? 1 : 0) << ','
+                                << revision.plan.proposedLevels << ",0,"
+                                << revision.plan.rejectedLevels << ",,,,,,\n";
+                        } else {
+                            for (std::size_t li = 0; li < revision.plan.levels.size(); ++li) {
+                                const auto& level = revision.plan.levels[li];
+                                scheduleOut << revision.executionBarIndex << ',' << revision.executionTimeMs
+                                    << ',' << revision.closedH1Index << ',' << (revision.rangeActive ? 1 : 0)
+                                    << ',' << (b.valid ? 1 : 0) << ',' << b.support << ',' << b.resistance
+                                    << ',' << b.atr << ',' << b.height << ',' << b.heightAtr
+                                    << ',' << (revision.plan.eligible ? 1 : 0) << ','
+                                    << revision.plan.proposedLevels << ',' << revision.plan.levels.size()
+                                    << ',' << revision.plan.rejectedLevels << ',' << li << ','
+                                    << (level.isLong ? "long" : "short") << ',' << level.entry << ','
+                                    << level.target << ',' << level.stop << ',' << level.quantity << '\n';
+                            }
+                        }
+                    }
+                    scheduleOut.flush();
+                    if (!scheduleOut.good()) return false;
+                }
+
                 foldsOut.flush();
                 return static_cast<bool>(foldsOut);
             };
@@ -835,7 +871,8 @@ public:
                 !writeGroup(tournament.breakoutShortOnly) ||
                 !writeGroup(tournament.breakoutShortOnlyCostStress15x) ||
                 !writeGroup(tournament.strategy001RejectRangeAndUpImpulse) ||
-                !writeGroup(tournament.remainingRegimeLong)) {
+                !writeGroup(tournament.remainingRegimeLong) ||
+                !writeGroup(tournament.g39SwingStructureGrid)) {
                 std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
                 return 31;
             }
@@ -915,6 +952,7 @@ public:
             printGroup(tournament.breakoutShortOnlyCostStress15x);
             printGroup(tournament.strategy001RejectRangeAndUpImpulse);
             printGroup(tournament.remainingRegimeLong);
+            printGroup(tournament.g39SwingStructureGrid);
             double sparrowLongNet = 0.0, originalShortNet = 0.0, gridNet = 0.0;
             std::size_t sparrowLongTrades = 0, originalShortTrades = 0, gridTrades = 0;
             for (const auto& trade : tournament.sparrowLongSwap.tradeLedger) {
