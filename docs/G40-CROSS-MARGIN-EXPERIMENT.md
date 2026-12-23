@@ -19,7 +19,7 @@
 
 The repository contains 36 monthly BTCUSDT mark-price 1m archives from 2023-12 through 2026-11. The canonical three-year test window is therefore 2023-12-01 through 2026-11-30 UTC. Ordinary trade-price 1m archives extend farther into December 2026, but mark-price archives currently stop at November; those extra trade-price days must not be appended to a mark-price-based liquidation test.
 
-The mark-price preparation script repairs only bounded gaps from a validated daily archive or Binance public API response, and fails closed if exact minute coverage cannot be restored. It produces the native KlineCsvCache format. A full G40 run asserts exact timestamp alignment between trade and mark-price series.
+The mark-price preparation script first checks daily archives and alternate Binance API hosts. If a minute is absent from all sources, it carries the previous mark close forward only when that value exactly matches the next available mark open; otherwise it fails closed. Every synthetic minute is listed in a separate repair manifest and counted in the G40 summary. This is a transparent no-change fill, not an unmarked claim of raw source data. It produces the native KlineCsvCache format, and the backtest asserts exact timestamp alignment between trade and mark-price series.
 
 ## Cross-margin accounting
 
@@ -114,6 +114,8 @@ Sources:
 The runner preserves M15/H1/H4 warmup history, but executes only the requested 1m trade/mark window. Signals from before the requested start are prevented from opening a new position. Outputs are written to `reports/g40/`:
 
 - `G40_summary.txt`
+- `G40_daily_equity.csv`
+- `G40_mark_price_gap_repairs.csv`
 - `G40_trades.csv`
 - `G40_margin_minutes.csv`
 - `G40_monthly_breakdown.csv`
