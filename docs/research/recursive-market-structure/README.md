@@ -48,3 +48,5 @@
 
 - [首次触碰复算结果与H1/H2对账](./2026-12-24-first-passage-reconstruction-results.md)：恢复原始artifact后，统一103事件队列，发现H2旧标签存在一日父级边界偏移，并完成24h landmark分析。
 - 可复现脚本：[`rebuild_first_passage.py`](../../../tools/research/rebuild_first_passage.py)，从1m OHLC重建事件与首次触碰时间。
+
+- [日线→周线递归试验](./2026-12-24-daily-weekly-recursion-pilot.md)：42日冷却后仅17个独立挑战事件，样本不足以建立可靠预测模型。
