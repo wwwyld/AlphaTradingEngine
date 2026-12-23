@@ -276,3 +276,5 @@ This remains an in-sample research result. The joint gate was proposed after ins
 ## Browser replay publication
 
 A GitHub Pages build job now assembles the baseline and all risk/macro-gate artifacts into an interactive replay. It aggregates the exact 1m execution-price history into 15m, 1h, 4h, 1d, 1w and 1M candles; trade rows are clickable and show entry, stop, target, exit, fees, funding, leverage, and higher-timeframe context. The replay is published only after the full G40 workflow succeeds.
+
+The replay builder converts unavailable weekly-momentum values to JSON null-safe defaults; chart markers are snapped to the selected candle timeframe so entry/exit markers remain visible on 15m through monthly charts.
