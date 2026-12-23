@@ -19,6 +19,7 @@ struct SharedRegimeGridPortfolioBacktestConfig {
     SharedPortfolioExecutionConfig execution;
     Strategy001LongPortfolioConfig strategy001;
     bool strategy001RejectFourHourRangeEntries = false;
+    bool strategy001RejectFourHourUpImpulseEntries = false;
     DynamicRangeBoundsConfig bounds;
     RangeGridPlanConfig grid;
     // Estimated cumulative funding drag over a grid level's planned holding
@@ -156,7 +157,9 @@ public:
             return failed;
         }
         const auto allSignals = Strategy001LongStrategy{}.generate(
-            fiveMinuteBars, config.strategy001RejectFourHourRangeEntries);
+            fiveMinuteBars,
+            config.strategy001RejectFourHourRangeEntries,
+            config.strategy001RejectFourHourUpImpulseEntries);
         std::vector<SparrowLongEvent> oosSignals;
         const auto oosStart = minuteBars.candles.front().openTimeMs;
         const auto oosEnd = minuteBars.candles.back().openTimeMs;
