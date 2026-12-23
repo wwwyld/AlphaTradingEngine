@@ -36,8 +36,10 @@ public:
         std::ofstream trades(path("G40_trades.csv"));
         std::ofstream minute(path("G40_margin_minutes.csv"));
         std::ofstream periods(path("G40_monthly_breakdown.csv"));
+        std::ofstream quarters(path("G40_quarterly_breakdown.csv"));
+        std::ofstream years(path("G40_yearly_breakdown.csv"));
         std::ofstream summary(path("G40_summary.txt"));
-        if (!trades || !minute || !periods || !summary) {
+        if (!trades || !minute || !periods || !quarters || !years || !summary) {
             setError(error, "cannot_open_g40_report_output");
             return false;
         }
@@ -70,7 +72,7 @@ public:
             double startEquity = 0.0, endEquity = 0.0;
             bool initialized = false;
         };
-        std::map<std::string, Period> months;
+        std::map<std::string, Period> months, quarterMap, yearMap;
         double equity = result.execution.initialWalletBalance;
         std::vector<const G40CrossMarginTrade*> ordered;
         for (const auto& t : result.execution.trades) ordered.push_back(&t);
@@ -90,9 +92,15 @@ public:
                 setError(error, "cannot_format_g40_month"); return false;
             }
 #endif
-            char key[8]{};
+            char key[8]{}, quarterKey[8]{}, yearKey[8]{};
             std::strftime(key, sizeof(key), "%Y-%m", &utc);
+            std::strftime(yearKey, sizeof(yearKey), "%Y", &utc);
+            const int quarter = utc.tm_mon / 3 + 1;
+            std::snprintf(quarterKey, sizeof(quarterKey), "%04d-Q%d",
+                          utc.tm_year + 1900, quarter);
             auto& p = months[key];
+            auto& qp = quarterMap[quarterKey];
+            auto& yp = yearMap[yearKey];
             if (!p.initialized) {
                 p.initialized = true;
                 p.startEquity = equity;
@@ -104,19 +112,43 @@ public:
             p.gross += t->grossPnl;
             p.fees += t->entryFee + t->exitFee;
             p.funding += t->funding;
+            const auto addPeriod = [&](Period& period) {
+                if (!period.initialized) {
+                    period.initialized = true;
+                    period.startEquity = equity;
+                }
+                ++period.trades;
+                if (t->netPnl > 0.0) ++period.wins;
+                if (t->exitReason == "cross_margin_liquidation") ++period.liquidations;
+                period.net += t->netPnl;
+                period.gross += t->grossPnl;
+                period.fees += t->entryFee + t->exitFee;
+                period.funding += t->funding;
+            };
+            addPeriod(qp);
+            addPeriod(yp);
             equity += t->netPnl;
             p.endEquity = equity;
+            qp.endEquity = equity;
+            yp.endEquity = equity;
         }
         periods << "month,trades,wins,liquidations,start_equity_usdt,end_equity_usdt,net_pnl_usdt,return_pct,gross_pnl_usdt,fees_usdt,funding_usdt\n";
-        for (const auto& item : months) {
-            const auto& p = item.second;
-            const double ret = p.startEquity > 0.0
-                ? (p.endEquity / p.startEquity - 1.0) * 100.0 : 0.0;
-            periods << item.first << ',' << p.trades << ',' << p.wins << ','
+        const auto writePeriods = [](std::ostream& out,
+                                      const std::map<std::string, Period>& values) {
+            out << "period,trades,wins,liquidations,start_equity_usdt,end_equity_usdt,net_pnl_usdt,return_pct,gross_pnl_usdt,fees_usdt,funding_usdt\\n";
+            for (const auto& item : values) {
+                const auto& p = item.second;
+                const double ret = p.startEquity > 0.0
+                    ? (p.endEquity / p.startEquity - 1.0) * 100.0 : 0.0;
+                out << item.first << ',' << p.trades << ',' << p.wins << ','
                     << p.liquidations << ',' << p.startEquity << ',' << p.endEquity
                     << ',' << p.net << ',' << ret << ',' << p.gross << ','
-                    << p.fees << ',' << p.funding << '\n';
-        }
+                    << p.fees << ',' << p.funding << '\\n';
+            }
+        };
+        writePeriods(periods, months);
+        writePeriods(quarters, quarterMap);
+        writePeriods(years, yearMap);
         summary << std::setprecision(15)
                 << "initial_wallet_usdt=" << result.execution.initialWalletBalance << '\n'
                 << "final_wallet_usdt=" << result.execution.finalWalletBalance << '\n'
@@ -134,7 +166,7 @@ public:
                 << "fees_usdt=" << result.execution.totalFees << '\n'
                 << "funding_usdt=" << result.execution.totalFunding << '\n'
                 << "liquidation_fees_usdt=" << result.execution.totalLiquidationFees << '\n';
-        if (!trades || !minute || !periods || !summary) {
+        if (!trades || !minute || !periods || !quarters || !years || !summary) {
             setError(error, "failed_writing_g40_reports"); return false;
         }
         if (error) error->clear();
