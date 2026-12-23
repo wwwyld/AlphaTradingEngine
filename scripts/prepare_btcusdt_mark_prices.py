@@ -5,6 +5,14 @@ import csv, glob, os, zipfile
 ROOT = "data/historical/binance_um/BTCUSDT/markPriceKlines/1m"
 OUT = "data/historical/binance_um/BTCUSDT/BTCUSDT_markPrice_1m.csv"
 archives = sorted(glob.glob(ROOT + "/BTCUSDT-1m-*.zip"))
+# Prefer canonical monthly archives. Some repository snapshots also contain a
+# separately packaged daily file for a day already covered by that month.
+def archive_period(path):
+    return os.path.basename(path)[len("BTCUSDT-1m-"):-len(".zip")]
+monthly = {archive_period(p) for p in archives if len(archive_period(p)) == 7}
+archives = [p for p in archives
+            if not (len(archive_period(p)) == 10 and
+                    archive_period(p)[:7] in monthly)]
 if not archives:
     raise SystemExit("No BTCUSDT mark-price 1m archives found")
 
