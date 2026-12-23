@@ -447,9 +447,19 @@ public:
                     (peakEquity - equity) / peakEquity);
         }
 
-        if (hasPosition &&
-            !closeAt(n - 1, tradeBars.candles.back().close, "end_of_data", false))
-            return fail("g40_wallet_depleted_at_end_of_data");
+        if (hasPosition) {
+            if (!closeAt(n - 1, tradeBars.candles.back().close, "end_of_data", false))
+                return fail("g40_wallet_depleted_at_end_of_data");
+            auto& finalMinute = out.minutes.back();
+            finalMinute.walletBalance = wallet;
+            finalMinute.marginBalance = wallet;
+            finalMinute.maintenanceMargin = 0.0;
+            finalMinute.availableBalance = wallet;
+            finalMinute.marginRatio = 0.0;
+            finalMinute.liquidationPrice = 0.0;
+            finalMinute.inPosition = false;
+            finalMinute.liquidationTriggered = false;
+        }
         out.finalWalletBalance = wallet;
         out.valid = std::isfinite(wallet) && wallet >= 0.0 &&
             (wallet > 0.0 || out.bankrupt) && std::isfinite(out.maxDrawdown);
