@@ -173,4 +173,13 @@ The G29 diagnostics classify the last completed 4h regime using only data availa
 
 G34 keeps the official Strategy001 EMA/Heikin-Ashi entry and all G29 exit rules unchanged, but rejects new long entries only when the last completed 4h regime is `range`. The 4h bars are reconstructed from complete UTC-aligned 5m bars; incomplete 4h groups are ignored. A signal is evaluated against the latest 4h candle whose close is no later than the completed 5m signal close, so the filter does not use an unfinished 4h candle.
 
-This is a one-rule structural test motivated by the G29 ledger: the range bucket contained 51 long trades and -637.07 USDT net, while transition and down-impulse buckets were positive. Up-impulse was also negative and will remain untouched in G34 so the range hypothesis is isolated. G34 is an experiment, not an accepted strategy; compare it with G29 on identical 30 OOS folds and inspect freed short opportunities as well as the long sleeve.
+This is a one-rule structural test motivated by the G29 ledger:
+
+| Last completed 4h regime | Long trades | Stoploss exits | Long net PnL |
+|---|---:|---:|---:|
+| Down impulse | 15 | 0 | +140.99 USDT |
+| Range | 51 | 11 | -637.07 USDT |
+| Transition | 102 | 7 | +222.04 USDT |
+| Up impulse | 82 | 10 | -253.05 USDT |
+
+The range bucket's 11 stopouts lost -984.74 USDT, partly offset by 40 ROI winners (+347.67 USDT). The up-impulse bucket is also negative: its 10 stopouts lost -875.51 USDT against 71 ROI winners (+620.42 USDT). Transition and down-impulse buckets were positive. G34 deliberately rejects only range entries; up-impulse remains untouched so the range hypothesis is isolated. This is an experiment, not an accepted strategy; compare it with G29 on identical 30 OOS folds and inspect freed short opportunities as well as the long sleeve.
