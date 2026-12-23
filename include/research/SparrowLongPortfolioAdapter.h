@@ -21,9 +21,9 @@ struct SparrowLongPortfolioAdapterResult {
     std::size_t exitSignals = 0;
 };
 
-// Converts Sparrow 5m events into shared-account 1m orders. The 2x ATR
-// distance is a virtual sizing reference only: protectiveStopEnabled=false
-// deliberately preserves Sparrow's EMA exit rather than inventing a stop.
+// G28 diagnostic adapter for the simplified EMA-only signal. The 2x ATR
+// distance is a virtual sizing reference only; no protective stop or ROI
+// schedule is enabled. G29 uses Strategy001LongPortfolioAdapter instead.
 inline SparrowLongPortfolioAdapterResult buildSparrowLongPortfolioEvents(
     const market::KlineSeries& fiveMinuteBars,
     const market::KlineSeries& minuteBars,
