@@ -74,7 +74,7 @@ int main() {
         !(bankrupt.bankruptcyDeficit > 0.0) ||
         !near(bankrupt.finalWalletBalance, 0.0)) {
         std::cerr << "gap-through liquidation must report account bankruptcy: "
-                  << bankrupt.error << "\\n";
+                  << bankrupt.error << "\n";
         return 5;
     }
 
