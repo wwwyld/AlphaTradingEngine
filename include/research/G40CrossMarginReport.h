@@ -204,6 +204,7 @@ public:
                 << "net_return_pct=" << (result.execution.finalWalletBalance /
                     result.execution.initialWalletBalance - 1.0) * 100.0 << '\n'
                 << "max_drawdown_pct=" << result.execution.maxDrawdown * 100.0 << '\n'
+                << "synthetic_mark_price_minutes=" << result.syntheticMarkPriceMinutes << '\n'
                 << "source_g9_short_signals=" << result.sourceG9ShortSignals << '\n'
                 << "adapter_short_orders=" << result.adapterShortOrders << '\n'
                 << "accepted_entries=" << result.execution.acceptedEntries << '\n'
