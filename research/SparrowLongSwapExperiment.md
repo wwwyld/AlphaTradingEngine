@@ -214,3 +214,8 @@ G34 improves G29 in 2024/2025 but gives back part of that improvement in 2026. I
 ## G35: exact G9 short-only control
 
 G6 is not an exact control for G29/G34 because it removes longs from the G1 matrix signal stream, not from G9's breakout-only stream. G35 therefore copies the exact G9 `breakoutSignals`, clears only the Uptrend/long entries, and retains the original breakout short signals, dynamic grid, shared capital, costs, risk limits and 30 OOS folds. G35 provides the fair control for deciding whether any Strategy001 long sleeve adds value over the same short/grid system.
+
+
+## G36: range plus up-impulse gate
+
+G36 applies both causal 4h gates: reject entries when the last completed 4h regime is either `range` or `up_impulse`. The hypothesis is that the 5m EMA/Heikin-Ashi cross can either chop in a range or arrive late after an already-extended 4h upside impulse. G36 keeps down-impulse and transition entries, while preserving all G29 exits, sizing, short signals, grid, fees, slippage, funding and OOS folds. It is compared against G29, G34 and the exact G9 short-only control G35; no parameter sweep is intended.
