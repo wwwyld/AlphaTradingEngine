@@ -77,7 +77,7 @@ The dedicated CLI is now wired:
 ```bash
 ./build/binance_trader --g40-cross-margin \
   --start-ms=1701388800000 \
-  --end-ms=1796083140000 \
+  --end-ms=1796083199999 \
   --cache-dir=data/historical/binance_um/BTCUSDT
 ```
 
