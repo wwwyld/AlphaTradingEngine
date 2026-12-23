@@ -806,7 +806,10 @@ public:
                 !writeGroup(tournament.breakoutBothTrail2RLock1R) ||
                 !writeGroup(tournament.breakoutBothTrail3RLock15R) ||
                 !writeGroup(tournament.sparrowLongSwap) ||
-                !writeGroup(tournament.strategy001LongSwap)) {
+                !writeGroup(tournament.strategy001LongSwap) ||
+                !writeGroup(tournament.strategy001Roi2Stop10) ||
+                !writeGroup(tournament.strategy001Roi1Stop5) ||
+                !writeGroup(tournament.strategy001Roi2Stop5)) {
                 std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
                 return 31;
             }
@@ -877,6 +880,9 @@ public:
             printGroup(tournament.breakoutBothTrail3RLock15R);
             printGroup(tournament.sparrowLongSwap);
             printGroup(tournament.strategy001LongSwap);
+            printGroup(tournament.strategy001Roi2Stop10);
+            printGroup(tournament.strategy001Roi1Stop5);
+            printGroup(tournament.strategy001Roi2Stop5);
             double sparrowLongNet = 0.0, originalShortNet = 0.0, gridNet = 0.0;
             std::size_t sparrowLongTrades = 0, originalShortTrades = 0, gridTrades = 0;
             for (const auto& trade : tournament.sparrowLongSwap.tradeLedger) {
@@ -940,7 +946,10 @@ public:
                       << directory << "/G26_breakout_both_trail_2R_lock_1R_trades.csv, "
                       << directory << "/G27_breakout_both_trail_3R_lock_15R_trades.csv, "
                       << directory << "/G28_sparrow_long_original_short_original_grid_trades.csv, "
-                      << directory << "/G29_strategy001_full_rules_original_short_original_grid_trades.csv\n";
+                      << directory << "/G29_strategy001_full_rules_original_short_original_grid_trades.csv, "
+                      << directory << "/G30_strategy001_roi2_stop10_trades.csv, "
+                      << directory << "/G31_strategy001_roi1_stop5_trades.csv, "
+                      << directory << "/G32_strategy001_roi2_stop5_trades.csv\n";
             return 0;
         }
 
