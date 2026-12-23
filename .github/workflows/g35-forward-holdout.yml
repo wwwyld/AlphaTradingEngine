@@ -1,0 +1,74 @@
+name: G35 untouched forward holdout
+
+on:
+  push:
+    branches:
+      - research/sparrow-long-swap
+    paths:
+      - ".github/workflows/g35-forward-holdout.yml"
+      - "app/main.cpp"
+      - "include/research/OfflineBtcusdtBacktestRunner.h"
+      - "include/research/SharedRegimeGridTournamentBacktest.h"
+
+permissions:
+  contents: read
+
+jobs:
+  g35-forward-holdout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Install dependencies
+        run: |
+          set -euo pipefail
+          for source in /etc/apt/sources.list.d/*; do
+            if [ -f "$source" ] && grep -q "packages.microsoft.com" "$source"; then
+              sudo rm -f "$source"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev
+
+      - name: Build C++ engine and run tests
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
+
+      - name: Materialize local market, mark and funding archives
+        run: |
+          set -euo pipefail
+          python3 scripts/prepare_btcusdt_history.py
+          test -s data/historical/binance_um/BTCUSDT/BTCUSDT_1m.csv
+          test -s data/historical/binance_um/BTCUSDT/funding_events.csv
+          python3 scripts/prepare_btcusdt_sentiment_factors.py
+          test -s data/historical/binance_um/BTCUSDT/daily_sentiment_factors.csv
+
+      - name: Run untouched G35 forward period (2026-11-15 through last fully funded minute)
+        run: |
+          set -euo pipefail
+          START_MS=$(python3 -c 'import json; print(json.load(open("data/historical/binance_um/BTCUSDT/derived-manifest.json"))["first_open_time_ms"])')
+          END_MS=1796054400000
+          CACHE_DIR=data/historical/binance_um/BTCUSDT
+          mkdir -p reports
+          ./build/binance_trader --g35-forward-holdout --start-ms="$START_MS" \
+            --end-ms="$END_MS" --cache-dir="$CACHE_DIR" 2>&1 | tee reports/g35-forward-holdout.txt
+          grep -q "G35_g9_breakout_short_only_original_grid_final_equity_usdt:" reports/g35-forward-holdout.txt
+          test -s "$CACHE_DIR/G35_g9_breakout_short_only_original_grid_trades.csv"
+          test -s "$CACHE_DIR/G35_g9_breakout_short_only_original_grid_folds.csv"
+
+      - name: Upload untouched holdout report and G35 ledgers
+        uses: actions/upload-artifact@v4
+        with:
+          name: g35-untouched-forward-holdout-2026-11-15-to-2026-11-30
+          path: |
+            reports/g35-forward-holdout.txt
+            data/historical/binance_um/BTCUSDT/G35_g9_breakout_short_only_original_grid_trades.csv
+            data/historical/binance_um/BTCUSDT/G35_g9_breakout_short_only_original_grid_folds.csv
+          if-no-files-found: error
+          retention-days: 30
