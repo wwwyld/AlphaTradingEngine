@@ -107,6 +107,7 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup strategy001Roi2Stop5;
     SharedRegimeGridTournamentGroup strategy001Roi3Stop10;
     SharedRegimeGridTournamentGroup strategy001Reject4hRange;
+    SharedRegimeGridTournamentGroup breakoutShortOnly;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -817,6 +818,19 @@ public:
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             strategy001No4hRange, false, true);
 
+        // Exact G9 signal-stream control: keep its breakout shorts and grid,
+        // remove only the uptrend/long entries. This isolates the value of
+        // adding a Sparrow long sleeve against the same short opportunities.
+        auto breakoutShortOnlySignals = breakoutSignals;
+        for (std::size_t i = 0; i < breakoutShortOnlySignals.regimes.size(); ++i)
+            if (breakoutShortOnlySignals.regimes[i] == market::Regime::Uptrend)
+                breakoutShortOnlySignals.trendSignals[i] = BacktestSignal{};
+        out.breakoutShortOnly = runGroup(
+            "G35_g9_breakout_short_only_original_grid",
+            minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos,
+            breakoutShortOnlySignals, m15Prefix.candles,
+            config.trainBars, config.testBars, folds, executionConfig);
+
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
@@ -841,7 +855,8 @@ public:
             !out.sparrowLongSwap.valid || !out.strategy001LongSwap.valid ||
             !out.strategy001Roi2Stop10.valid || !out.strategy001Roi1Stop5.valid ||
             !out.strategy001Roi2Stop5.valid || !out.strategy001Roi3Stop10.valid ||
-            !out.strategy001Reject4hRange.valid) {
+            !out.strategy001Reject4hRange.valid ||
+            !out.breakoutShortOnly.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
