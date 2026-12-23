@@ -39,7 +39,8 @@ public:
         const std::vector<BacktestSignal>& downtrendSignals,
         const std::vector<RangeGridScheduledPlan>& gridSchedule,
         double initialEquity = 10000.0,
-        double maxRiskFraction = 0.01) const {
+        double maxRiskFraction = 0.01,
+        const std::vector<BacktestSignal>& unknownLongSignals = {}) const {
         SharedPortfolioStrategyAdapterResult out;
         const auto fail = [&](const char* message) {
             out.valid = false; out.error = message; return out;
@@ -50,6 +51,8 @@ public:
             regimes15.size() != m15.candles.size() ||
             uptrendSignals.size() != m15.candles.size() ||
             downtrendSignals.size() != m15.candles.size() ||
+            (!unknownLongSignals.empty() &&
+             unknownLongSignals.size() != m15.candles.size()) ||
             !std::isfinite(initialEquity) || initialEquity <= 0.0 ||
             !std::isfinite(maxRiskFraction) || maxRiskFraction <= 0.0 ||
             maxRiskFraction > 1.0)
@@ -114,6 +117,9 @@ public:
                 signal = &uptrendSignals[i]; side = SharedPortfolioSide::Long;
             } else if (regime == market::Regime::Downtrend) {
                 signal = &downtrendSignals[i]; side = SharedPortfolioSide::Short;
+            } else if (regime == market::Regime::Unknown &&
+                       !unknownLongSignals.empty()) {
+                signal = &unknownLongSignals[i]; side = SharedPortfolioSide::Long;
             }
             if (!signal || !signal->valid || signal->side == TradeSide::Flat)
                 continue;
