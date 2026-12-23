@@ -131,7 +131,6 @@ def fetch_gap(start_ms, end_ms):
 
 rows = 0
 first = last = None
-last_close = None
 gap_repairs = []
 with open(OUT, "w", newline="") as out:
     out.write("ALPHA_KLINES_V1\nBTCUSDT,1m\n")
@@ -166,7 +165,6 @@ with open(OUT, "w", newline="") as out:
                                 writer.writerow([repaired[0], repaired[1]] +
                                                 [format(v, ".15g") for v in repaired[2:6]] +
                                                 ["0"])
-                                last_close = repaired[5]
                                 rows += 1
                                 cursor += 1
                                 continue
@@ -185,7 +183,7 @@ with open(OUT, "w", newline="") as out:
                     writer.writerow([ts, close_time] +
                                     [format(v, ".15g") for v in values] + ["0"])
                     first = ts if first is None else first
-                    last, last_close, rows = ts, values[3], rows + 1
+                    last, rows = ts, rows + 1
 
 if rows < 1_500_000:
     raise SystemExit(f"Insufficient mark-price rows: {rows}")
