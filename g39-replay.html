@@ -21,15 +21,15 @@
 </main>
 <script>
 var bars=[],schedule=[],trades=[],mins=[],globalView=true,selected=null,view=[],at=0,timer=null,lastPlan=null;
-function csvRows(s){return s.trim().split(/\r?\n/).slice(2).map(function(x){return x.split(",")})}
+function csvRows(s,skip){return s.trim().split(/\r?\n/).slice(skip).map(function(x){return x.split(",")})}
 function num(x){var n=Number(x);return Number.isFinite(n)?n:0}
 function fmt(x){return num(x).toLocaleString("en-US",{maximumFractionDigits:2})}
 function dt(t){return new Date(t).toISOString().replace("T"," ").slice(0,16)+" UTC"}
 function load(){Promise.all(["G39_15m.csv","G39_swing_grid_schedule.csv","G39_g9_shorts_swing_structure_dynamic_grid_trades.csv","G39_trade_minutes.csv"].map(function(f){return fetch(f).then(function(r){if(!r.ok)throw Error(f+" HTTP "+r.status);return r.text()})})).then(function(a){
-bars=csvRows(a[0]).map(function(x){return{t:num(x[0]),o:num(x[2]),h:num(x[3]),l:num(x[4]),c:num(x[5])}});
-schedule=csvRows(a[1]).map(function(x){return{t:num(x[1]),active:x[3]==="1",valid:x[4]==="1",s:num(x[5]),r:num(x[6]),atr:num(x[7]),height:num(x[8]),heightAtr:num(x[9]),eligible:x[10]==="1",proposed:num(x[11]),accepted:num(x[12]),rejected:num(x[13]),idx:x[14],side:x[15],entry:num(x[16]),target:num(x[17]),stop:num(x[18]),qty:num(x[19])}});
-trades=csvRows(a[2]).filter(function(x){return x[3]==="dynamic_grid"}).map(function(x){return{id:num(x[1]),side:x[4],et:num(x[6]),xt:num(x[7]),qty:num(x[8]),ep:num(x[9]),xp:num(x[10]),gross:num(x[11]),fee:num(x[12]),fund:num(x[13]),pnl:num(x[14]),reason:x[25],mfe:num(x[23]),mae:num(x[22])}});
-mins=csvRows(a[3]).map(function(x){return{id:num(x[0]),t:num(x[1]),o:num(x[2]),h:num(x[3]),l:num(x[4]),c:num(x[5])}});
+bars=csvRows(a[0],2).map(function(x){return{t:num(x[0]),o:num(x[2]),h:num(x[3]),l:num(x[4]),c:num(x[5])}});
+schedule=csvRows(a[1],1).map(function(x){return{t:num(x[1]),active:x[3]==="1",valid:x[4]==="1",s:num(x[5]),r:num(x[6]),atr:num(x[7]),height:num(x[8]),heightAtr:num(x[9]),eligible:x[10]==="1",proposed:num(x[11]),accepted:num(x[12]),rejected:num(x[13]),idx:x[14],side:x[15],entry:num(x[16]),target:num(x[17]),stop:num(x[18]),qty:num(x[19])}});
+trades=csvRows(a[2],1).filter(function(x){return x[3]==="dynamic_grid"}).map(function(x){return{id:num(x[1]),side:x[4],et:num(x[6]),xt:num(x[7]),qty:num(x[8]),ep:num(x[9]),xp:num(x[10]),gross:num(x[11]),fee:num(x[12]),fund:num(x[13]),pnl:num(x[14]),reason:x[25],mfe:num(x[23]),mae:num(x[22])}});
+mins=csvRows(a[3],1).map(function(x){return{id:num(x[0]),t:num(x[1]),o:num(x[2]),h:num(x[3]),l:num(x[4]),c:num(x[5])}});
 var net=trades.reduce(function(s,t){return s+t.pnl},0),times=new Set(schedule.map(function(x){return x.t}));
 document.getElementById("loadStatus").textContent="数据已载入："+bars.length.toLocaleString()+"根15m / "+schedule.length.toLocaleString()+"条计划记录 / "+trades.length+"笔网格交易";
 document.getElementById("period").textContent=dt(bars[0].t).slice(0,10)+" — "+dt(bars[bars.length-1].t).slice(0,10);
