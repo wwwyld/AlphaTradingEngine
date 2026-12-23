@@ -68,3 +68,41 @@ The dedicated execution path now exists in:
 The minute engine validates exact trade/mark candle timestamp alignment, sizes each entry from the current wallet balance at the configured leverage while reserving entry commission, settles short funding with the correct sign, and records per-minute cross-margin snapshots. It checks mark-price liquidation before traded-price stop/target handling. The liquidation trigger price includes configured taker fee, liquidation fee, and liquidation execution slippage so the simulated close does not spend collateral that the trigger equation failed to reserve.
 
 This is an execution primitive and G9 signal adapter, not yet a completed historical G40 report. The offline runner still needs to load the generated `BTCUSDT_markPrice_1m.csv`, load an explicit versioned margin-tier schedule and liquidation-fee assumption, call `runG9` over the full requested date window, and export monthly/quarterly/yearly results and replay data. Until that runner is wired and the three-year job completes, do not quote G40 profitability or claim the full historical test has run.
+
+
+## Running the offline G40 experiment
+
+The dedicated CLI is now wired:
+
+```bash
+./build/binance_trader --g40-cross-margin \
+  --start-ms=1701388800000 \
+  --end-ms=1796083140000 \
+  --cache-dir=data/historical/binance_um/BTCUSDT
+```
+
+It requires these local files in the cache directory:
+
+- `BTCUSDT_1m.csv`, `BTCUSDT_15m.csv`, `BTCUSDT_1h.csv`, `BTCUSDT_4h.csv`
+- `BTCUSDT_markPrice_1m.csv` from `scripts/prepare_btcusdt_mark_prices.py`
+- `funding_events.csv`
+- `BTCUSDT_margin_brackets.csv`
+
+The margin file must use this exact header:
+
+```csv
+notional_floor,notional_cap,maintenance_margin_rate,maintenance_amount,liquidation_fee_rate
+```
+
+It must contain a complete contiguous tier schedule from notional zero to the unbounded final tier. The liquidation fee rate must be consistent across rows. The runner intentionally stops if this file is absent or invalid; it will not invent exchange maintenance tiers.
+
+Important limitation: this first runner accepts one explicit tier schedule for the whole backtest. It does not yet claim to reproduce historical changes to Binance's risk brackets. For an exchange-faithful three-year result, the tier file must be built from dated historical bracket snapshots and the runner must switch schedules by effective timestamp. Until then, any result using a single schedule is a clearly labelled fixed-tier scenario, not exact historical exchange liquidation replay.
+
+The runner preserves M15/H1/H4 warmup history, but executes only the requested 1m trade/mark window. Signals from before the requested start are prevented from opening a new position. Outputs are written to `reports/g40/`:
+
+- `G40_summary.txt`
+- `G40_trades.csv`
+- `G40_margin_minutes.csv`
+- `G40_monthly_breakdown.csv`
+
+The report includes the full minute-level margin state needed for a later browser K-line replay. Yearly and quarterly aggregation and the visual replay publisher remain follow-up work.
