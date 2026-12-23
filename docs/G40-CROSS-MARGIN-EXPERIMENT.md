@@ -193,3 +193,16 @@ Using the 1m trade-price replay bars, each stop-loss was followed forward for 1h
 - In 2026 Q3, 72.7% of 11 stop-outs later traded at or below entry within 24h, but 81.8% also printed a high at least 1% above the stop exit within 24h.
 
 This does not support a blanket claim that stops are simply too tight: many stop-outs continued materially against the short before any later retracement. The next diagnostic therefore records each G9 signal's H1/H4 fast/slow EMA context, breakout distance, ATR and stop/target geometry. The signal timestamp is the M15 close; the corresponding next-minute entry is expected at signal close + 1 ms. These fields will let us distinguish a valid lower-timeframe pullback inside a higher-timeframe uptrend from a genuine multi-timeframe bearish setup.
+
+
+## Weekly macro-context ablation (in progress)
+
+Signal attribution shows that every exported G9 short signal already has H1 and H4 fast EMA below slow EMA. The weak point is therefore not simply H1/H4 direction disagreement. The 2024Q1/Q2 and 2026Q3 loss clusters occurred while the broader weekly/monthly market context was rising.
+
+A single predeclared ablation is being tested: require the latest fully closed UTC weekly candle's 12-week momentum to be negative before a G9 short can enter. Weekly candles are built from the same 1m trade bars; partial first/last weeks are discarded; only weekly closes available at the M15 signal close are used. Missing 12-week history fails closed. No other G9 signal, stop, target, or execution rule changes.
+
+Two variants are run against the unchanged baseline:
+- Full-equity 5x with the weekly gate.
+- The same weekly gate with a 0.5% planned stop-risk cap and 5x as the leverage ceiling.
+
+Because the 36-month execution cache starts on 2023-12-01, the first 12 weeks do not have a complete 12-week momentum history. Those early signals are explicitly rejected as unavailable; this warm-up effect will be reported separately from positive-momentum gate rejections. The gate is a hypothesis test, not an accepted strategy change.
