@@ -18,6 +18,7 @@ namespace research {
 struct G40MarginTierSchedule {
     std::int64_t effectiveFromMs = 0;
     double liquidationFeeRate = 0.0;
+    bool affectsExistingPositions = false;
     std::vector<CrossMarginBracket> brackets;
 };
 
@@ -184,6 +185,7 @@ public:
         struct OpenTrade {
             G40CrossMarginTrade trade;
             double funding = 0.0;
+            std::size_t marginScheduleIndex = std::numeric_limits<std::size_t>::max();
         };
         double wallet = config.initialWalletBalance;
         const double slip = config.slippageBps / 10000.0;
@@ -192,26 +194,45 @@ public:
         OpenTrade position;
         bool hasPosition = false;
         double peakEquity = wallet;
-        const auto bracketsAt = [&](std::int64_t timestampMs)
-                -> const std::vector<CrossMarginBracket>* {
-            if (config.tierSchedules.empty()) return &config.brackets;
-            const auto it = std::upper_bound(
-                config.tierSchedules.begin(), config.tierSchedules.end(), timestampMs,
-                [](std::int64_t ts, const G40MarginTierSchedule& schedule) {
-                    return ts < schedule.effectiveFromMs;
-                });
-            if (it == config.tierSchedules.begin()) return nullptr;
-            return &std::prev(it)->brackets;
-        };
-        const auto liquidationFeeRateAt = [&](std::int64_t timestampMs) {
-            if (config.tierSchedules.empty()) return config.liquidationFeeRate;
+        const auto scheduleIndexAt = [&](std::int64_t timestampMs) {
+            if (config.tierSchedules.empty())
+                return std::numeric_limits<std::size_t>::max();
             const auto it = std::upper_bound(
                 config.tierSchedules.begin(), config.tierSchedules.end(), timestampMs,
                 [](std::int64_t ts, const G40MarginTierSchedule& schedule) {
                     return ts < schedule.effectiveFromMs;
                 });
             return it == config.tierSchedules.begin()
-                ? config.liquidationFeeRate : std::prev(it)->liquidationFeeRate;
+                ? std::numeric_limits<std::size_t>::max()
+                : static_cast<std::size_t>(std::distance(config.tierSchedules.begin(),
+                                                         std::prev(it)));
+        };
+        const auto bracketsAt = [&](std::int64_t timestampMs)
+                -> const std::vector<CrossMarginBracket>* {
+            if (config.tierSchedules.empty()) return &config.brackets;
+            const auto index = scheduleIndexAt(timestampMs);
+            return index == std::numeric_limits<std::size_t>::max()
+                ? nullptr : &config.tierSchedules[index].brackets;
+        };
+        const auto liquidationFeeRateAt = [&](std::int64_t timestampMs) {
+            if (config.tierSchedules.empty()) return config.liquidationFeeRate;
+            const auto index = scheduleIndexAt(timestampMs);
+            return index == std::numeric_limits<std::size_t>::max()
+                ? config.liquidationFeeRate
+                : config.tierSchedules[index].liquidationFeeRate;
+        };
+        const auto activeBracketsForPosition = [&]()
+                -> const std::vector<CrossMarginBracket>* {
+            if (config.tierSchedules.empty()) return &config.brackets;
+            if (position.marginScheduleIndex >= config.tierSchedules.size())
+                return nullptr;
+            return &config.tierSchedules[position.marginScheduleIndex].brackets;
+        };
+        const auto activeLiquidationFeeForPosition = [&]() {
+            if (config.tierSchedules.empty()) return config.liquidationFeeRate;
+            if (position.marginScheduleIndex >= config.tierSchedules.size())
+                return config.liquidationFeeRate;
+            return config.tierSchedules[position.marginScheduleIndex].liquidationFeeRate;
         };
         const auto liquidationPriceWithCloseCosts = [&](double balance,
                 double quantity, double entry,
@@ -235,7 +256,7 @@ public:
         const auto snapshotAt = [&](double mark, std::int64_t timestampMs)
                 -> CrossMarginSnapshot {
             if (!hasPosition) return CrossMarginSnapshot{};
-            const auto* activeBrackets = bracketsAt(timestampMs);
+            const auto* activeBrackets = activeBracketsForPosition();
             if (!activeBrackets) return CrossMarginSnapshot{};
             CrossMarginAccount account;
             account.walletBalance = wallet;
@@ -243,7 +264,7 @@ public:
                 position.trade.entryPrice, mark, config.targetLeverage, true});
             auto snapshot = evaluateSingleShortCrossMargin(account, *activeBrackets);
             if (!snapshot.valid) return snapshot;
-            const double activeLiquidationFee = liquidationFeeRateAt(timestampMs);
+            const double activeLiquidationFee = activeLiquidationFeeForPosition();
             snapshot.liquidationPrice = liquidationPriceWithCloseCosts(
                 wallet, position.trade.quantity, position.trade.entryPrice,
                 *activeBrackets, activeLiquidationFee);
@@ -268,8 +289,7 @@ public:
             position.trade.totalSlippageUsdt =
                 position.trade.entrySlippageUsdt + position.trade.exitSlippageUsdt;
             const double liqFee = liquidated
-                ? notional * liquidationFeeRateAt(
-                    tradeBars.candles[bar].openTimeMs) : 0.0;
+                ? notional * activeLiquidationFeeForPosition() : 0.0;
             const double gross = position.trade.quantity *
                 (position.trade.entryPrice - exit);
             wallet += gross - exitFee - liqFee;
@@ -310,6 +330,15 @@ public:
                     wallet += payment;
                     position.funding += payment;
                     out.totalFunding += payment;
+                }
+            }
+
+            if (hasPosition && !config.tierSchedules.empty()) {
+                for (std::size_t i = position.marginScheduleIndex + 1;
+                     i < config.tierSchedules.size() &&
+                     config.tierSchedules[i].effectiveFromMs <= trade.openTimeMs; ++i) {
+                    if (config.tierSchedules[i].affectsExistingPositions)
+                        position.marginScheduleIndex = i;
                 }
             }
 
@@ -383,6 +412,7 @@ public:
                     position.trade.actualGrossLeverage = sized.actualLeverage;
                     position.trade.entryFee = sized.entryFee;
                     wallet -= sized.entryFee;
+                    position.marginScheduleIndex = scheduleIndexAt(trade.openTimeMs);
                     const auto* activeBrackets = bracketsAt(trade.openTimeMs);
                     if (!activeBrackets)
                         return fail("g40_no_margin_tiers_at_entry");
