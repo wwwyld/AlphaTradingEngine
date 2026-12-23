@@ -1,4 +1,5 @@
 #include "core/Diagnose.h"
+#include "research/G40CrossMarginOfflineRunner.h"
 #include "core/Engine.h"
 #include "core/RunMode.h"
 #include "exchange/HistoricalKlineDownloader.h"
@@ -195,6 +196,7 @@ int main(int argc, char** argv)
     bool historicalBacktest = false;
     bool sharedTournamentOnly = false;
     bool g35ForwardHoldout = false;
+    bool g40CrossMargin = false;
     std::int64_t startTimeMs = -1;
     std::int64_t endTimeMs = 0;
 
@@ -205,6 +207,10 @@ int main(int argc, char** argv)
         else if (arg == "--shared-portfolio-tournament") {
             historicalBacktest = true;
             sharedTournamentOnly = true;
+        }
+        else if (arg == "--g40-cross-margin") {
+            historicalBacktest = true;
+            g40CrossMargin = true;
         }
         else if (arg == "--g35-forward-holdout") {
             historicalBacktest = true;
@@ -245,10 +251,13 @@ int main(int argc, char** argv)
 
     if (historicalBacktest) {
         if (startTimeMs <= 0) {
-            std::cerr << "usage: binance_trader (--backtest-btcusdt|--shared-portfolio-tournament|--g35-forward-holdout) --start-ms=UNIX_MS "
+            std::cerr << "usage: binance_trader (--backtest-btcusdt|--shared-portfolio-tournament|--g35-forward-holdout|--g40-cross-margin) --start-ms=UNIX_MS "
                       << "[--end-ms=UNIX_MS] [--cache-dir=PATH]\n";
             return 2;
         }
+        if (g40CrossMargin)
+            return research::G40CrossMarginOfflineRunner::run(
+                startTimeMs, endTimeMs, cacheDirectory);
         return research::OfflineBtcusdtBacktestRunner::run(
             startTimeMs, endTimeMs, cacheDirectory, sharedTournamentOnly,
             g35ForwardHoldout);
