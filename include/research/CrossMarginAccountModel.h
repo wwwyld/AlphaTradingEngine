@@ -19,6 +19,42 @@ struct CrossMarginBracket {
     double maintenanceAmount = 0.0;
 };
 
+
+struct CrossMarginEntrySizing {
+    bool valid = false;
+    double targetNotional = 0.0;
+    double approvedNotional = 0.0;
+    double quantity = 0.0;
+    double initialMargin = 0.0;
+    double entryFee = 0.0;
+    double actualLeverage = 0.0;
+};
+
+// Target notional is equity * requested leverage. Entry commission is reserved
+// before filling, so the actual executable leverage can be marginally below
+// the target instead of assuming fees are paid from nonexistent free balance.
+inline CrossMarginEntrySizing sizeCrossMarginEntry(
+    double walletBalance, double referencePrice, double targetLeverage,
+    double takerFeeRate) {
+    CrossMarginEntrySizing out;
+    const double values[] = {walletBalance, referencePrice, targetLeverage, takerFeeRate};
+    for (double v : values) if (!std::isfinite(v)) return out;
+    if (walletBalance <= 0.0 || referencePrice <= 0.0 ||
+        targetLeverage <= 1.0 || takerFeeRate < 0.0 ||
+        (1.0 / targetLeverage + takerFeeRate) <= 0.0) return out;
+    out.targetNotional = walletBalance * targetLeverage;
+    const double maxAffordableNotional =
+        walletBalance / (1.0 / targetLeverage + takerFeeRate);
+    out.approvedNotional = std::min(out.targetNotional, maxAffordableNotional);
+    out.quantity = out.approvedNotional / referencePrice;
+    out.initialMargin = out.approvedNotional / targetLeverage;
+    out.entryFee = out.approvedNotional * takerFeeRate;
+    out.actualLeverage = out.approvedNotional / walletBalance;
+    out.valid = out.quantity > 0.0 &&
+        out.initialMargin + out.entryFee <= walletBalance + 1e-8;
+    return out;
+}
+
 struct CrossMarginPosition {
     double quantity = 0.0;
     double entryPrice = 0.0;
