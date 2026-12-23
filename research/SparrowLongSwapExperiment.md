@@ -129,6 +129,7 @@ For the 28 long stoploss trades:
 - Mean MFE: 0.0486R; maximum MFE: 0.1384R.
 - 0/28 reached +0.25R MFE; 3/28 reached +0.10R; 14/28 reached +0.05R.
 - All 28 ultimately reached approximately 1R adverse excursion (mean MAE 1.0278R).
+- By entry year: 2024 had 8 stopouts / -769.63 USDT (mean MFE 0.035R); 2025 had 12 / -1,045.59 USDT (0.055R); 2026 had 8 / -677.43 USDT (0.052R). The low favourable excursion is present in all three calendar years, not just one isolated year.
 
 This does not look like a trailing-profit problem: none of the stoploss trades ever developed a meaningful favourable excursion. A trailing stop activated at 0.5R, 1R or 2R would not have protected these trades. The next causal question is whether the entry conditions systematically select weak/late long impulses or transition/range regimes.
 
