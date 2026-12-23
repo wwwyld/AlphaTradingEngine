@@ -733,7 +733,7 @@ public:
                 const auto tradePath = path((group.name + "_trades.csv").c_str());
                 std::ofstream tradesOut(tradePath);
                 if (!tradesOut) return false;
-                tradesOut << "group,position_id,source_order_id,sleeve,side,entry_time_ms,exit_time_ms,quantity,entry_price,exit_price,gross_pnl_usdt,fees_usdt,funding_usdt,net_pnl_usdt,entry_slippage_usdt,exit_slippage_usdt,total_slippage_usdt,initial_stop_price,initial_risk_usdt,mae_price,mfe_price,mae_r,mfe_r,stop_gap_loss_usdt,exit_reason\n";
+                tradesOut << "group,position_id,source_order_id,sleeve,side,strategy_source,entry_time_ms,exit_time_ms,quantity,entry_price,exit_price,gross_pnl_usdt,fees_usdt,funding_usdt,net_pnl_usdt,entry_slippage_usdt,exit_slippage_usdt,total_slippage_usdt,initial_stop_price,initial_risk_usdt,mae_price,mfe_price,mae_r,mfe_r,stop_gap_loss_usdt,exit_reason\n";
                 tradesOut << std::setprecision(12);
                 for (const auto& trade : group.tradeLedger) {
                     if (trade.entryBar >= minuteOos.candles.size() ||
@@ -742,6 +742,12 @@ public:
                         << trade.sourceOrderId << ','
                         << (trade.sleeve == SharedPortfolioSleeve::Trend ? "trend" : "dynamic_grid") << ','
                         << (trade.side == SharedPortfolioSide::Long ? "long" : "short") << ','
+                        << ((trade.sourceOrderId & (std::uint64_t{1} << 63)) != 0
+                            ? "sparrow_long"
+                            : (trade.sleeve == SharedPortfolioSleeve::DynamicGrid
+                                ? "dynamic_grid"
+                                : (trade.side == SharedPortfolioSide::Short
+                                    ? "original_short" : "original_trend_long"))) << ','
                         << minuteOos.candles[trade.entryBar].openTimeMs << ','
                         << minuteOos.candles[trade.exitBar].openTimeMs << ','
                         << trade.quantity << ',' << trade.entryPrice << ','
@@ -867,6 +873,23 @@ public:
             printGroup(tournament.breakoutBothTrail2RLock1R);
             printGroup(tournament.breakoutBothTrail3RLock15R);
             printGroup(tournament.sparrowLongSwap);
+            double sparrowLongNet = 0.0, originalShortNet = 0.0, gridNet = 0.0;
+            std::size_t sparrowLongTrades = 0, originalShortTrades = 0, gridTrades = 0;
+            for (const auto& trade : tournament.sparrowLongSwap.tradeLedger) {
+                if ((trade.sourceOrderId & (std::uint64_t{1} << 63)) != 0) {
+                    sparrowLongNet += trade.netPnl; ++sparrowLongTrades;
+                } else if (trade.sleeve == SharedPortfolioSleeve::DynamicGrid) {
+                    gridNet += trade.netPnl; ++gridTrades;
+                } else {
+                    originalShortNet += trade.netPnl; ++originalShortTrades;
+                }
+            }
+            std::cout << "G28_sparrow_long_trades: " << sparrowLongTrades << "\n"
+                      << "G28_sparrow_long_net_pnl_usdt: " << sparrowLongNet << "\n"
+                      << "G28_original_short_trades: " << originalShortTrades << "\n"
+                      << "G28_original_short_net_pnl_usdt: " << originalShortNet << "\n"
+                      << "G28_unchanged_grid_trades: " << gridTrades << "\n"
+                      << "G28_unchanged_grid_net_pnl_usdt: " << gridNet << "\n";
             std::cout << "trade_ledgers: " << directory
                       << "/G0_no_matrix_trades.csv, "
                       << directory << "/G1_matrix_trades.csv, "
