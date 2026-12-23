@@ -221,3 +221,11 @@
 - Main finding: the 4h previous-bar state is the largest and most consistent single path-memory contribution. 15m previous state adds almost nothing; 1d previous state is unstable.
 - Six phase-offset 24h-spaced samples retain average LogLoss improvement over all-current features in both forward years, but not in every phase. Monthly gains also vary, with reversals late in each test period.
 - Interpretation: preliminary evidence for 4h path dependence, not proof of Markov sufficiency, Bellman optimality, causal propagation, or trading edge.
+
+
+## 2026-12-24 — Round 29: 4h transition versus state duration
+
+- Report: [4h state-transition and duration decomposition test 29](./2026-12-24-state-dynamics-decomposition-test-29.md)
+- Reproduction script: [state_dynamics_decomposition29.py](../../../tools/research/state_dynamics_decomposition29.py)
+- Main finding: previous 4h state / transition information improves forward LogLoss in both years and in 6/6 non-overlap phases in 2025, 5/6 in 2026. Current-state duration alone does not improve LogLoss; adding duration to previous state does not provide reliable extra value.
+- Interpretation: the current evidence favors state "came-from" information over simple dwell time. This remains a state-classification association, not proof of Markov dynamics, causal propagation, or trading edge.
