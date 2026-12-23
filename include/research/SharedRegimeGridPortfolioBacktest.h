@@ -44,7 +44,9 @@ public:
         const market::KlineSeries& h1,
         const market::KlineSeries& h4,
         const std::vector<FundingEvent>& fundingEvents,
-        SharedRegimeGridPortfolioBacktestConfig config = {}) const {
+        SharedRegimeGridPortfolioBacktestConfig config = {},
+        const std::vector<SharedPortfolioEntryOrder>& additionalOrders = {},
+        const std::vector<SharedPortfolioStrategyExitEvent>& strategyExits = {}) const {
         SharedRegimeGridPortfolioBacktestResult failed;
         auto strategyConfig = config.strategy;
         strategyConfig.signalsOnly = true;
@@ -134,7 +136,7 @@ public:
 
         out.portfolio = SharedTrendGridPortfolioBacktest{}.run(
             minuteBars, m15, regimes15, uptrendSignals, downtrendSignals,
-            schedule, sharedFunding, config.execution);
+            schedule, sharedFunding, config.execution, additionalOrders, strategyExits);
         if (!out.portfolio.valid)
             return fail(out.portfolio.error.empty()
                 ? "shared_portfolio_execution_failed"
