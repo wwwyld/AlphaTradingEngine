@@ -225,6 +225,7 @@ public:
         writePeriods(years, yearMap);
         summary << std::setprecision(15)
                 << "initial_wallet_usdt=" << result.execution.initialWalletBalance << '\n'
+                << "max_stop_risk_fraction=" << result.execution.maxStopRiskFraction << '\n'
                 << "final_wallet_usdt=" << result.execution.finalWalletBalance << '\n'
                 << "net_pnl_usdt=" << result.execution.finalWalletBalance -
                     result.execution.initialWalletBalance << '\n'
