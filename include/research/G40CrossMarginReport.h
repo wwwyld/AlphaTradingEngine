@@ -246,7 +246,8 @@ public:
                     result.execution.initialWalletBalance - 1.0) * 100.0 << '\n'
                 << "max_drawdown_pct=" << result.execution.maxDrawdown * 100.0 << '\n'
                 << "unavailable_official_mark_price_minutes=" << result.unavailableMarkPriceMinutes << '\n'
-                << "source_g9_short_signals=" << result.sourceG9ShortSignals << '\n'                << "signal_diagnostics_rows=" << result.shortSignalDiagnostics.size() << '\n'
+                << "source_g9_short_signals=" << result.sourceG9ShortSignals << '\n'
+                << "signal_diagnostics_rows=" << result.shortSignalDiagnostics.size() << '\n'
 
                 << "adapter_short_orders=" << result.adapterShortOrders << '\n'
                 << "accepted_entries=" << result.execution.acceptedEntries << '\n'
