@@ -100,3 +100,12 @@
 - Tests whether the round-13 distance gradient survives lagged bull/bear/transition regime, event momentum direction, and event age.
 - Uses event-cluster bootstrap intervals and the same chronological 30-day-purged OOT folds.
 - Main result: distance gradient persists across strata; no interaction improves macro AUC consistently. Regime interaction slightly improves calibration metrics but is not stable enough to claim portable incremental ranking value.
+
+
+## Round 15 — Calendar-year and cohort stability
+
+- Report: [2026-12-24 calendar/cohort distance stability test 15](./2026-12-24-calendar-cohort-distance-stability-test-15.md)
+- Reproduction script: [calendar_cohort15.py](../../../tools/research/calendar_cohort15.py)
+- Tests whether the distance gradient is stable across event-start calendar years and separately in H2/control cohorts.
+- Uses fixed percentage-distance bands and whole-event cluster bootstrap intervals.
+- Main result: distance ranking persists in 2024–2026 and both cohorts, but absolute risk levels change substantially by year; do not use the pooled rate as a stationary probability.
