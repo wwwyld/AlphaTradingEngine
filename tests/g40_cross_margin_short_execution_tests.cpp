@@ -78,6 +78,33 @@ int main() {
         return 5;
     }
 
+    auto datedTrades = trades;
+    auto datedMarks = marks;
+    for (auto& bar : datedTrades.candles) {
+        bar.openTimeMs += 60000;
+        bar.closeTimeMs += 60000;
+    }
+    for (auto& bar : datedMarks.candles) {
+        bar.openTimeMs += 60000;
+        bar.closeTimeMs += 60000;
+    }
+    auto laterTiers = cfg.brackets;
+    laterTiers[0].maintenanceMarginRate = 0.0045;
+    G40CrossMarginConfig datedConfig = cfg;
+    datedConfig.brackets.clear();
+    datedConfig.tierSchedules = {
+        {60000, 0.0, cfg.brackets},
+        {120000, 0.001, laterTiers}
+    };
+    const auto dated = engine.run(
+        datedTrades, datedMarks, {order}, regimes, {}, datedConfig);
+    if (!dated.valid || dated.acceptedEntries != 1 ||
+        dated.trades.size() != 1) {
+        std::cerr << "effective-dated margin tiers must replay across schedule changes: "
+                  << dated.error << "\n";
+        return 6;
+    }
+
     auto misalignedMarks = marks;
     misalignedMarks.candles[1].openTimeMs += 1;
     if (engine.run(trades, misalignedMarks, {order}, regimes, {}, cfg).valid) {
