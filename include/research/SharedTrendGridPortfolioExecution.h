@@ -33,6 +33,11 @@ struct SharedPortfolioEntryOrder {
     bool protectiveStopEnabled = true;
     // Sparrow positions exit on their own event stream, not regime handoff.
     bool closeOnRegimeChange = true;
+    bool roiScheduleEnabled = false;
+    double roi0 = 0.0;
+    double roi20 = 0.0;
+    double roi30 = 0.0;
+    double roi60 = 0.0;
 };
 
 struct SharedPortfolioRegimePoint {
@@ -51,6 +56,7 @@ struct SharedPortfolioStrategyExitEvent {
     SharedPortfolioSleeve sleeve = SharedPortfolioSleeve::Trend;
     SharedPortfolioSide side = SharedPortfolioSide::Long;
     std::string reason = "strategy_exit";
+    bool onlyIfProfitable = false;
 };
 
 struct SharedPortfolioExecutionConfig {
@@ -203,6 +209,12 @@ public:
                 !finitePositive(o.stopPrice) ||
                 !std::isfinite(o.targetPrice) || o.targetPrice < 0.0 ||
                 !std::isfinite(o.limitPrice) || o.limitPrice < 0.0 ||
+                (o.roiScheduleEnabled &&
+                 (!std::isfinite(o.roi0) || !std::isfinite(o.roi20) ||
+                  !std::isfinite(o.roi30) || !std::isfinite(o.roi60) ||
+                  o.roi0 <= 0.0 || o.roi20 <= 0.0 || o.roi30 <= 0.0 ||
+                  o.roi60 <= 0.0 || o.roi0 < o.roi20 ||
+                  o.roi20 < o.roi30 || o.roi30 < o.roi60)) ||
                 (o.kind == SharedPortfolioOrderKind::Limit && !finitePositive(o.limitPrice)) ||
                 (i && (o.activationBar < orders[i - 1].activationBar ||
                        (o.activationBar == orders[i - 1].activationBar &&
@@ -273,6 +285,8 @@ public:
             std::size_t stopActivationBar = 0;
             bool protectiveStopEnabled = true;
             bool closeOnRegimeChange = true;
+            bool roiScheduleEnabled = false;
+            double roi0 = 0.0, roi20 = 0.0, roi30 = 0.0, roi60 = 0.0;
         };
         struct Pending { SharedPortfolioEntryOrder order; bool active = true; };
         std::vector<Position> positions;
@@ -459,6 +473,18 @@ public:
                     if (p.account.quantity <= 0.0 ||
                         p.account.sleeve != event.sleeve ||
                         p.account.side != event.side) continue;
+                    if (event.onlyIfProfitable) {
+                        const double direction = p.account.side == SharedPortfolioSide::Long
+                            ? 1.0 : -1.0;
+                        const double expectedExit = bar.open *
+                            (direction > 0.0 ? 1.0 - slip : 1.0 + slip);
+                        const double expectedFee = p.account.quantity *
+                            expectedExit * config.takerFeeRate;
+                        const double expectedNet = direction * p.account.quantity *
+                            (expectedExit - p.entryPrice) - p.entryFee -
+                            expectedFee + p.fundingPaid;
+                        if (expectedNet <= 0.0) continue;
+                    }
                     if (!closePosition(p, barIndex, bar.open,
                                        event.reason.c_str(), false))
                         return fail("shared_ledger_append_failed");
@@ -527,20 +553,32 @@ public:
                     activeStop == p.emergencyStop;
                 const bool trailingStopHit = stopHit && trailingStopActive &&
                     activeStop == trailingStop && activeStop != p.stop;
-                const bool targetHit = p.target > 0.0 && (isLong
-                    ? (bar.open >= p.target || bar.high >= p.target)
-                    : (bar.open <= p.target || bar.low <= p.target));
+                double activeTarget = p.target;
+                bool roiTargetActive = false;
+                if (p.roiScheduleEnabled) {
+                    const auto heldMinutes = static_cast<std::size_t>(
+                        std::max<std::int64_t>(0, bar.openTimeMs -
+                            minuteBars.candles[p.entryBar].openTimeMs) / 60000);
+                    const double roi = heldMinutes < 20 ? p.roi0
+                        : (heldMinutes < 30 ? p.roi20
+                           : (heldMinutes < 60 ? p.roi30 : p.roi60));
+                    activeTarget = p.entryPrice * (1.0 + roi);
+                    roiTargetActive = true;
+                }
+                const bool targetHit = activeTarget > 0.0 && (isLong
+                    ? (bar.open >= activeTarget || bar.high >= activeTarget)
+                    : (bar.open <= activeTarget || bar.low <= activeTarget));
                 if (stopHit || targetHit) {
                     const double raw = stopHit
                         ? (isLong ? (bar.open <= activeStop ? bar.open : activeStop)
                                   : (bar.open >= activeStop ? bar.open : activeStop))
-                        : (isLong ? (bar.open >= p.target ? bar.open : p.target)
-                                  : (bar.open <= p.target ? bar.open : p.target));
+                        : (isLong ? (bar.open >= activeTarget ? bar.open : activeTarget)
+                                  : (bar.open <= activeTarget ? bar.open : activeTarget));
                     const char* exitReason = emergencyStopHit
                         ? "delay_emergency_stop"
                         : (trailingStopHit ? "trailing_take_profit"
                            : (stopHit ? (targetHit ? "both_barriers_stop_first" : "stop_loss")
-                                      : "take_profit"));
+                                      : (roiTargetActive ? "roi_take_profit" : "take_profit")));
                     if (!closePosition(p, barIndex, raw, exitReason, false))
                         return fail("shared_ledger_append_failed");
                 }
@@ -651,6 +689,9 @@ public:
                 p.activeStop = o.stopPrice;
                 p.protectiveStopEnabled = o.protectiveStopEnabled;
                 p.closeOnRegimeChange = o.closeOnRegimeChange;
+                p.roiScheduleEnabled = o.roiScheduleEnabled;
+                p.roi0 = o.roi0; p.roi20 = o.roi20;
+                p.roi30 = o.roi30; p.roi60 = o.roi60;
                 p.initialRiskUsdt = assessment.approvedQuantity * riskPerUnit;
                 p.stopActivationBar = barIndex +
                     (o.sleeve == SharedPortfolioSleeve::Trend
@@ -691,8 +732,12 @@ public:
                     (direction > 0.0 ? bar.low <= opened.emergencyStop
                                      : bar.high >= opened.emergencyStop);
                 const bool sameBarStop = sameBarOriginalStop || sameBarEmergencyStop;
-                const bool sameBarTarget = opened.target > 0.0 && (direction > 0.0
-                    ? bar.high >= opened.target : bar.low <= opened.target);
+                const double sameBarRoiTarget = opened.roiScheduleEnabled
+                    ? opened.entryPrice * (1.0 + opened.roi0) : 0.0;
+                const bool sameBarTarget = (opened.target > 0.0 && (direction > 0.0
+                    ? bar.high >= opened.target : bar.low <= opened.target)) ||
+                    (sameBarRoiTarget > 0.0 && direction > 0.0 &&
+                     bar.high >= sameBarRoiTarget);
                 if (sameBarStop || sameBarTarget) {
                     const double activeStop = sameBarEmergencyStop
                         ? opened.emergencyStop : opened.stop;
@@ -701,7 +746,7 @@ public:
                         ? "delay_emergency_stop"
                         : (sameBarStop
                             ? (sameBarTarget ? "entry_bar_both_stop_first" : "entry_bar_stop")
-                            : "entry_bar_target");
+                            : (opened.roiScheduleEnabled ? "roi_take_profit" : "entry_bar_target"));
                     if (!closePosition(opened, barIndex, raw, exitReason, false))
                         return fail("shared_ledger_append_failed");
                 }
