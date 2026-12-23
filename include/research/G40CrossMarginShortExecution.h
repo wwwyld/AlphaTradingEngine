@@ -240,10 +240,14 @@ public:
 
             // Mark-price liquidation is evaluated before the traded-price
             // stop/target path below.
-            if (!hasPosition) {
+            {
                 while (orderCursor < orders.size() &&
                        orders[orderCursor].activationBar == bar) {
                     const auto& o = orders[orderCursor++];
+                    if (hasPosition) {
+                        ++out.rejectedEntries;
+                        continue;
+                    }
                     if (regime != market::Regime::Downtrend) {
                         ++out.rejectedEntries;
                         continue;
