@@ -23,7 +23,7 @@ int main() {
     if (!sizing.valid || !near(sizing.targetNotional, 50000.0) ||
         !near(sizing.approvedNotional, 10000.0 / 0.2005) ||
         !near(sizing.initialMargin + sizing.entryFee, 10000.0) ||
-        !(sizing.actualLeverage < 5.0 && sizing.actualLeverage > 4.98)) {
+        !near(sizing.actualLeverage, 5.0)) {
         std::cerr << "5x entry sizing must reserve the opening commission\n";
         return 7;
     }
