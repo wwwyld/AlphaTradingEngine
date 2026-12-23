@@ -114,6 +114,7 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup breakoutShortOnlyCostStress15x;
     SharedRegimeGridTournamentGroup strategy001RejectRangeAndUpImpulse;
     SharedRegimeGridTournamentGroup remainingRegimeLong;
+    SharedRegimeGridTournamentGroup g39SwingStructureGrid;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -177,9 +178,11 @@ class SharedRegimeGridTournamentBacktest {
         SharedRegimeGridPortfolioBacktestConfig config,
         bool useSparrowLongSwap = false,
         bool useStrategy001LongSwap = false,
-        bool useUnknownRegimeLong = false) {
+        bool useUnknownRegimeLong = false,
+        bool useSwingStructureBounds = false) {
         SharedRegimeGridTournamentGroup out;
         out.name = name;
+        config.useSwingStructureBounds = useSwingStructureBounds;
         out.initialEquity = config.execution.initialEquity;
         out.finalEquity = out.initialEquity;
         if (!generated.valid || generated.regimes.size() != m15.candles.size() ||
@@ -894,6 +897,16 @@ public:
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig, false, false, true);
 
+        // G39 isolates the new support/resistance mechanism. It keeps the G9
+        // short stream and all shared-account controls, replacing only the
+        // original rolling-extreme bounds estimator with confirmed swing clusters.
+        out.g39SwingStructureGrid = runGroup(
+            "G39_g9_shorts_swing_structure_dynamic_grid",
+            minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos,
+            breakoutShortOnlySignals, m15Prefix.candles,
+            config.trainBars, config.testBars, folds,
+            executionConfig, false, false, false, true);
+
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
@@ -922,7 +935,7 @@ public:
             !out.breakoutShortOnly.valid ||
             !out.breakoutShortOnlyCostStress15x.valid ||
             !out.strategy001RejectRangeAndUpImpulse.valid ||
-            !out.remainingRegimeLong.valid) {
+            !out.remainingRegimeLong.valid || !out.g39SwingStructureGrid.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
