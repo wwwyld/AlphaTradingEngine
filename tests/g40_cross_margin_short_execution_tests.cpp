@@ -106,6 +106,32 @@ int main() {
         return 6;
     }
 
+    const std::vector<std::int64_t> oneMissingMarkMinute{60000};
+    const auto flatGap = engine.run(
+        trades, marks, {}, regimes, {}, cfg, oneMissingMarkMinute);
+    if (!flatGap.valid || flatGap.minutes.size() != 3 ||
+        flatGap.minutes[1].markPriceAvailable ||
+        !near(flatGap.minutes[1].markPrice, 0.0)) {
+        std::cerr << "unavailable mark minutes are allowed only while flat\\n";
+        return 7;
+    }
+    const auto exposedGap = engine.run(
+        trades, marks, {order}, regimes, {}, cfg, oneMissingMarkMinute);
+    if (exposedGap.valid ||
+        exposedGap.error != "g40_missing_mark_price_while_position_open") {
+        std::cerr << "G40 must refuse an open position across unavailable mark data\\n";
+        return 8;
+    }
+    auto gapEntryOrder = order;
+    gapEntryOrder.activationBar = 1;
+    const auto entryGap = engine.run(
+        trades, marks, {gapEntryOrder}, regimes, {}, cfg, oneMissingMarkMinute);
+    if (entryGap.valid ||
+        entryGap.error != "g40_entry_on_unavailable_mark_price_minute") {
+        std::cerr << "G40 must refuse entries on unavailable mark minutes\\n";
+        return 9;
+    }
+
     auto misalignedMarks = marks;
     misalignedMarks.candles[1].openTimeMs += 1;
     if (engine.run(trades, misalignedMarks, {order}, regimes, {}, cfg).valid) {
