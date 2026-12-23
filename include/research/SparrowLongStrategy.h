@@ -36,7 +36,7 @@ public:
         std::size_t exitSlowPeriod = 100;
     };
 
-    explicit SparrowLongStrategy(Config config = {}) : config_(config) {}
+    SparrowLongStrategy() = default;\n    explicit SparrowLongStrategy(Config config) : config_(config) {}
 
     std::vector<SparrowLongEvent> generate(const market::KlineSeries& m5) const {
         std::vector<SparrowLongEvent> events;
