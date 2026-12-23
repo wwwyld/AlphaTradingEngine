@@ -176,6 +176,53 @@ int main() {
         sparrowNoHandoff.trades.front().exitReason != "end_of_data")
         return 11;
 
+    // Official Strategy001 ROI ladder: 5% during the first 20 minutes.
+    market::KlineSeries roiBars{"BTCUSDT", "1m", {
+        {0, 59999, 100.0, 101.0, 99.0, 100.0, 1.0},
+        {60000, 119999, 100.0, 106.0, 99.0, 104.0, 1.0},
+        {120000, 179999, 104.0, 105.0, 103.0, 104.0, 1.0}
+    }};
+    research::SharedPortfolioEntryOrder roiOrder{
+        51, 0, research::SharedPortfolioSleeve::Trend,
+        research::SharedPortfolioSide::Long,
+        research::SharedPortfolioOrderKind::MarketAtOpen,
+        10.0, 0.0, 90.0, 0.0, false};
+    roiOrder.roiScheduleEnabled = true;
+    roiOrder.roi0 = 0.05; roiOrder.roi20 = 0.04;
+    roiOrder.roi30 = 0.03; roiOrder.roi60 = 0.01;
+    roiOrder.closeOnRegimeChange = false;
+    const auto roiResult = research::SharedTrendGridPortfolioExecution{}.run(
+        roiBars, {roiOrder}, {{0, market::Regime::Uptrend}}, {}, cfg);
+    if (!roiResult.valid || roiResult.trades.size() != 1 ||
+        roiResult.trades.front().exitReason != "roi_take_profit" ||
+        roiResult.trades.front().exitBar != 1 ||
+        !near(roiResult.trades.front().exitPrice, 105.0))
+        return 12;
+
+    // Strategy001 exit signals are profit-only; a losing signal is ignored,
+    // while a later profitable signal closes at its next executable 1m open.
+    market::KlineSeries profitOnlyBars{"BTCUSDT", "1m", {
+        {0, 59999, 100.0, 101.0, 99.0, 100.0, 1.0},
+        {60000, 119999, 99.0, 100.0, 98.0, 99.0, 1.0},
+        {120000, 179999, 101.0, 102.0, 100.0, 101.0, 1.0},
+        {180000, 239999, 101.0, 102.0, 100.0, 101.0, 1.0}
+    }};
+    auto profitOnlyOrder = roiOrder;
+    profitOnlyOrder.orderId = 52;
+    profitOnlyOrder.roiScheduleEnabled = false;
+    const auto profitOnlyResult =
+        research::SharedTrendGridPortfolioExecution{}.run(
+            profitOnlyBars, {profitOnlyOrder},
+            {{0, market::Regime::Uptrend}}, {}, cfg,
+            {{1, research::SharedPortfolioSleeve::Trend,
+              research::SharedPortfolioSide::Long, "strategy001_exit_signal", true},
+             {2, research::SharedPortfolioSleeve::Trend,
+              research::SharedPortfolioSide::Long, "strategy001_exit_signal", true}});
+    if (!profitOnlyResult.valid || profitOnlyResult.trades.size() != 1 ||
+        profitOnlyResult.trades.front().exitReason != "strategy001_exit_signal" ||
+        profitOnlyResult.trades.front().exitBar != 2)
+        return 13;
+
     std::cout << "shared trend-grid execution tests passed\n";
     return 0;
 }
