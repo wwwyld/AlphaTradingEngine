@@ -146,6 +146,8 @@ This is a counterfactual opportunity-cost estimate, not a claim that every misse
 
 The 32 exact-time matched shorts lost -229.05 USDT in G9 versus -302.36 USDT in G29. Different shared-account equity and position sizing can explain some PnL difference even where entry timestamps match. G29 also had 30 additional short entries at other timestamps for +3.81 USDT net.
 
+Annual original-short sleeve net PnL was: G9 = +780.38 (2024), +78.80 (2025), +252.58 (2026); G29 = -749.42 (2024), -777.11 (2025), +1,227.97 (2026). G29's short results are therefore highly concentrated in 2026, while it failed to preserve the baseline short contribution in 2024 and 2025.
+
 ### Grid opportunity cost
 
 G9 executed 619 grid trades and G29 executed 63. The 556 G9 grid trades without a G29 entry-time match summed to -28.58 USDT net in the G9 baseline. This suggests that lost grid activity is not the main source of the portfolio deterioration; the original short sleeve is the material opportunity-cost channel.
