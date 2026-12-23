@@ -2,7 +2,7 @@ name: BTCUSDT decision-matrix offline validation
 
 on:
   push:
-    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament, research/breakout-delay-combo, research/breakout-retest-entry, research/breakout-trailing-exit, research/directional-trailing-exit, research/trailing-threshold-2r, research/sparrow-long-swap, research/remaining-regime-long]
+    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament, research/breakout-delay-combo, research/breakout-retest-entry, research/breakout-trailing-exit, research/directional-trailing-exit, research/trailing-threshold-2r, research/sparrow-long-swap, research/remaining-regime-long, research/g39-swing-structure-grid]
 
 permissions:
   contents: read
@@ -90,13 +90,24 @@ jobs:
             G35_g9_breakout_short_only_original_grid \
             G36_strategy001_reject_4h_range_and_up_impulse \
             G37_g35_short_only_cost_stress_1p5x \
-            G38_remaining_regime_long_original_short_original_grid; do
+            G38_remaining_regime_long_original_short_original_grid \
+            G39_g9_shorts_swing_structure_dynamic_grid; do
             grep -q "^${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
             test -s "$CACHE_DIR/${group}_trades.csv"
             test -s "$CACHE_DIR/${group}_folds.csv"
             cp "$CACHE_DIR/${group}_trades.csv" reports/
             cp "$CACHE_DIR/${group}_folds.csv" reports/
           done
+          test -s "$CACHE_DIR/G39_swing_grid_schedule.csv"
+          cp "$CACHE_DIR/G39_swing_grid_schedule.csv" reports/
+
+      - name: Build browser replay for G39 dynamic support-resistance grid
+        run: |
+          set -euo pipefail
+          python3 scripts/build_g39_replay.py
+          test -s reports/G39_replay.html
+          test -s reports/G39_trade_minutes.csv
+          test -s reports/G39_15m.csv
 
       - name: Analyze causal entry regimes and post-entry paths
         run: |
