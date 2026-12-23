@@ -4,6 +4,7 @@
 #include "research/RegimeStrategyBacktest.h"
 #include "research/SharedTrendGridPortfolioBacktest.h"
 #include "research/SparrowLongPortfolioAdapter.h"
+#include "research/Strategy001LongPortfolioAdapter.h"
 
 #include <cmath>
 #include <cstddef>
@@ -125,6 +126,65 @@ public:
                 shortOnly[i] = originalShortSignals[i];
         return runPrepared(minuteBars, m15, h1, regimes15, shortOnly,
             fundingEvents, config, sparrow.orders, sparrow.exits);
+    }
+
+    // Full official Strategy001 replacement: EMA/Heikin-Ashi signals,
+    // exit_profit_only, 5%/4%/3%/1% ROI ladder and -10% stoploss.
+    SharedRegimeGridPortfolioBacktestResult runStrategy001LongSwap(
+        const market::KlineSeries& minuteBars,
+        const market::KlineSeries& minuteHistory,
+        const market::KlineSeries& m15,
+        const market::KlineSeries& h1,
+        const std::vector<market::Regime>& regimes15,
+        const std::vector<BacktestSignal>& originalShortSignals,
+        const std::vector<FundingEvent>& fundingEvents,
+        SharedRegimeGridPortfolioBacktestConfig config = {}) const {
+        SharedRegimeGridPortfolioBacktestResult failed;
+        if (originalShortSignals.size() != m15.candles.size() ||
+            regimes15.size() != m15.candles.size() || minuteBars.candles.empty() ||
+            !minuteHistory.isValid() || minuteHistory.interval != "1m" ||
+            minuteHistory.symbol != minuteBars.symbol) {
+            failed.error = "invalid_strategy001_swap_input";
+            return failed;
+        }
+        market::KlineSeries fiveMinuteBars;
+        std::string error;
+        if (!aggregateClosedMinuteBarsToFiveMinutes(minuteHistory, fiveMinuteBars, &error)) {
+            failed.error = error;
+            return failed;
+        }
+        const auto allSignals = Strategy001LongStrategy{}.generate(fiveMinuteBars);
+        std::vector<SparrowLongEvent> oosSignals;
+        const auto oosStart = minuteBars.candles.front().openTimeMs;
+        const auto oosEnd = minuteBars.candles.back().openTimeMs;
+        for (const auto& signal : allSignals) {
+            const auto next = std::upper_bound(minuteHistory.candles.begin(),
+                minuteHistory.candles.end(), signal.signalCloseTimeMs,
+                [](std::int64_t time, const market::Candle& candle) {
+                    return time < candle.openTimeMs;
+                });
+            if (next != minuteHistory.candles.end() &&
+                next->openTimeMs >= oosStart && next->openTimeMs <= oosEnd)
+                oosSignals.push_back(signal);
+        }
+        std::vector<SparrowLongExecutionEvent> mapped;
+        if (!mapSparrowEventsToNextMinuteOpen(oosSignals, minuteBars, mapped, &error)) {
+            failed.error = error;
+            return failed;
+        }
+        const auto strategy001 = buildStrategy001LongPortfolioEvents(
+            minuteBars, mapped, config.execution.initialEquity,
+            config.execution.maxRiskFraction, config.execution.slippageBps);
+        if (!strategy001.valid) {
+            failed.error = strategy001.error;
+            return failed;
+        }
+        std::vector<BacktestSignal> shortOnly(m15.candles.size());
+        for (std::size_t i = 0; i < regimes15.size(); ++i)
+            if (regimes15[i] == market::Regime::Downtrend)
+                shortOnly[i] = originalShortSignals[i];
+        return runPrepared(minuteBars, m15, h1, regimes15, shortOnly,
+            fundingEvents, config, strategy001.orders, strategy001.exits);
     }
 
     // Reuses already-generated causal signals across OOS folds. The minute
