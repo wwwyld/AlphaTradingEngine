@@ -34,7 +34,14 @@ jobs:
           mkdir -p reports
           test -s data/historical/binance_um/BTCUSDT/G9_matrix_breakout_only_trades.csv
           test -s data/historical/binance_um/BTCUSDT/G29_strategy001_full_rules_original_short_original_grid_trades.csv
-          python3 scripts/analyze_strategy001_failure_modes.py
+          python3 -m py_compile scripts/analyze_strategy001_failure_modes.py
+          if python3 -u scripts/analyze_strategy001_failure_modes.py; then
+            echo "G29 forensic script completed"
+          else
+            echo "G29 forensic script failed"
+            exit 1
+          fi
+          ls -lh reports/g29_*
           test -s reports/g29_stop_loss_path_diagnostics.csv
           test -s reports/g29_missing_g9_short_entries.csv
           test -s reports/g29_missing_g9_grid_entries.csv
