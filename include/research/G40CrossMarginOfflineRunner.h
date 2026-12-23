@@ -20,7 +20,8 @@ public:
                    const std::string& cacheDirectory,
                    const std::string& reportDirectory = "reports/g40",
                    double maxStopRiskFraction = 0.0,
-                   bool requireWeekly12MomentumBearish = false) {
+                   bool requireWeekly12MomentumBearish = false,
+                   bool requireWeekly4And12MomentumBearish = false) {
         const auto path = [&](const char* name) {
             return (std::filesystem::path(cacheDirectory) / name).string();
         };
@@ -80,6 +81,7 @@ public:
         G40CrossMarginConfig config;
         config.maxStopRiskFraction = maxStopRiskFraction;
         config.requireWeekly12MomentumBearish = requireWeekly12MomentumBearish;
+        config.requireWeekly4And12MomentumBearish = requireWeekly4And12MomentumBearish;
         if (!loadBrackets(path("BTCUSDT_margin_brackets.csv"), config, error)) {
             std::cerr << "[G40 BLOCKED] " << error << '\n'
                       << "Required CSV header: notional_floor,notional_cap,maintenance_margin_rate,maintenance_amount,liquidation_fee_rate\n"
