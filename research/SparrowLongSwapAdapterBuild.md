@@ -1,0 +1,1 @@
+Build gate for the causal adapter: only complete aligned 5-minute candles are formed from 1-minute data; each Sparrow event maps to the first 1-minute open strictly after its 5-minute close. This run validates the adapter and existing matrix baseline; it does not yet run a Sparrow portfolio swap.
