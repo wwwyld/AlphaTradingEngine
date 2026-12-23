@@ -98,6 +98,7 @@ inline SparrowLongPortfolioAdapterResult buildSparrowLongPortfolioEvents(
         order.stopPrice = virtualStop;
         order.targetPrice = 0.0;
         order.protectiveStopEnabled = false;
+        order.closeOnRegimeChange = false;
         out.orders.push_back(order);
         ++out.entrySignals;
     }
