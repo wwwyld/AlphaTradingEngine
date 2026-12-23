@@ -38,6 +38,8 @@ struct G40CrossMarginBacktestResult {
     std::size_t adapterShortOrders = 0;
     std::size_t unavailableMarkPriceMinutes = 0;
     std::size_t macroGateRejectedSignals = 0;
+    std::size_t weeklyHistoryUnavailableSignals = 0;
+    std::size_t weeklyPositiveMomentumRejectedSignals = 0;
     bool weekly12GateEnabled = false;
     std::vector<G40SignalDiagnostic> shortSignalDiagnostics;
     G40CrossMarginResult execution;
@@ -150,6 +152,10 @@ public:
             });
             if (!weeklyGatePassed) {
                 ++out.macroGateRejectedSignals;
+                if (!std::isfinite(weeklyMomentum12))
+                    ++out.weeklyHistoryUnavailableSignals;
+                else
+                    ++out.weeklyPositiveMomentumRejectedSignals;
                 shorts[i] = BacktestSignal{};
                 continue;
             }
