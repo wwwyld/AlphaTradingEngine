@@ -1,5 +1,6 @@
 #include "research/SparrowLongStrategy.h"
 #include "research/SparrowLongExecutionAdapter.h"
+#include "research/Strategy001LongPortfolioAdapter.h"
 
 #include <algorithm>
 #include <cassert>
@@ -72,6 +73,19 @@ int main() {
     assert(mapped[0].executionOpenTimeMs > mapped[0].signalCloseTimeMs);
     assert(mapped[1].executionBar1m == 10);
     assert(mapped[1].executionOpenTimeMs == 600000);
+
+    const auto officialPortfolio = research::buildStrategy001LongPortfolioEvents(
+        minute, mapped, 10000.0, 0.01, 2.0);
+    assert(officialPortfolio.valid);
+    assert(officialPortfolio.orders.size() == 1);
+    assert(officialPortfolio.exits.size() == 1);
+    assert(officialPortfolio.orders.front().protectiveStopEnabled);
+    assert(officialPortfolio.orders.front().roiScheduleEnabled);
+    assert(std::abs(officialPortfolio.orders.front().roi0 - 0.05) < 1e-12);
+    assert(std::abs(officialPortfolio.orders.front().roi20 - 0.04) < 1e-12);
+    assert(std::abs(officialPortfolio.orders.front().roi30 - 0.03) < 1e-12);
+    assert(std::abs(officialPortfolio.orders.front().roi60 - 0.01) < 1e-12);
+    assert(officialPortfolio.exits.front().onlyIfProfitable);
 
     // Official Strategy001 conditions: EMA20/50 golden cross with a green
     // Heikin-Ashi candle above EMA20; EMA50/100 golden cross with a red
