@@ -23,6 +23,7 @@ struct G40SignalDiagnostic {
     double h4SlowEma = 0.0;
     double breakoutDistanceAtr = 0.0;
     double stopDistanceAtr = 0.0;
+    double weeklyMomentum12 = 0.0;
 };
 
 struct G40CrossMarginBacktestResult {
@@ -31,6 +32,7 @@ struct G40CrossMarginBacktestResult {
     std::size_t sourceG9ShortSignals = 0;
     std::size_t adapterShortOrders = 0;
     std::size_t unavailableMarkPriceMinutes = 0;
+    std::size_t macroGateRejectedSignals = 0;
     std::vector<G40SignalDiagnostic> shortSignalDiagnostics;
     G40CrossMarginResult execution;
 };
@@ -96,6 +98,23 @@ public:
             return out;
         }
 
+        const auto weeklyCloses = buildCompleteWeeklyCloses(tradeBars);
+        const auto weeklyMomentum12At = [&](std::int64_t timestampMs) {
+            const auto it = std::upper_bound(
+                weeklyCloses.begin(), weeklyCloses.end(), timestampMs,
+                [](std::int64_t ts, const WeeklyClose& week) {
+                    return ts < week.closeTimeMs;
+                });
+            if (it == weeklyCloses.begin()) return
+                std::numeric_limits<double>::quiet_NaN();
+            const auto index = static_cast<std::size_t>(
+                std::distance(weeklyCloses.begin(), std::prev(it)));
+            if (index < 12 || weeklyCloses[index - 12].close <= 0.0)
+                return std::numeric_limits<double>::quiet_NaN();
+            return weeklyCloses[index].close /
+                weeklyCloses[index - 12].close - 1.0;
+        };
+
         std::vector<BacktestSignal> longs(m15.candles.size());
         std::vector<BacktestSignal> shorts = g9BreakoutSignals;
         for (std::size_t i = 0; i < shorts.size(); ++i) {
@@ -108,13 +127,22 @@ public:
                 shorts[i] = BacktestSignal{};
                 continue;
             }
+            const double weeklyMomentum12 =
+                weeklyMomentum12At(m15.candles[i].closeTimeMs);
+            if (config.requireWeekly12MomentumBearish &&
+                (!std::isfinite(weeklyMomentum12) || weeklyMomentum12 >= 0.0)) {
+                ++out.macroGateRejectedSignals;
+                shorts[i] = BacktestSignal{};
+                continue;
+            }
             ++out.sourceG9ShortSignals;
             out.shortSignalDiagnostics.push_back({
                 m15.candles[i].closeTimeMs, signal.signalClose,
                 signal.stopPrice, signal.targetPrice, signal.riskMultiplier,
                 signal.strategyAtr, signal.h1FastEma, signal.h1SlowEma,
                 signal.h4FastEma, signal.h4SlowEma,
-                signal.breakoutDistanceAtr, signal.stopDistanceAtr
+                signal.breakoutDistanceAtr, signal.stopDistanceAtr,
+                weeklyMomentum12
             });
         }
 
@@ -143,6 +171,46 @@ public:
             return out;
         }
         out.valid = true;
+        return out;
+    }
+
+private:
+    struct WeeklyClose {
+        std::int64_t closeTimeMs = 0;
+        double close = 0.0;
+    };
+
+    static std::vector<WeeklyClose> buildCompleteWeeklyCloses(
+        const market::KlineSeries& minuteBars) {
+        constexpr std::int64_t dayMs = 86400000;
+        constexpr std::int64_t weekMs = 7 * dayMs;
+        struct BuildingWeek {
+            std::int64_t startMs = 0;
+            std::int64_t firstOpenMs = 0;
+            std::int64_t lastCloseMs = 0;
+            double close = 0.0;
+        };
+        std::vector<BuildingWeek> building;
+        for (const auto& candle : minuteBars.candles) {
+            const auto day = candle.openTimeMs / dayMs;
+            const auto weekday = (day + 3) % 7; // 1970-01-01 was Thursday.
+            const auto weekStartMs = (day - weekday) * dayMs;
+            if (building.empty() || building.back().startMs != weekStartMs) {
+                building.push_back({weekStartMs, candle.openTimeMs,
+                                    candle.closeTimeMs, candle.close});
+            } else {
+                building.back().lastCloseMs = candle.closeTimeMs;
+                building.back().close = candle.close;
+            }
+        }
+        std::vector<WeeklyClose> out;
+        out.reserve(building.size());
+        for (const auto& week : building) {
+            if (week.firstOpenMs != week.startMs ||
+                week.lastCloseMs != week.startMs + weekMs - 1)
+                continue;
+            out.push_back({week.lastCloseMs, week.close});
+        }
         return out;
     }
 };
