@@ -38,6 +38,8 @@ jobs:
         run: cmake --build build --parallel 2
       - name: Test
         run: ctest --test-dir build --output-on-failure
+      - name: Validate G40 mark-price preparation script
+        run: python3 -m py_compile scripts/prepare_btcusdt_mark_prices.py
 
   historical-backtest-once:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[run-historical-backtest]')
