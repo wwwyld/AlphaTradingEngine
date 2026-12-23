@@ -103,7 +103,9 @@ inline bool validCrossMarginBrackets(const std::vector<CrossMarginBracket>& brac
             return false;
         expectedFloor = b.notionalCap;
     }
-    return brackets.back().notionalCap == 0.0;
+    // A finite final cap is allowed. Exposure above the published final tier
+    // fails closed instead of extrapolating an undocumented maintenance rate.
+    return true;
 }
 
 inline const CrossMarginBracket* crossMarginBracketFor(
