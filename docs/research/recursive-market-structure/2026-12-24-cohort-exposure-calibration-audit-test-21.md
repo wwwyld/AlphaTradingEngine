@@ -39,7 +39,7 @@ The script intentionally does not claim that equal-event weighting is the correc
 
 ## Quantitative status
 
-The original raw 1m artifact is available, but the Round-09 daily panel is a generated intermediate and is not committed as a repository file. The diagnostic therefore must be run against the exact `control_sample09_panel.csv` used by Rounds 17–20. No new numerical result is claimed in this report until that exact panel is supplied or deterministically regenerated. This avoids fabricating a reanalysis from partial event manifests.
+The original raw 1m artifact was re-downloaded and inspected in this pass (artifact 17666118759, `g40-baseline.zip`). It contains 10 files, including `G40_price_bars_1m.csv`, but does not contain `control_sample09_panel.csv`. A repository tree audit also confirms that the exact panel and the Round-09 control-sampling script are not committed on this branch. The H2 event manifest exists, but the original control draw cannot be reconstructed exactly from the recorded seed and summary constraints alone because the full candidate-frame construction and random sampling implementation were not preserved. Therefore the diagnostic script has **not** been run on the original panel, and this report claims no new numeric re-analysis. Re-drawing controls from the raw bars would create a new cohort and must be labelled as a fresh replication, not an exact reproduction of Round 20.
 
 ## What can currently be concluded
 
