@@ -1,4 +1,4 @@
-#include "research/G40CrossMarginShortBacktest.h"
+#include "research/G40CrossMarginOfflineRunner.h"
 
 #include <cmath>
 #include <iostream>
