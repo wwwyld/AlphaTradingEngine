@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/g39-artifact
-          gh run download 51280966581 --repo "${GITHUB_REPOSITORY}" --name g39-run-artifacts --dir /tmp/g39-artifact
+          gh run download 51280966581 --repo "${GITHUB_REPOSITORY}" --name btcusdt-trailing-threshold-2r-report --dir /tmp/g39-artifact
           test -s /tmp/g39-artifact/reports/G39_replay.html
           test -s /tmp/g39-artifact/reports/G39_15m.csv
           test -s /tmp/g39-artifact/reports/G39_swing_grid_schedule.csv
