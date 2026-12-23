@@ -11,6 +11,14 @@
 
 namespace research {
 
+struct Strategy001LongPortfolioConfig {
+    double stoplossFraction = 0.10;
+    double roi0 = 0.05;
+    double roi20 = 0.04;
+    double roi30 = 0.03;
+    double roi60 = 0.01;
+};
+
 struct Strategy001LongPortfolioAdapterResult {
     bool valid = false;
     std::string error;
@@ -30,7 +38,8 @@ inline Strategy001LongPortfolioAdapterResult buildStrategy001LongPortfolioEvents
     const std::vector<SparrowLongExecutionEvent>& events,
     double initialEquity,
     double maxRiskFraction,
-    double slippageBps) {
+    double slippageBps,
+    Strategy001LongPortfolioConfig strategyConfig = {}) {
     Strategy001LongPortfolioAdapterResult out;
     const auto fail = [&](const char* message) {
         out.valid = false; out.error = message; return out;
@@ -39,7 +48,16 @@ inline Strategy001LongPortfolioAdapterResult buildStrategy001LongPortfolioEvents
         !std::isfinite(initialEquity) || initialEquity <= 0.0 ||
         !std::isfinite(maxRiskFraction) || maxRiskFraction <= 0.0 ||
         maxRiskFraction > 1.0 || !std::isfinite(slippageBps) ||
-        slippageBps < 0.0 || slippageBps >= 10000.0)
+        slippageBps < 0.0 || slippageBps >= 10000.0 ||
+        !std::isfinite(strategyConfig.stoplossFraction) ||
+        strategyConfig.stoplossFraction <= 0.0 || strategyConfig.stoplossFraction >= 1.0 ||
+        !std::isfinite(strategyConfig.roi0) || !std::isfinite(strategyConfig.roi20) ||
+        !std::isfinite(strategyConfig.roi30) || !std::isfinite(strategyConfig.roi60) ||
+        strategyConfig.roi0 <= 0.0 || strategyConfig.roi20 <= 0.0 ||
+        strategyConfig.roi30 <= 0.0 || strategyConfig.roi60 <= 0.0 ||
+        strategyConfig.roi0 < strategyConfig.roi20 ||
+        strategyConfig.roi20 < strategyConfig.roi30 ||
+        strategyConfig.roi30 < strategyConfig.roi60)
         return fail("invalid_strategy001_portfolio_adapter_input");
 
     const double slip = slippageBps / 10000.0;
@@ -66,7 +84,7 @@ inline Strategy001LongPortfolioAdapterResult buildStrategy001LongPortfolioEvents
 
         const double rawOpen = minuteBars.candles[event.executionBar1m].open;
         const double expectedFill = rawOpen * (1.0 + slip);
-        const double stopPrice = expectedFill * 0.90;
+        const double stopPrice = expectedFill * (1.0 - strategyConfig.stoplossFraction);
         const double riskDistance = expectedFill - stopPrice;
         if (!std::isfinite(expectedFill) || expectedFill <= 0.0 ||
             !std::isfinite(stopPrice) || stopPrice <= 0.0 ||
@@ -85,10 +103,10 @@ inline Strategy001LongPortfolioAdapterResult buildStrategy001LongPortfolioEvents
         order.protectiveStopEnabled = true;
         order.closeOnRegimeChange = false;
         order.roiScheduleEnabled = true;
-        order.roi0 = 0.05;
-        order.roi20 = 0.04;
-        order.roi30 = 0.03;
-        order.roi60 = 0.01;
+        order.roi0 = strategyConfig.roi0;
+        order.roi20 = strategyConfig.roi20;
+        order.roi30 = strategyConfig.roi30;
+        order.roi60 = strategyConfig.roi60;
         out.orders.push_back(order);
         ++out.entrySignals;
     }
