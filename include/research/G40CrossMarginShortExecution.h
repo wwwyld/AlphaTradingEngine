@@ -318,13 +318,20 @@ public:
             if (hasPosition) {
                 // Mark-price liquidation always has priority over traded-price
                 // stop/target checks when both are touched in the same 1m bar.
-                const auto s = snapshotAt(mark.high);
-                if (!s.valid) return fail("g40_invalid_post_entry_mark_snapshot");
-                if (mark.high >= s.liquidationPrice) {
-                    if (!closeAt(bar, s.liquidationPrice,
+                const auto atOpen = snapshotAt(mark.open);
+                if (!atOpen.valid) return fail("g40_invalid_post_entry_open_snapshot");
+                if (mark.open >= atOpen.liquidationPrice) {
+                    if (!closeAt(bar, mark.open,
                                  "cross_margin_liquidation", true))
                         return fail("g40_wallet_depleted_on_liquidation");
                 } else {
+                    const auto s = snapshotAt(mark.high);
+                    if (!s.valid) return fail("g40_invalid_post_entry_mark_snapshot");
+                    if (mark.high >= s.liquidationPrice) {
+                        if (!closeAt(bar, s.liquidationPrice,
+                                     "cross_margin_liquidation", true))
+                            return fail("g40_wallet_depleted_on_liquidation");
+                    } else {
                     // Stop and target are attached to the original G9 order.
                     // The active order values are retained separately below.
                     const bool stopHit = trade.open >= position.trade.stopPrice ||
@@ -332,13 +339,14 @@ public:
                     const bool targetHit = position.trade.targetPrice > 0.0 &&
                         (trade.open <= position.trade.targetPrice ||
                          trade.low <= position.trade.targetPrice);
-                    if (stopHit || targetHit) {
-                        const double rawExit = stopHit
-                            ? std::max(trade.open, position.trade.stopPrice)
-                            : std::min(trade.open, position.trade.targetPrice);
-                        if (!closeAt(bar, rawExit,
-                            stopHit ? "stop_loss" : "take_profit", false))
-                            return fail("g40_wallet_depleted_on_trade_exit");
+                        if (stopHit || targetHit) {
+                            const double rawExit = stopHit
+                                ? std::max(trade.open, position.trade.stopPrice)
+                                : std::min(trade.open, position.trade.targetPrice);
+                            if (!closeAt(bar, rawExit,
+                                stopHit ? "stop_loss" : "take_profit", false))
+                                return fail("g40_wallet_depleted_on_trade_exit");
+                        }
                     }
                 }
             }
