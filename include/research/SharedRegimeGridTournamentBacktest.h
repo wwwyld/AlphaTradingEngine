@@ -758,7 +758,7 @@ public:
         // Only the long engine changes here. Original short signals, grid
         // schedule, shared capital, costs, funding and OOS folds stay fixed.
         out.sparrowLongSwap = runGroup(
-            "G28_sparrow_long_original_short_original_grid", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, g1Signals,
+            "G28_sparrow_long_original_short_original_grid", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig, true);
 
@@ -766,7 +766,7 @@ public:
         // Execution remains an explicitly labeled next-1m market adaptation.
         out.strategy001LongSwap = runGroup(
             "G29_strategy001_full_rules_original_short_original_grid",
-            minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, g1Signals,
+            minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig, false, true);
 
