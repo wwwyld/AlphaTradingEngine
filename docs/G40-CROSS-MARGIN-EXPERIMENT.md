@@ -86,10 +86,10 @@ It requires these local files in the cache directory:
 The margin file must use this exact header:
 
 ```csv
-effective_from_ms,notional_floor,notional_cap,maintenance_margin_rate,maintenance_amount,liquidation_fee_rate
+effective_from_ms,affects_existing_positions,notional_floor,notional_cap,maintenance_margin_rate,maintenance_amount,liquidation_fee_rate
 ```
 
-Each effective timestamp starts one complete contiguous tier schedule from notional zero to the unbounded final tier. Rows belonging to the same effective timestamp must have the same liquidation fee rate. Effective timestamps must be strictly increasing, and the first schedule must be effective on or before the backtest start. The runner intentionally stops if this file is absent or invalid; it will not invent exchange maintenance tiers.
+Each effective timestamp starts one complete contiguous tier schedule from notional zero to the unbounded final tier. Set affects_existing_positions to 1 only when the official Binance notice says already-open positions are affected; otherwise use 0. Rows belonging to the same effective timestamp must share that flag and liquidation fee rate. Effective timestamps must be strictly increasing, and the first schedule must be effective on or before the backtest start. The runner intentionally stops if this file is absent or invalid; it will not invent exchange maintenance tiers.
 
 The runner switches maintenance tiers and liquidation-fee rates by effective timestamp. Historical fidelity depends on authentic dated Binance BTCUSDT bracket snapshots for the full window. A single schedule may be used for a sensitivity scenario, but it must be labelled a fixed-tier scenario rather than exact historical exchange liquidation replay.
 
