@@ -243,6 +243,8 @@ public:
                 << "max_stop_risk_fraction=" << result.execution.maxStopRiskFraction << '\n'
                 << "weekly_12w_bearish_gate_enabled=" << (result.weekly12GateEnabled ? 1 : 0) << '\n'
                 << "macro_gate_rejected_signals=" << result.macroGateRejectedSignals << '\n'
+                << "weekly_history_unavailable_signals=" << result.weeklyHistoryUnavailableSignals << '\n'
+                << "weekly_positive_momentum_rejected_signals=" << result.weeklyPositiveMomentumRejectedSignals << '\n'
                 << "final_wallet_usdt=" << result.execution.finalWalletBalance << '\n'
                 << "net_pnl_usdt=" << result.execution.finalWalletBalance -
                     result.execution.initialWalletBalance << '\n'
