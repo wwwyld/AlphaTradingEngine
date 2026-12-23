@@ -72,6 +72,7 @@ struct G40CrossMarginMinute {
     double liquidationPrice = 0.0;
     bool inPosition = false;
     bool liquidationTriggered = false;
+    bool markPriceAvailable = true;
 };
 
 struct G40CrossMarginResult {
@@ -100,7 +101,8 @@ public:
         const std::vector<SharedPortfolioEntryOrder>& orders,
         const std::vector<SharedPortfolioRegimePoint>& regimes,
         const std::vector<SharedPortfolioFundingPoint>& funding,
-        const G40CrossMarginConfig& config) const {
+        const G40CrossMarginConfig& config,
+        const std::vector<std::int64_t>& unavailableMarkOpenTimes = {}) const {
         G40CrossMarginResult out;
         out.initialWalletBalance = config.initialWalletBalance;
         out.finalWalletBalance = config.initialWalletBalance;
@@ -122,6 +124,21 @@ public:
             !std::isfinite(config.liquidationFeeRate) ||
             config.liquidationFeeRate < 0.0 || config.liquidationFeeRate > 0.1)
             return fail("invalid_g40_cross_margin_input");
+        std::vector<bool> markAvailable(n, true);
+        for (std::size_t i = 0; i < unavailableMarkOpenTimes.size(); ++i) {
+            const auto timestamp = unavailableMarkOpenTimes[i];
+            if (i && timestamp <= unavailableMarkOpenTimes[i - 1])
+                return fail("unordered_g40_mark_price_gap_manifest");
+            const auto it = std::lower_bound(
+                tradeBars.candles.begin(), tradeBars.candles.end(), timestamp,
+                [](const market::Candle& candle, std::int64_t ts) {
+                    return candle.openTimeMs < ts;
+                });
+            if (it == tradeBars.candles.end() || it->openTimeMs != timestamp)
+                return fail("g40_mark_price_gap_outside_execution_window");
+            markAvailable[static_cast<std::size_t>(
+                std::distance(tradeBars.candles.begin(), it))] = false;
+        }
         if (config.tierSchedules.empty()) {
             if (!validCrossMarginBrackets(config.brackets))
                 return fail("invalid_g40_static_margin_tiers");
@@ -306,6 +323,7 @@ public:
         for (std::size_t bar = 0; bar < n; ++bar) {
             const auto& trade = tradeBars.candles[bar];
             const auto& mark = markBars.candles[bar];
+            const bool markAvailableThisBar = markAvailable[bar];
 
             while (fundingCursor < funding.size() &&
                    funding[fundingCursor].timestampMs <= trade.openTimeMs) {
@@ -320,6 +338,9 @@ public:
                     out.totalFunding += payment;
                 }
             }
+
+            if (hasPosition && !markAvailableThisBar)
+                return fail("g40_missing_mark_price_while_position_open");
 
             if (hasPosition && !config.tierSchedules.empty()) {
                 for (std::size_t i = position.marginScheduleIndex + 1;
@@ -416,6 +437,8 @@ public:
                 }
             }
 
+            if (hasPosition && !markAvailableThisBar)
+                return fail("g40_entry_on_unavailable_mark_price_minute");
             if (hasPosition) {
                 // Mark-price liquidation always has priority over traded-price
                 // stop/target checks when both are touched in the same 1m bar.
@@ -454,7 +477,8 @@ public:
 
             G40CrossMarginMinute minute;
             minute.timestampMs = trade.closeTimeMs;
-            minute.markPrice = mark.close;
+            minute.markPrice = markAvailableThisBar ? mark.close : 0.0;
+            minute.markPriceAvailable = markAvailableThisBar;
             minute.walletBalance = wallet;
             minute.inPosition = hasPosition;
             if (hasPosition) {
