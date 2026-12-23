@@ -22,11 +22,12 @@ struct RangeGridScheduledPlan {
 // Produces causal plan revisions only when a new H1 candle becomes actionable,
 // or when the confirmed regime enters/leaves Range. Execution is at that 1m open.
 // This schedule does not execute orders or manage portfolio state.
+template <typename BoundsEstimator>
 inline bool buildRangeGridPlanSchedule(
     const market::KlineSeries& minuteBars,
     const market::KlineSeries& h1,
     const std::vector<RangeGridExecutionContext>& timeline,
-    const DynamicRangeBoundsEstimator& boundsEstimator,
+    const BoundsEstimator& boundsEstimator,
     const RangeGridPlanConfig& planConfig,
     const RangeGridCostModel& costs,
     std::vector<RangeGridScheduledPlan>& out,
