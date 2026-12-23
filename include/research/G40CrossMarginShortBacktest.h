@@ -15,6 +15,7 @@ struct G40CrossMarginBacktestResult {
     std::string error;
     std::size_t sourceG9ShortSignals = 0;
     std::size_t adapterShortOrders = 0;
+    std::size_t syntheticMarkPriceMinutes = 0;
     G40CrossMarginResult execution;
 };
 
