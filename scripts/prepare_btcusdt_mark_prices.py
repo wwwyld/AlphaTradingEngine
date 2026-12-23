@@ -47,6 +47,7 @@ def fetch_gap(start_ms, end_ms):
     by_time = {}
     day_starts = sorted({ts - ts % 86400000 for ts in expected})
     daily_errors = []
+    daily_observed = {}
     for day_start in day_starts:
         day = datetime.datetime.fromtimestamp(
             day_start / 1000, datetime.timezone.utc).strftime("%Y-%m-%d")
@@ -60,6 +61,7 @@ def fetch_gap(start_ms, end_ms):
                 names = [n for n in z.namelist() if n.endswith(".csv")]
                 if len(names) != 1:
                     raise ValueError("daily archive must contain exactly one CSV")
+                observed = []
                 with z.open(names[0]) as raw:
                     for row in csv.reader(line.decode("utf-8") for line in raw):
                         if not row or row[0].strip().lower().replace(" ", "_") == "open_time":
@@ -67,6 +69,7 @@ def fetch_gap(start_ms, end_ms):
                         if len(row) < 7:
                             raise ValueError("malformed daily mark-price row")
                         ts = int(row[0])
+                        observed.append(ts)
                         if ts not in expected:
                             continue
                         close_time = int(row[6])
@@ -74,10 +77,14 @@ def fetch_gap(start_ms, end_ms):
                         if close_time != ts + 59999 or not all(v > 0 for v in values):
                             raise ValueError(f"invalid daily repair candle at {ts}")
                         by_time[ts] = [ts, close_time] + values + [0.0]
+                daily_observed[day] = (len(observed), min(observed) if observed else None,
+                                       max(observed) if observed else None)
         except Exception as exc:
             daily_errors.append(f"{day}: {exc}")
 
     if sorted(by_time) != expected:
+        print(f"mark_gap_daily_archive_diagnostics={daily_observed}")
+        print(f"mark_gap_expected={expected}")
         query = urllib.parse.urlencode({
             "symbol": "BTCUSDT", "interval": "1m",
             "startTime": start_ms, "endTime": end_ms, "limit": 1000
@@ -102,6 +109,7 @@ def fetch_gap(start_ms, end_ms):
             raise SystemExit(
                 f"Unable to repair mark-price gap from daily archives or Binance API: "
                 f"{daily_errors}; last API error: {last_error}")
+        print(f"mark_gap_api_payload_rows={len(payload)}")
         for row in payload:
             if len(row) < 7:
                 raise SystemExit("Malformed Binance markPriceKlines response")
