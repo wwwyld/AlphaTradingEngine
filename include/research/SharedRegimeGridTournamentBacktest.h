@@ -67,6 +67,7 @@ struct SharedRegimeGridTournamentGroup {
     std::size_t acceptedGridLevels = 0;
     std::vector<SharedRegimeGridTournamentFold> foldLedger;
     std::vector<SharedPortfolioExecutionTrade> tradeLedger;
+    std::vector<RangeGridScheduledPlan> gridSchedule;
 };
 
 struct SharedRegimeGridTournamentResult {
@@ -225,6 +226,7 @@ class SharedRegimeGridTournamentBacktest {
         out.proposedGridLevels = replay.proposedGridLevels;
         out.acceptedGridLevels = replay.acceptedGridLevels;
         out.tradeLedger = replay.portfolio.execution.trades;
+        out.gridSchedule = replay.gridSchedule;
         out.foldLedger.resize(folds);
         out.folds = folds;
 
