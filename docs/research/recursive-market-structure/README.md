@@ -247,3 +247,12 @@
 - Compares full six-bar 4h lag history with low-dimensional summaries: bull/bear/neutral counts, transition count, current run length, and combinations.
 - Main result: in 2026, six-bar state counts outperform the full ordered lag representation (LogLoss 0.556632 vs 0.560632) and improve all six 24h-spaced phase samples. In 2025, counts add almost nothing (0.646851 vs 0.647953 baseline), while ordered history performs better (0.639192).
 - Transition count and run length alone do not provide stable incremental value. Interpretation: state composition can be a useful compression in some periods, while order still matters in others. No universal minimal sufficient state is established.
+
+
+## 2026-12-24 — Round 32: state-definition sensitivity
+
+- Report: [Path-memory compression state-definition sensitivity](./2026-12-24-state-definition-sensitivity-test-32.md)
+- Reproduction script: [state_definition_sensitivity32.py](../../../tools/research/state_definition_sensitivity32.py)
+- Rebuilds all timeframe states from raw 1m close using EMA10/EMA30, then repeats the same forward comparison of lag history, six-bar state counts, and ordered sequence.
+- Main result: the Round-31 counts6 compression does not robustly transfer. It worsens 2025 LogLoss and has near-zero average non-overlap improvement in 2026 despite a better full-year score. Full six-lag history also fails the 2026 phase checks.
+- Interpretation: memory-feature value depends on both market period and state-definition parameters. No universal compressed state has been established.
