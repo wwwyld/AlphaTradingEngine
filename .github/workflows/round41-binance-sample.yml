@@ -68,7 +68,6 @@ jobs:
       - name: Audit schemas, timestamps and checksums
         run: |
           python tools/research/remote_binance_sample_audit41.py --data-dir /tmp/round41-data --output /tmp/round41-data/audit.json
-          cp /tmp/round41-data/download-ledger.tsv /tmp/round41-data/
       - name: Upload immutable sample evidence
         uses: actions/upload-artifact@v4
         with:
