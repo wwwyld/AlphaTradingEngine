@@ -130,8 +130,10 @@ public:
                   << " | M15 warmup bars: " << m15.candles.size() << '\n'
                   << "[G40] initial wallet: " << config.initialWalletBalance
                   << " USDT | target leverage: " << config.targetLeverage << "x\n"
-                  << "[G40] margin tiers loaded: " << config.brackets.size()
-                  << " | liquidation fee rate: " << config.liquidationFeeRate << '\n';
+                  << "[G40] dated margin schedules loaded: " << config.tierSchedules.size()
+                  << " | first effective ms: " << config.tierSchedules.front().effectiveFromMs
+                  << " | first liquidation fee rate: "
+                  << config.tierSchedules.front().liquidationFeeRate << '\n';
 
         G40CrossMarginShortBacktest backtest;
         const auto result = backtest.runG9(
@@ -188,40 +190,58 @@ private:
             return false;
         }
         stripCr(line);
-        if (line != "notional_floor,notional_cap,maintenance_margin_rate,maintenance_amount,liquidation_fee_rate") {
+        if (line != "effective_from_ms,notional_floor,notional_cap,maintenance_margin_rate,maintenance_amount,liquidation_fee_rate") {
             error = "margin bracket CSV header mismatch";
             return false;
         }
-        double liquidationFee = -1.0;
         while (std::getline(input, line)) {
             stripCr(line);
             if (line.empty()) continue;
             const auto f = split(line);
-            if (f.size() != 5) { error = "malformed margin bracket row"; return false; }
+            if (f.size() != 6) { error = "malformed margin bracket row"; return false; }
             try {
-                CrossMarginBracket b;
-                b.notionalFloor = std::stod(f[0]);
-                b.notionalCap = std::stod(f[1]);
-                b.maintenanceMarginRate = std::stod(f[2]);
-                b.maintenanceAmount = std::stod(f[3]);
-                const double fee = std::stod(f[4]);
-                if (!std::isfinite(fee) || fee < 0.0 || fee > 0.1 ||
-                    (liquidationFee >= 0.0 && std::abs(fee - liquidationFee) > 1e-12)) {
-                    error = "inconsistent or invalid liquidation fee rate";
+                const auto effective = std::stoll(f[0]);
+                CrossMarginBracket bracket;
+                bracket.notionalFloor = std::stod(f[1]);
+                bracket.notionalCap = std::stod(f[2]);
+                bracket.maintenanceMarginRate = std::stod(f[3]);
+                bracket.maintenanceAmount = std::stod(f[4]);
+                const double fee = std::stod(f[5]);
+                if (effective <= 0 || !std::isfinite(fee) ||
+                    fee < 0.0 || fee > 0.1) {
+                    error = "invalid effective timestamp or liquidation fee";
                     return false;
                 }
-                liquidationFee = fee;
-                config.brackets.push_back(b);
+                if (config.tierSchedules.empty() ||
+                    config.tierSchedules.back().effectiveFromMs != effective) {
+                    if (!config.tierSchedules.empty() &&
+                        effective <= config.tierSchedules.back().effectiveFromMs) {
+                        error = "margin schedule timestamps must be strictly increasing";
+                        return false;
+                    }
+                    G40MarginTierSchedule schedule;
+                    schedule.effectiveFromMs = effective;
+                    schedule.liquidationFeeRate = fee;
+                    config.tierSchedules.push_back(std::move(schedule));
+                } else if (std::abs(
+                    config.tierSchedules.back().liquidationFeeRate - fee) > 1e-12) {
+                    error = "liquidation fee must be constant within one effective schedule";
+                    return false;
+                }
+                config.tierSchedules.back().brackets.push_back(bracket);
             } catch (...) { error = "invalid margin bracket numeric field"; return false; }
         }
-        if (config.brackets.empty() || liquidationFee < 0.0 ||
-            !validCrossMarginBrackets(config.brackets)) {
-            error = "empty or invalid BTCUSDT margin tier schedule";
+        if (config.tierSchedules.empty()) {
+            error = "empty BTCUSDT dated margin tier schedule";
             return false;
         }
-        config.liquidationFeeRate = liquidationFee;
+        for (const auto& schedule : config.tierSchedules) {
+            if (!validCrossMarginBrackets(schedule.brackets)) {
+                error = "one dated BTCUSDT margin tier schedule is incomplete or invalid";
+                return false;
+            }
+        }
         return true;
-    }
-};
+    }};
 
 } // namespace research
