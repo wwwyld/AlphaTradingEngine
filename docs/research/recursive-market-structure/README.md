@@ -212,3 +212,12 @@
 - Report: [Joint state and path-memory forward validation](./2026-12-24-joint-state-path-validation-test-27.md)
 - Reproduction script: [joint_state_path_validation27.py](../../../tools/research/joint_state_path_validation27.py)
 - Result: adding all timeframe states and one-bar path memory reduced forward LogLoss in both 2025 and 2026; classification metrics were mixed. This is preliminary evidence for path dependence, not proof of a Markov model, Bellman optimality, causality, or trading edge.
+
+
+## 2026-12-24 — Round 28: path-memory ablation and non-overlap sensitivity
+
+- Report: [Path-memory ablation and non-overlap sensitivity test 28](./2026-12-24-path-memory-ablation-test-28.md)
+- Reproduction script: [path_memory_ablation28.py](../../../tools/research/path_memory_ablation28.py)
+- Main finding: the 4h previous-bar state is the largest and most consistent single path-memory contribution. 15m previous state adds almost nothing; 1d previous state is unstable.
+- Six phase-offset 24h-spaced samples retain average LogLoss improvement over all-current features in both forward years, but not in every phase. Monthly gains also vary, with reversals late in each test period.
+- Interpretation: preliminary evidence for 4h path dependence, not proof of Markov sufficiency, Bellman optimality, causal propagation, or trading edge.
