@@ -54,10 +54,15 @@ def fetch_gap(start_ms, end_ms):
             day_start / 1000, datetime.timezone.utc).strftime("%Y-%m-%d")
         url = f"{DATA_DAILY}/BTCUSDT-1m-{day}.zip"
         try:
-            request = urllib.request.Request(
-                url, headers={"User-Agent": "AlphaTradingEngine-G40/1.0"})
-            with urllib.request.urlopen(request, timeout=30) as response:
-                archive_bytes = response.read()
+            local_archive = os.path.join(ROOT, f"BTCUSDT-1m-{day}.zip")
+            if os.path.isfile(local_archive):
+                with open(local_archive, "rb") as source:
+                    archive_bytes = source.read()
+            else:
+                request = urllib.request.Request(
+                    url, headers={"User-Agent": "AlphaTradingEngine-G40/1.0"})
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    archive_bytes = response.read()
             with zipfile.ZipFile(io.BytesIO(archive_bytes)) as z:
                 names = [n for n in z.namelist() if n.endswith(".csv")]
                 if len(names) != 1:
