@@ -244,3 +244,10 @@ With the same fixed weekly gate and identical 150 accepted trades, the C++ rerun
 The 1% and 2% caps are still not full 5x on every trade; they only allow leverage up to 5x. The 2% version reached 5x on some entries but averaged 1.72x. The uncapped full-5x version lost more than half the wallet even after the weekly gate.
 
 Yearly returns for the weekly-gated 2% variant were +24.08% in 2024, +33.29% in 2025, and -0.29% in 2026. This concentration of gains in 2024-2025 and near-flat/negative 2026 performance is a material robustness warning. The 2% variant's +64.90% total return corresponds to about 1.40% compounded monthly, still far below 10% per month, and its 22.73% max drawdown is substantial.
+
+
+## Joint weekly 4w + 12w gate hypothesis
+
+A retrospective accepted-trade filter (not a full execution result) showed that requiring both 4-week and 12-week weekly momentum to be negative would retain 116 of the 295 baseline accepted trades, versus 139 for the 12-week-only gate. The approximate 0.5% and 2% risk-cap compounding estimates improved modestly, and the 2026Q3 accepted-trade subset fell from 6 to 1. This is only a screening observation: skipped entries can free the portfolio for later signals, so the accepted-trade ledger cannot replace a full engine replay.
+
+The next full ablation uses the same G9 signals and execution rules, with both completed weekly horizons required to be bearish. It will compare full-equity 5x and 0.5%, 1%, and 2% planned stop-risk caps. Both weekly horizons are computed only from completed UTC weekly candles; unavailable 12-week history fails closed.
