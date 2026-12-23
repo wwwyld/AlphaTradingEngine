@@ -705,14 +705,14 @@ public:
                         return candle.openTimeMs < time;
                     });
                 if (holdout == m15.candles.end() || holdout->openTimeMs != holdoutStartMs) {
-                    std::cerr << "[FAIL] untouched G35 holdout start is not aligned to a closed 15m candle\\n";
+                    std::cerr << "[FAIL] untouched G35 holdout start is not aligned to a closed 15m candle\n";
                     return 31;
                 }
                 tournamentConfig.oosStartIndexOverride = static_cast<std::size_t>(
                     std::distance(m15.candles.begin(), holdout));
                 if (tournamentConfig.oosStartIndexOverride < tournamentConfig.trainBars ||
                     tournamentConfig.oosStartIndexOverride >= m15.candles.size()) {
-                    std::cerr << "[FAIL] untouched G35 holdout does not follow the frozen training window\\n";
+                    std::cerr << "[FAIL] untouched G35 holdout does not follow the frozen training window\n";
                     return 31;
                 }
                 tournamentConfig.testBars = m15.candles.size() -
