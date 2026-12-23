@@ -67,6 +67,7 @@ public:
     // original regime-generated short stream and dynamic grid are preserved.
     SharedRegimeGridPortfolioBacktestResult runSparrowLongSwap(
         const market::KlineSeries& minuteBars,
+        const market::KlineSeries& minuteHistory,
         const market::KlineSeries& m15,
         const market::KlineSeries& h1,
         const std::vector<market::Regime>& regimes15,
@@ -79,15 +80,35 @@ public:
             failed.error = "invalid_sparrow_swap_short_signal_stream";
             return failed;
         }
+        if (!minuteHistory.isValid() || minuteHistory.interval != "1m" ||
+            minuteHistory.symbol != minuteBars.symbol || minuteBars.candles.empty()) {
+            failed.error = "invalid_sparrow_minute_warmup_history";
+            return failed;
+        }
         market::KlineSeries fiveMinuteBars;
         std::string error;
-        if (!aggregateClosedMinuteBarsToFiveMinutes(minuteBars, fiveMinuteBars, &error)) {
+        if (!aggregateClosedMinuteBarsToFiveMinutes(minuteHistory, fiveMinuteBars, &error)) {
             failed.error = error;
             return failed;
         }
-        const auto signals = SparrowLongStrategy{}.generate(fiveMinuteBars);
+        const auto allSignals = SparrowLongStrategy{}.generate(fiveMinuteBars);
+        // Keep only signals whose true next 1m execution open falls inside OOS.
+        // This uses full-history EMA warm-up without importing training trades.
+        std::vector<SparrowLongEvent> oosSignals;
+        const auto oosStart = minuteBars.candles.front().openTimeMs;
+        const auto oosEnd = minuteBars.candles.back().openTimeMs;
+        for (const auto& signal : allSignals) {
+            const auto next = std::upper_bound(minuteHistory.candles.begin(),
+                minuteHistory.candles.end(), signal.signalCloseTimeMs,
+                [](std::int64_t time, const market::Candle& candle) {
+                    return time < candle.openTimeMs;
+                });
+            if (next != minuteHistory.candles.end() &&
+                next->openTimeMs >= oosStart && next->openTimeMs <= oosEnd)
+                oosSignals.push_back(signal);
+        }
         std::vector<SparrowLongExecutionEvent> mapped;
-        if (!mapSparrowEventsToNextMinuteOpen(signals, minuteBars, mapped, &error)) {
+        if (!mapSparrowEventsToNextMinuteOpen(oosSignals, minuteBars, mapped, &error)) {
             failed.error = error;
             return failed;
         }
