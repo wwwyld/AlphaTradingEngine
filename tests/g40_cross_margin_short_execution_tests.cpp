@@ -41,8 +41,8 @@ int main() {
     if (!result.valid || result.acceptedEntries != 1 || result.trades.size() != 1 ||
         result.trades[0].exitReason != "end_of_data" ||
         !(result.trades[0].funding > 0.0) ||
-        !near(result.trades[0].actualGrossLeverage, 10000.0 /
-            (10000.0 / (1.0 / 5.0 + 0.0005)), 1e-4)) {
+        !near(result.trades[0].actualGrossLeverage,
+            (10000.0 / (1.0 / 5.0 + 0.0005)) / 10000.0, 1e-4)) {
         std::cerr << "G40 short execution or funding settlement failed: "
                   << result.error << "\n";
         return 1;
