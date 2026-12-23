@@ -311,3 +311,13 @@
 - 2025 LogLoss improves 0.638712→0.631188, but balanced accuracy slightly declines and only 4/6 non-overlap phases improve (mean phase delta -0.000743).
 - 2026 LogLoss improves 0.559962→0.540937, balanced accuracy improves 0.622157→0.629299, and 5/6 phases improve (mean phase delta -0.014096).
 - These are price-derived proxies, not observed psychology or actual holder positions. The result is year-dependent and the proxy group has not yet been ablated. Round 39 must isolate momentum/drawdown, volatility, and synthetic cost-cohort features before attributing any incremental information to a behavioral mechanism.
+
+
+## 2026-12-24 — Round 39: behavioral-proxy group ablation
+
+- Report: [OHLC behavioral-proxy ablation](./2026-12-24-behavioral-proxy-ablation-test-39.md)
+- Reproduction: [behavioral_proxy_ablation39.py](../../../tools/research/behavioral_proxy_ablation39.py)
+- Splits Round-38 proxies into momentum/drawdown, volatility, and synthetic cost-cohort groups on the same complete-case sample and forward-time protocol.
+- 2026: momentum/drawdown improves LogLoss 0.559962→0.537653 (6/6 non-overlap phases); momentum+volatility reaches 0.535940. Cost-cohort-only reaches 0.556954 but improves only 2/6 phases.
+- 2025 is weaker and more phase-sensitive: momentum/drawdown improves 4/6 phases; cost-cohort-only improves 5/6, but its average phase gain is small.
+- Interpretation: current evidence points mainly to price momentum/drawdown and volatility context, not an independently validated psychological cost-cohort effect. Do not label OHLC-derived proxies as measured investor psychology. Next step is an external behavioral-data availability/schema audit.
