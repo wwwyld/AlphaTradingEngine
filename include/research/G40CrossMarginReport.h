@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <ctime>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -132,10 +133,9 @@ public:
             qp.endEquity = equity;
             yp.endEquity = equity;
         }
-        periods << "month,trades,wins,liquidations,start_equity_usdt,end_equity_usdt,net_pnl_usdt,return_pct,gross_pnl_usdt,fees_usdt,funding_usdt\n";
         const auto writePeriods = [](std::ostream& out,
                                       const std::map<std::string, Period>& values) {
-            out << "period,trades,wins,liquidations,start_equity_usdt,end_equity_usdt,net_pnl_usdt,return_pct,gross_pnl_usdt,fees_usdt,funding_usdt\\n";
+            out << "period,trades,wins,liquidations,start_equity_usdt,end_equity_usdt,net_pnl_usdt,return_pct,gross_pnl_usdt,fees_usdt,funding_usdt\n";
             for (const auto& item : values) {
                 const auto& p = item.second;
                 const double ret = p.startEquity > 0.0
@@ -143,7 +143,7 @@ public:
                 out << item.first << ',' << p.trades << ',' << p.wins << ','
                     << p.liquidations << ',' << p.startEquity << ',' << p.endEquity
                     << ',' << p.net << ',' << ret << ',' << p.gross << ','
-                    << p.fees << ',' << p.funding << '\\n';
+                    << p.fees << ',' << p.funding << '\n';
             }
         };
         writePeriods(periods, months);
