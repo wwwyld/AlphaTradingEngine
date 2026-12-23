@@ -15,7 +15,7 @@ struct G40CrossMarginBacktestResult {
     std::string error;
     std::size_t sourceG9ShortSignals = 0;
     std::size_t adapterShortOrders = 0;
-    std::size_t syntheticMarkPriceMinutes = 0;
+    std::size_t unavailableMarkPriceMinutes = 0;
     G40CrossMarginResult execution;
 };
 
@@ -31,7 +31,8 @@ public:
         const market::KlineSeries& h1,
         const market::KlineSeries& h4,
         const std::vector<FundingEvent>& fundingEvents,
-        const G40CrossMarginConfig& config) const {
+        const G40CrossMarginConfig& config,
+        const std::vector<std::int64_t>& unavailableMarkOpenTimes = {}) const {
         auto strategy = SharedRegimeGridPortfolioBacktestConfig{}.strategy;
         strategy.useDecisionMatrix = true;
         strategy.signalsOnly = true;
@@ -55,7 +56,8 @@ public:
                 funding.push_back({event.timestampMs, event.markPrice, event.fundingRate});
         }
         return run(tradeBars, markBars, m15, generated.regimes,
-                   generated.trendSignals, funding, config);
+                   generated.trendSignals, funding, config,
+                   unavailableMarkOpenTimes);
     }
 
     G40CrossMarginBacktestResult run(
@@ -65,7 +67,8 @@ public:
         const std::vector<market::Regime>& regimes15,
         const std::vector<BacktestSignal>& g9BreakoutSignals,
         const std::vector<SharedPortfolioFundingPoint>& funding,
-        const G40CrossMarginConfig& config) const {
+        const G40CrossMarginConfig& config,
+        const std::vector<std::int64_t>& unavailableMarkOpenTimes = {}) const {
         G40CrossMarginBacktestResult out;
         if (!tradeBars.isValid() || tradeBars.interval != "1m" ||
             !markBars.isValid() || markBars.interval != "1m" ||
@@ -109,7 +112,8 @@ public:
 
         G40CrossMarginShortExecution execution;
         out.execution = execution.run(
-            tradeBars, markBars, adapted.orders, adapted.regimes, funding, config);
+            tradeBars, markBars, adapted.orders, adapted.regimes, funding, config,
+            unavailableMarkOpenTimes);
         if (!out.execution.valid) {
             out.error = out.execution.error;
             return out;
