@@ -44,8 +44,12 @@ def audit_zip(p):
         if not rows: return out
         kind="metrics" if "-metrics-" in p.name else "klines" if "-5m-" in p.name else "funding"
         if kind=="klines":
-            headers=KLINE_COLUMNS
-            data=rows
+            if rows and rows[0] and rows[0][0].strip().lower() in ("open_time", "open time"):
+                headers=rows[0]
+                data=rows[1:]
+            else:
+                headers=KLINE_COLUMNS
+                data=rows
             tcol=0
         elif kind=="metrics":
             headers=rows[0]
@@ -64,7 +68,7 @@ def audit_zip(p):
         valid=sorted(x for x in ts if x is not None)
         out["timestamp_audit"]={
             "parse_failures":sum(x is None for x in ts),
-            "duplicate_timestamps":len(ts)-len(set(x for x in ts if x is not None)),
+            "duplicate_timestamps":len(valid)-len(set(valid)),
             "first_utc":valid[0].isoformat() if valid else None,
             "last_utc":valid[-1].isoformat() if valid else None}
         if kind in ("metrics","klines"):
