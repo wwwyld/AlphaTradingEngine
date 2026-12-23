@@ -62,7 +62,8 @@ public:
             return failed;
         }
         auto out = runPrepared(minuteBars, m15, h1, generated.regimes,
-                               generated.trendSignals, fundingEvents, config);
+                               generated.trendSignals, fundingEvents, config,
+                               {}, {}, generated.unknownLongSignals);
         out.strategy = std::move(generated);
         return out;
     }
@@ -205,7 +206,8 @@ public:
         const std::vector<FundingEvent>& fundingEvents,
         SharedRegimeGridPortfolioBacktestConfig config = {},
         const std::vector<SharedPortfolioEntryOrder>& additionalOrders = {},
-        const std::vector<SharedPortfolioStrategyExitEvent>& strategyExits = {}) const {
+        const std::vector<SharedPortfolioStrategyExitEvent>& strategyExits = {},
+        const std::vector<BacktestSignal>& unknownLongSignals = {}) const {
         SharedRegimeGridPortfolioBacktestResult out;
         const auto fail = [&](const char* message) {
             out.valid = false;
@@ -268,7 +270,8 @@ public:
 
         out.portfolio = SharedTrendGridPortfolioBacktest{}.run(
             minuteBars, m15, regimes15, uptrendSignals, downtrendSignals,
-            schedule, sharedFunding, config.execution, additionalOrders, strategyExits);
+            schedule, sharedFunding, config.execution, additionalOrders, strategyExits,
+            unknownLongSignals);
         if (!out.portfolio.valid)
             return fail(out.portfolio.error.empty()
                 ? "shared_portfolio_execution_failed"
