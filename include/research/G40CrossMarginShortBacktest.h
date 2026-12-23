@@ -10,12 +10,28 @@
 
 namespace research {
 
+struct G40SignalDiagnostic {
+    std::int64_t signalCloseTimeMs = 0;
+    double signalClose = 0.0;
+    double stopPrice = 0.0;
+    double targetPrice = 0.0;
+    double riskMultiplier = 1.0;
+    double strategyAtr = 0.0;
+    double h1FastEma = 0.0;
+    double h1SlowEma = 0.0;
+    double h4FastEma = 0.0;
+    double h4SlowEma = 0.0;
+    double breakoutDistanceAtr = 0.0;
+    double stopDistanceAtr = 0.0;
+};
+
 struct G40CrossMarginBacktestResult {
     bool valid = false;
     std::string error;
     std::size_t sourceG9ShortSignals = 0;
     std::size_t adapterShortOrders = 0;
     std::size_t unavailableMarkPriceMinutes = 0;
+    std::vector<G40SignalDiagnostic> shortSignalDiagnostics;
     G40CrossMarginResult execution;
 };
 
@@ -93,6 +109,13 @@ public:
                 continue;
             }
             ++out.sourceG9ShortSignals;
+            out.shortSignalDiagnostics.push_back({
+                m15.candles[i].closeTimeMs, signal.signalClose,
+                signal.stopPrice, signal.targetPrice, signal.riskMultiplier,
+                signal.strategyAtr, signal.h1FastEma, signal.h1SlowEma,
+                signal.h4FastEma, signal.h4SlowEma,
+                signal.breakoutDistanceAtr, signal.stopDistanceAtr
+            });
         }
 
         const std::vector<RangeGridScheduledPlan> noGrid;
