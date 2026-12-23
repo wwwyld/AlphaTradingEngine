@@ -104,5 +104,12 @@ The runner preserves M15/H1/H4 warmup history, but executes only the requested 1
 - `G40_trades.csv`
 - `G40_margin_minutes.csv`
 - `G40_monthly_breakdown.csv`
+- `G40_quarterly_breakdown.csv`
+- `G40_yearly_breakdown.csv`
 
 The report includes the full minute-level margin state needed for a later browser K-line replay. Yearly and quarterly aggregation and the visual replay publisher remain follow-up work.
+
+
+The mark-price preparation step also checks for isolated gaps inside Binance monthly archives. A gap of up to 1,000 missing minutes is repaired from Binance's public Futures mark-price kline endpoint, with every returned timestamp and OHLC row validated. The historical backtest remains offline; only cache preparation requires network access for such repairs. Large gaps or incomplete API responses still fail closed.
+
+A dedicated GitHub Actions job is available for the full run. It is triggered by a push commit message containing `[run-g40-cross-margin]`; it materializes the local trade/funding caches, prepares the mark-price cache, requires the explicit margin-tier CSV, builds the engine, runs the requested 36-month window, and uploads the reports. It will not run a partial or tier-guessed backtest.
