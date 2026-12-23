@@ -420,7 +420,7 @@ public:
             }
 
             G40CrossMarginMinute minute;
-            minute.timestampMs = trade.openTimeMs;
+            minute.timestampMs = trade.closeTimeMs;
             minute.markPrice = mark.close;
             minute.walletBalance = wallet;
             minute.inPosition = hasPosition;
