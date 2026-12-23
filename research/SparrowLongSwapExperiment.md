@@ -140,6 +140,7 @@ Compared with G9, G29 executed 62 original-short trades instead of 243. Matching
 - 211 G9 short entries did not occur in G29.
 - The G9 baseline outcome for those 211 unmatched shorts was +1,340.80 USDT net (73 winners, 138 losers; PF 1.129; win rate 34.6%).
 - 192/211 (91.0%) of those unmatched short entries arrived while a G29 Strategy001 long position was active.
+- Of the 211 unmatched G9 short entries, 62 arrived while a G29 long whose entry regime was `range` remained active. Those 62 G9 baseline short outcomes sum to +1,352.56 USDT (27 winners, PF 1.490). Another 61 were blocked by up-impulse longs (-99.46 USDT baseline), 57 by transition longs (+239.50), 12 by down-impulse longs (-504.30), and 19 occurred with no active G29 long (+352.50). This overlap attribution is counterfactual and does not assume every short could have filled unchanged; it helps explain why the range gate is the first structural test.
 - The remaining 19 unmatched shorts had +352.50 USDT baseline net PnL; 192 overlapping entries had +988.31 USDT baseline net PnL.
 
 This is a counterfactual opportunity-cost estimate, not a claim that every missed trade would necessarily have filled identically under a different account path. It is nevertheless strong evidence that the long positions' shared Trend-slot occupancy suppressed many profitable baseline short opportunities.
