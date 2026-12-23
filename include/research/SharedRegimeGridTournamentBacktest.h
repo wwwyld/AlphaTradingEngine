@@ -20,6 +20,9 @@ struct SharedRegimeGridTournamentConfig {
     std::size_t trainBars = 6U * 30U * 96U;
     std::size_t testBars = 30U * 96U;
     std::size_t maxFolds = 30;
+    // Optional fixed OOS start index for untouched forward validation. Zero
+    // preserves the original trainBars-based 30-fold research window.
+    std::size_t oosStartIndexOverride = 0;
     std::int64_t fundingLookbackMs = 30LL * 24LL * 60LL * 60LL * 1000LL;
     double estimatedHoldingHours = 24.0;
     SharedRegimeGridPortfolioBacktestConfig base;
@@ -217,8 +220,20 @@ class SharedRegimeGridTournamentBacktest {
         out.foldLedger.resize(folds);
         out.folds = folds;
 
+        const auto firstOos = std::lower_bound(
+            m15Candles.begin(), m15Candles.end(), minuteOos.candles.front().openTimeMs,
+            [](const market::Candle& candle, std::int64_t time) {
+                return candle.openTimeMs < time;
+            });
+        if (firstOos == m15Candles.end() ||
+            firstOos->openTimeMs != minuteOos.candles.front().openTimeMs) {
+            out.error = "oos_fold_start_not_aligned_to_15m";
+            return out;
+        }
+        const std::size_t firstOosIndex = static_cast<std::size_t>(
+            std::distance(m15Candles.begin(), firstOos));
         for (std::size_t i = 0; i < folds; ++i) {
-            const std::size_t first = trainBars + i * testBars;
+            const std::size_t first = firstOosIndex + i * testBars;
             const std::size_t last = first + testBars;
             out.foldLedger[i].startTimeMs = m15Candles[first].openTimeMs;
             out.foldLedger[i].endTimeMs = m15Candles[last - 1].closeTimeMs;
@@ -366,7 +381,7 @@ public:
             config.maxFolds == 0 || config.fundingLookbackMs <= 0 ||
             !std::isfinite(config.estimatedHoldingHours) ||
             config.estimatedHoldingHours <= 0.0 ||
-            m15.candles.size() < config.trainBars + config.testBars)
+            m15.candles.size() < config.trainBars)
             return fail("invalid_or_insufficient_tournament_input");
 
         for (std::size_t i = 0; i < funding.size(); ++i) {
@@ -377,11 +392,16 @@ public:
                 return fail("invalid_or_unordered_tournament_funding");
         }
 
+        const std::size_t oosStartIndex = config.oosStartIndexOverride > 0
+            ? config.oosStartIndexOverride : config.trainBars;
+        if (oosStartIndex < config.trainBars ||
+            oosStartIndex >= m15.candles.size() ||
+            m15.candles.size() - oosStartIndex < config.testBars)
+            return fail("invalid_or_insufficient_oos_start_override");
         const std::size_t folds = std::min(
             config.maxFolds,
-            (m15.candles.size() - config.trainBars) / config.testBars);
+            (m15.candles.size() - oosStartIndex) / config.testBars);
         if (folds == 0) return fail("no_complete_oos_folds");
-        const std::size_t oosStartIndex = config.trainBars;
         const std::size_t oosEndIndex = oosStartIndex + folds * config.testBars;
         const auto startTime = m15.candles[oosStartIndex].openTimeMs;
         const auto endTime = m15.candles[oosEndIndex - 1].closeTimeMs;
