@@ -5,6 +5,7 @@
 - Long entry: EMA20 crosses above EMA50.
 - Long exit: EMA50 crosses below EMA100 and the completed signal candle is bearish.
 - Signal timestamp: the 5-minute candle close. A fill uses the first executable 1-minute open strictly after that timestamp.
+- Execution model: this is the previously used perpetual-market adaptation (market fill at the next 1m open with configured slippage), not a literal reproduction of Strategy001's limit-order execution. The source's exact limit price, expiry and non-guaranteed fill rules were not established, so do not describe this result as an exact limit-order backtest.
 - The full 1-minute archive seeds the 5-minute EMA state; only events whose true next-minute execution falls inside the OOS window are replayed. This avoids both cold-start indicator bias and training-period trades leaking into OOS.
 
 ## Portfolio controls
