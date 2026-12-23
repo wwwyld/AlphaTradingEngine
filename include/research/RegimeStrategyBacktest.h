@@ -92,6 +92,8 @@ struct RegimeStrategyBacktestResult {
     std::vector<RegimeTransitionEvent> transitionEvents;
     // Selected trend decisions, retained for downstream shared-account replay.
     std::vector<BacktestSignal> trendSignals;
+    // Long-only trend candidates for bars not assigned to Downtrend or Range.
+    std::vector<BacktestSignal> unknownLongSignals;
     std::size_t uptrendBars = 0;
     std::size_t downtrendBars = 0;
     std::size_t rangeBars = 0;
@@ -144,6 +146,7 @@ public:
         auto breakoutRetestSignals = breakoutRetestTrend.generate(m15, h1, h4);
         auto baselineSignals = baselineTrend.generate(m15, h1, h4);
         std::vector<BacktestSignal> trendSignals(m15.candles.size());
+        std::vector<BacktestSignal> unknownLongSignals(m15.candles.size());
         std::vector<BacktestSetup> setups(m15.candles.size(), BacktestSetup::Unknown);
         auto rangeSignals = range.generate(m15, h1, h4);
         if (config.tradeStartTimeMs > 0) {
@@ -370,6 +373,15 @@ public:
             } else {
                 trendSignals[i] = BacktestSignal{};
                 rangeSignals[i] = BacktestSignal{};
+                // Unknown is the residual regime: permit only the existing
+                // baseline strategy's Long signal. Short and Range routing
+                // remain owned by their original sleeves.
+                if (regimes[i] == market::Regime::Unknown &&
+                    baselineSignals[i].valid &&
+                    baselineSignals[i].side == TradeSide::Long) {
+                    unknownLongSignals[i] = baselineSignals[i];
+                    unknownLongSignals[i].riskMultiplier = 1.0;
+                }
             }
             switch (regimes[i]) {
             case market::Regime::Uptrend: ++out.uptrendBars; break;
@@ -390,6 +402,7 @@ public:
         }
         out.regimes = std::move(regimes);
         out.trendSignals = std::move(trendSignals);
+        out.unknownLongSignals = std::move(unknownLongSignals);
         out.valid = true;
         return out;
     }
