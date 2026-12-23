@@ -5,7 +5,11 @@
 #include "research/SharedRegimeGridPortfolioBacktest.h"
 #include "research/RegimeStrategyBacktest.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <limits>
 #include <vector>
 
 namespace research {
