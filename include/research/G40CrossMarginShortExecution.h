@@ -29,6 +29,7 @@ struct G40CrossMarginConfig {
     // as a fraction of wallet balance while keeping targetLeverage as a hard ceiling.
     double maxStopRiskFraction = 0.0;
     bool requireWeekly12MomentumBearish = false;
+    bool requireWeekly4And12MomentumBearish = false;
     double takerFeeRate = 0.0005;
     double slippageBps = 2.0;
     // Static schedule remains useful for isolated unit tests. Historical runs
