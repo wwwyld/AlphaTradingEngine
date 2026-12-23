@@ -1,0 +1,82 @@
+#include "research/G40CrossMarginShortExecution.h"
+
+#include <cmath>
+#include <iostream>
+
+namespace {
+market::Candle candle(std::int64_t t, double o, double h, double l, double c) {
+    return {t, t + 59999, o, h, l, c, 1.0};
+}
+bool near(double a, double b, double eps = 1e-6) {
+    return std::abs(a - b) <= eps;
+}
+}
+
+int main() {
+    using namespace research;
+    market::KlineSeries trades{"BTCUSDT", "1m", {
+        candle(0, 100000.0, 101000.0, 99000.0, 100000.0),
+        candle(60000, 100000.0, 102000.0, 99000.0, 101000.0),
+        candle(120000, 101000.0, 102000.0, 99000.0, 100000.0)
+    }};
+    market::KlineSeries marks = trades;
+    G40CrossMarginConfig cfg;
+    cfg.brackets = {{0.0, 500000.0, 0.004, 0.0},
+                    {500000.0, 5000000.0, 0.005, 500.0},
+                    {5000000.0, 0.0, 0.01, 25500.0}};
+    SharedPortfolioEntryOrder order;
+    order.orderId = 1;
+    order.activationBar = 0;
+    order.sleeve = SharedPortfolioSleeve::Trend;
+    order.side = SharedPortfolioSide::Short;
+    order.kind = SharedPortfolioOrderKind::MarketAtOpen;
+    order.requestedQuantity = 1.0;
+    order.stopPrice = 150000.0;
+    order.targetPrice = 50000.0;
+    std::vector<SharedPortfolioRegimePoint> regimes{{0, market::Regime::Downtrend}};
+    std::vector<SharedPortfolioFundingPoint> funding{{60000, 100000.0, 0.001}};
+
+    G40CrossMarginShortExecution engine;
+    const auto result = engine.run(trades, marks, {order}, regimes, funding, cfg);
+    if (!result.valid || result.acceptedEntries != 1 || result.trades.size() != 1 ||
+        result.trades[0].exitReason != "end_of_data" ||
+        !(result.trades[0].funding > 0.0) ||
+        !near(result.trades[0].actualGrossLeverage, 10000.0 /
+            (10000.0 / (1.0 / 5.0 + 0.0005)), 1e-4)) {
+        std::cerr << "G40 short execution or funding settlement failed: "
+                  << result.error << "\n";
+        return 1;
+    }
+
+    auto liquidationTrades = trades;
+    liquidationTrades.candles[1].high = 130000.0;
+    auto liquidationMarks = marks;
+    liquidationMarks.candles[1].high = 130000.0;
+    order.stopPrice = 110000.0;
+    const auto liquidated = engine.run(
+        liquidationTrades, liquidationMarks, {order}, regimes, {}, cfg);
+    if (!liquidated.valid || liquidated.liquidationCount != 1 ||
+        liquidated.trades.size() != 1 ||
+        liquidated.trades[0].exitReason != "cross_margin_liquidation") {
+        std::cerr << "mark-price liquidation must precede the stop: "
+                  << liquidated.error << "\n";
+        return 2;
+    }
+
+    auto misalignedMarks = marks;
+    misalignedMarks.candles[1].openTimeMs += 1;
+    if (engine.run(trades, misalignedMarks, {order}, regimes, {}, cfg).valid) {
+        std::cerr << "mark/trade candle misalignment must fail closed\n";
+        return 3;
+    }
+
+    auto longOrder = order;
+    longOrder.side = SharedPortfolioSide::Long;
+    if (engine.run(trades, marks, {longOrder}, regimes, {}, cfg).valid) {
+        std::cerr << "G40 must reject non-short orders\n";
+        return 4;
+    }
+
+    std::cout << "G40 cross-margin short execution tests passed\n";
+    return 0;
+}
