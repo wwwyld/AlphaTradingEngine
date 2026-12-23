@@ -301,3 +301,13 @@
 - Across 2024–2026, higher density is descriptively associated with lower next-24h range in all three years. Pooled controlled HAC regression coefficient is -1.592 (SE 0.439, p=0.000289), but year-specific coefficient is significant only in 2025; 2024 and 2026 are not significant.
 - Six 24h-spaced phase samples preserve the negative high-vs-low density range difference, but phases are sensitivity samples from the same history, not independent replications.
 - Interpretation: exploratory price-path association only. Next step is to test volatility persistence, matching/stratification, non-overlap OOT, and block-permutation placebos before considering any psychological interpretation.
+
+
+## 2026-12-24 — Round 38: OHLC-derived behavioral-exposure proxies in state transitions
+
+- Report: [Behavioral proxy state-transition test](./2026-12-24-behavioral-proxy-state-transition-test-38.md)
+- Reproduction: [behavioral_proxy_state_transition38.py](../../../tools/research/behavioral_proxy_state_transition38.py)
+- Tests whether seven OHLC-derived proxies (30d underwater-share proxy, near-cost density, 30d drawdown/rebound, 1d/30d volatility ratio, 1d/7d return) add to the prior multi-timeframe + 4h lag1–6 forward state model.
+- 2025 LogLoss improves 0.638712→0.631188, but balanced accuracy slightly declines and only 4/6 non-overlap phases improve (mean phase delta -0.000743).
+- 2026 LogLoss improves 0.559962→0.540937, balanced accuracy improves 0.622157→0.629299, and 5/6 phases improve (mean phase delta -0.014096).
+- These are price-derived proxies, not observed psychology or actual holder positions. The result is year-dependent and the proxy group has not yet been ablated. Round 39 must isolate momentum/drawdown, volatility, and synthetic cost-cohort features before attributing any incremental information to a behavioral mechanism.
