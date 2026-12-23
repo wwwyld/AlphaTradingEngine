@@ -28,7 +28,9 @@ public:
         const std::vector<BacktestSignal>& downtrendSignals,
         const std::vector<RangeGridScheduledPlan>& gridSchedule,
         const std::vector<SharedPortfolioFundingPoint>& funding = {},
-        SharedPortfolioExecutionConfig config = {}) const {
+        SharedPortfolioExecutionConfig config = {},
+        const std::vector<SharedPortfolioEntryOrder>& additionalOrders = {},
+        const std::vector<SharedPortfolioStrategyExitEvent>& strategyExits = {}) const {
         SharedTrendGridPortfolioBacktestResult out;
         out.adapted = SharedPortfolioStrategyAdapter{}.build(
             minuteBars, m15, regimes15, uptrendSignals, downtrendSignals,
@@ -37,8 +39,17 @@ public:
             out.error = out.adapted.error;
             return out;
         }
+        out.adapted.orders.insert(out.adapted.orders.end(),
+            additionalOrders.begin(), additionalOrders.end());
+        std::stable_sort(out.adapted.orders.begin(), out.adapted.orders.end(),
+            [](const SharedPortfolioEntryOrder& a, const SharedPortfolioEntryOrder& b) {
+                if (a.activationBar != b.activationBar)
+                    return a.activationBar < b.activationBar;
+                return a.orderId < b.orderId;
+            });
         out.execution = SharedTrendGridPortfolioExecution{}.run(
-            minuteBars, out.adapted.orders, out.adapted.regimes, funding, config);
+            minuteBars, out.adapted.orders, out.adapted.regimes, funding,
+            config, strategyExits);
         if (!out.execution.valid) {
             out.error = out.execution.error;
             return out;
