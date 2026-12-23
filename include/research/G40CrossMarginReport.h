@@ -39,12 +39,13 @@ public:
         std::ofstream periods(path("G40_monthly_breakdown.csv"));
         std::ofstream quarters(path("G40_quarterly_breakdown.csv"));
         std::ofstream years(path("G40_yearly_breakdown.csv"));
+        std::ofstream daily(path("G40_daily_equity.csv"));
         std::ofstream summary(path("G40_summary.txt"));
-        if (!trades || !minute || !periods || !quarters || !years || !summary) {
+        if (!trades || !minute || !periods || !quarters || !years || !daily || !summary) {
             setError(error, "cannot_open_g40_report_output");
             return false;
         }
-        trades << "order_id,entry_time_ms,exit_time_ms,entry_bar,exit_bar,quantity,entry_price,exit_price,initial_margin,actual_gross_leverage,liquidation_price_at_entry,gross_pnl,entry_fee,exit_fee,liquidation_fee,funding,net_pnl,exit_reason\n";
+        trades << "order_id,entry_time_ms,exit_time_ms,entry_bar,exit_bar,quantity,target_notional,approved_notional,entry_price,exit_price,stop_price,stop_risk_usdt,entry_slippage_usdt,exit_slippage_usdt,total_slippage_usdt,initial_margin,actual_gross_leverage,liquidation_price_at_entry,gross_pnl,entry_fee,exit_fee,liquidation_fee,funding,net_pnl,exit_reason\n";
         trades << std::setprecision(15);
         for (const auto& t : result.execution.trades) {
             if (t.entryBar >= bars.candles.size() || t.exitBar >= bars.candles.size()) {
@@ -52,14 +53,18 @@ public:
             }
             trades << t.orderId << ',' << bars.candles[t.entryBar].openTimeMs << ','
                    << bars.candles[t.exitBar].closeTimeMs << ',' << t.entryBar << ','
-                   << t.exitBar << ',' << t.quantity << ',' << t.entryPrice << ','
-                   << t.exitPrice << ',' << t.initialMargin << ','
+                   << t.exitBar << ',' << t.quantity << ',' << t.targetNotional << ','
+                   << t.approvedNotional << ',' << t.entryPrice << ',' << t.exitPrice << ','
+                   << t.stopPrice << ',' << t.stopRiskUsdt << ','
+                   << t.entrySlippageUsdt << ',' << t.exitSlippageUsdt << ','
+                   << t.totalSlippageUsdt << ',' << t.initialMargin << ','
                    << t.actualGrossLeverage << ',' << t.liquidationPriceAtEntry << ','
                    << t.grossPnl << ',' << t.entryFee << ',' << t.exitFee << ','
                    << t.liquidationFee << ',' << t.funding << ',' << t.netPnl << ','
                    << t.exitReason << '\n';
         }
         minute << "timestamp_ms,mark_price,wallet_balance,margin_balance,maintenance_margin,available_balance,margin_ratio,liquidation_price,in_position,liquidation_triggered\n";
+        daily << "date,timestamp_ms,mark_price,wallet_balance,equity,maintenance_margin,available_balance,margin_ratio,liquidation_price,in_position\n";
         for (const auto& m : result.execution.minutes)
             minute << m.timestampMs << ',' << m.markPrice << ',' << m.walletBalance << ','
                    << m.marginBalance << ',' << m.maintenanceMargin << ','
@@ -144,6 +149,34 @@ public:
             addTrade(quarterMap[quarter]);
             addTrade(yearMap[year]);
         }
+        std::map<std::string, const G40CrossMarginMinute*> dailyLast;
+        for (const auto& m : result.execution.minutes) {
+            const std::time_t seconds = static_cast<std::time_t>(m.timestampMs / 1000);
+            std::tm utc{};
+#if defined(_WIN32)
+            if (gmtime_s(&utc, &seconds) != 0) {
+                setError(error, "cannot_format_g40_daily_equity");
+                return false;
+            }
+#else
+            if (gmtime_r(&seconds, &utc) == nullptr) {
+                setError(error, "cannot_format_g40_daily_equity");
+                return false;
+            }
+#endif
+            char date[11]{};
+            std::strftime(date, sizeof(date), "%Y-%m-%d", &utc);
+            dailyLast[date] = &m;
+        }
+        for (const auto& item : dailyLast) {
+            const auto& m = *item.second;
+            const double equity = m.inPosition ? m.marginBalance : m.walletBalance;
+            daily << item.first << ',' << m.timestampMs << ',' << m.markPrice << ','
+                  << m.walletBalance << ',' << equity << ',' << m.maintenanceMargin << ','
+                  << m.availableBalance << ',' << m.marginRatio << ','
+                  << m.liquidationPrice << ',' << (m.inPosition ? 1 : 0) << '\n';
+        }
+
         const auto writePeriods = [](std::ostream& out,
                                       const std::map<std::string, Period>& values) {
             out << "period,trades,wins,liquidations,start_equity_usdt,end_equity_usdt,realized_net_pnl_usdt,return_pct,gross_pnl_usdt,fees_usdt,funding_usdt\n";
@@ -179,7 +212,7 @@ public:
                 << "fees_usdt=" << result.execution.totalFees << '\n'
                 << "funding_usdt=" << result.execution.totalFunding << '\n'
                 << "liquidation_fees_usdt=" << result.execution.totalLiquidationFees << '\n';
-        if (!trades || !minute || !periods || !quarters || !years || !summary) {
+        if (!trades || !minute || !periods || !quarters || !years || !daily || !summary) {
             setError(error, "failed_writing_g40_reports"); return false;
         }
         if (error) error->clear();
