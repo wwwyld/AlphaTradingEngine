@@ -28,6 +28,8 @@ struct SharedPortfolioEntryOrder {
     double targetPrice = 0.0;
     // False keeps stopPrice as a sizing/diagnostic reference only; no stop is executed.
     bool protectiveStopEnabled = true;
+    // Sparrow positions exit on their own event stream, not regime handoff.
+    bool closeOnRegimeChange = true;
     // Grid orders are automatically cancelled when the closed regime is not Range.
     bool rangeOnly = false;
     std::size_t expiryBar = std::numeric_limits<std::size_t>::max();
@@ -270,6 +272,7 @@ public:
             double activeStop = 0.0;
             std::size_t stopActivationBar = 0;
             bool protectiveStopEnabled = true;
+            bool closeOnRegimeChange = true;
         };
         struct Pending { SharedPortfolioEntryOrder order; bool active = true; };
         std::vector<Position> positions;
@@ -440,7 +443,7 @@ public:
                 for (auto& p : positions) {
                     if (p.account.quantity <= 0.0 ||
                         p.account.sleeve != SharedPortfolioSleeve::Trend) continue;
-                    if (nextRegime != p.entryRegime) {
+                    if (p.closeOnRegimeChange && nextRegime != p.entryRegime) {
                         if (!closePosition(p, barIndex, bar.open,
                                            "trend_regime_handoff", true))
                             return fail("shared_ledger_append_failed");
@@ -647,6 +650,7 @@ public:
                 p.entryPrice = fill; p.stop = o.stopPrice; p.target = o.targetPrice;
                 p.activeStop = o.stopPrice;
                 p.protectiveStopEnabled = o.protectiveStopEnabled;
+                p.closeOnRegimeChange = o.closeOnRegimeChange;
                 p.initialRiskUsdt = assessment.approvedQuantity * riskPerUnit;
                 p.stopActivationBar = barIndex +
                     (o.sleeve == SharedPortfolioSleeve::Trend
