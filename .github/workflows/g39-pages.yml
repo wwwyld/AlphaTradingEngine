@@ -1,0 +1,67 @@
+name: Publish G39 replay to GitHub Pages
+
+on:
+  push:
+    branches:
+      - research/g39-swing-structure-grid
+    paths:
+      - ".github/workflows/g39-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: g39-pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+
+      - name: Download the verified G39 three-year backtest artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/g39-artifact
+          gh run download 51280966581 --repo "${GITHUB_REPOSITORY}" --name g39-run-artifacts --dir /tmp/g39-artifact
+          test -s /tmp/g39-artifact/reports/G39_15m.csv
+          test -s /tmp/g39-artifact/reports/G39_swing_grid_schedule.csv
+          test -s /tmp/g39-artifact/reports/G39_g9_shorts_swing_structure_dynamic_grid_trades.csv
+          test -s /tmp/g39-artifact/reports/G39_trade_minutes.csv
+
+      - name: Assemble static replay site
+        run: |
+          set -euo pipefail
+          mkdir -p public/g39
+          cp /tmp/g39-artifact/reports/G39_replay.html public/g39/index.html
+          cp /tmp/g39-artifact/reports/G39_15m.csv public/g39/
+          cp /tmp/g39-artifact/reports/G39_swing_grid_schedule.csv public/g39/
+          cp /tmp/g39-artifact/reports/G39_g9_shorts_swing_structure_dynamic_grid_trades.csv public/g39/
+          cp /tmp/g39-artifact/reports/G39_trade_minutes.csv public/g39/
+          cat > public/index.html <<'EOF'
+          <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AlphaTradingEngine Research</title><body style="font:16px system-ui;max-width:760px;margin:48px auto;padding:0 20px"><h1>AlphaTradingEngine 研究回放</h1><p><a href="./g39/">打开 G39 动态支撑—压力网格三年 K 线回放</a></p></body></html>
+          EOF
+          du -ah public/g39
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
