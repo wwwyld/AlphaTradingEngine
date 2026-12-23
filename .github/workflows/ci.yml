@@ -1,5 +1,9 @@
 name: C++ CI
 
+concurrency:
+  group: alpha-trading-engine-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
