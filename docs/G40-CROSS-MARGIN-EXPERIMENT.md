@@ -143,3 +143,42 @@ Source: [Binance public-data issue #483](https://github.com/binance/binance-publ
 The 36-month G40 workflow is being executed against the committed local trade, mark-price, funding, and dated margin-tier inputs. Results are accepted only when the workflow completes and the report artifacts are inspected.
 
 The gap-manifest CSV header parser strips the CR from Windows-style CRLF rows before comparing the schema.
+
+
+## First complete three-year result (2023-12-01 to 2026-11-30 UTC)
+
+The first full run completed against 1,578,240 aligned trade/mark minutes, 105,216 M15 warm-up bars, local funding events, and four dated BTCUSDT margin schedules. The two unavailable official mark-price minutes remain explicitly flagged; neither was interpolated. No open position crossed either unavailable minute.
+
+Full-equity 5x baseline:
+- Initial wallet: 10,000 USDT; final wallet: 257.714609 USDT; net return: -97.422854%.
+- Maximum intraminute equity drawdown: 99.023607%; liquidations: 0; bankrupt: false.
+- G9 short signals/orders: 1,481; accepted entries/closed trades: 295; rejected orders: 1,186.
+- Wins: 94/295 (31.8644%). Exit reasons: 182 stop losses (all losing), 90 take profits (all winning), 23 trend-regime handoffs (4 winning).
+- Stop-loss net PnL: -24,126.14 USDT; take-profit net PnL: +14,646.65 USDT; regime-handoff net PnL: -262.79 USDT.
+- Fees: 1,859.03 USDT; positive short funding received: 358.47 USDT.
+- Median stop-risk estimate: 6.19% of pre-entry wallet; 90th percentile: 14.42%; worst trade: 44.68%.
+- 2024 alone ended down 88.89% from its opening equity. Its 86 trades produced -7,649.73 USDT realized net PnL.
+
+A separate optional stop-risk cap was added without changing the default full-equity 5x baseline. The cap limits planned stop-distance loss to a fraction of pre-entry wallet; leverage remains a hard ceiling of 5x, so capped trades may use less than 5x. Full 36-month reruns completed for all three caps:
+
+| Stop-risk cap | Final wallet | Net return | Max drawdown |
+|---|---:|---:|---:|
+| 0.5% | 9,891.19 USDT | -1.0881% | 11.2204% |
+| 1.0% | 9,612.57 USDT | -3.8743% | 21.3104% |
+| 2.0% | 8,562.23 USDT | -14.3777% | 37.8742% |
+| Uncapped full-equity 5x | 257.71 USDT | -97.4229% | 99.0236% |
+
+The 0.5% cap annual returns were 2023 -1.19%, 2024 -3.09%, 2025 +1.20%, and 2026 +2.07%. The signal sequence and trade count stayed the same across the risk-cap runs (295 trades), so the improvement is exposure control, not a signal improvement. All risk-cap variants still lost money over the complete window. The strategy is therefore not accepted as profitable.
+
+Interpretation:
+1. Full-equity 5x is rejected: it nearly exhausts the wallet without any liquidation event, because ordinary stop losses can consume a very large fraction of equity.
+2. Risk sizing reduces the damage substantially, but even 0.5% planned stop risk does not make the strategy profitable over the full window.
+3. 2024 Q1/Q2 and 2026 Q3 deserve the next signal-level investigation. The next research task is to attribute those losses to breakout failure, regime handoff, stop distance, holding time, and post-stop continuation before changing G9 rules.
+4. The risk cap is a pre-fee stop-distance budget. Realized net loss can exceed it because of entry/exit fees, slippage, and gaps; it is not a guaranteed maximum loss.
+
+Artifacts from the completed workflow:
+- Full replay bundle: GitHub Actions artifact `g40-cross-margin-36-months`.
+- Compact risk sensitivity bundle: GitHub Actions artifact `g40-stop-risk-sensitivity-36-months`.
+- Run: https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51341399141
+
+Both the regular build/test job and the dedicated G40 build/backtest job passed. The baseline and all three risk-cap runs completed successfully.
