@@ -118,3 +118,12 @@
 - Tests 2025 and 2026 forward-year probability calibration with chronological 30-day event-start purging.
 - Compares continuous distance, fixed distance bands, and training-fold spline distance models.
 - Main result: forward-year ranking remains strong, but mean risk is overpredicted and calibration differs sharply by distance band; spline shape helps in 2025 but does not transport cleanly into 2026.
+
+
+## Round 17 — Forward calibration transfer
+
+- Report: [2026-12-24 forward calibration transfer test 17](./2026-12-24-forward-calibration-transfer-test-17.md)
+- Reproduction script: [forward_calibration17.py](../../../tools/research/forward_calibration17.py)
+- Generates prior-year quarterly forward/OOF daily-hazard predictions with 30-day event-start purging, then tests intercept-only and Platt calibration on the next calendar year.
+- Uses whole-event cluster bootstrap for changes in Brier and LogLoss.
+- Main result: Platt calibration improves LogLoss in both test years but Brier improvement does not transfer consistently; global calibration still fails to correct distance-conditional errors.
