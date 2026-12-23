@@ -50,3 +50,5 @@
 - 可复现脚本：[`rebuild_first_passage.py`](../../../tools/research/rebuild_first_passage.py)，从1m OHLC重建事件与首次触碰时间。
 
 - [日线→周线递归试验](./2026-12-24-daily-weekly-recursion-pilot.md)：42日冷却后仅17个独立挑战事件，样本不足以建立可靠预测模型。
+
+- [H1/H2事件对账与首次触碰实算](./2026-12-24-h1-h2-reconciliation-first-passage-results.md)：复现314/320候选差异、shift(2)/shift(3)事件队列差异，并报告102个H2事件的首次触碰与24h landmark结果。
