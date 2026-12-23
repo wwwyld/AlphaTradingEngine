@@ -136,3 +136,8 @@ A dedicated GitHub Actions job is available for the full run. It is triggered by
 Binance's public-data issue tracker records the two missing 1m mark-price rows at 10:02 and 10:03 UTC. The report states that the corresponding monthly/daily archives and public REST queries return no rows, and that the official downloader cannot recover them. The G40 implementation therefore does not invent prices. If G9 has a short position open during either minute, the full cross-margin backtest must stop and report that it cannot prove liquidation safety for the requested three-year window. If the account is flat for both minutes, the backtest can continue, with the gaps visible in the provenance manifest.
 
 Source: [Binance public-data issue #483](https://github.com/binance/binance-public-data/issues/483).
+
+
+## Execution run
+
+The 36-month G40 workflow is being executed against the committed local trade, mark-price, funding, and dated margin-tier inputs. Results are accepted only when the workflow completes and the report artifacts are inspected.
