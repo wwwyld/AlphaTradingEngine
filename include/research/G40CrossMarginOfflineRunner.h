@@ -18,7 +18,8 @@ class G40CrossMarginOfflineRunner {
 public:
     static int run(std::int64_t startMs, std::int64_t requestedEndMs,
                    const std::string& cacheDirectory,
-                   const std::string& reportDirectory = "reports/g40") {
+                   const std::string& reportDirectory = "reports/g40",
+                   double maxStopRiskFraction = 0.0) {
         const auto path = [&](const char* name) {
             return (std::filesystem::path(cacheDirectory) / name).string();
         };
@@ -76,6 +77,7 @@ public:
             return fail("funding events empty or unordered", 4);
 
         G40CrossMarginConfig config;
+        config.maxStopRiskFraction = maxStopRiskFraction;
         if (!loadBrackets(path("BTCUSDT_margin_brackets.csv"), config, error)) {
             std::cerr << "[G40 BLOCKED] " << error << '\n'
                       << "Required CSV header: notional_floor,notional_cap,maintenance_margin_rate,maintenance_amount,liquidation_fee_rate\n"
