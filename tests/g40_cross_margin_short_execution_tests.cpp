@@ -93,8 +93,8 @@ int main() {
     G40CrossMarginConfig datedConfig = cfg;
     datedConfig.brackets.clear();
     datedConfig.tierSchedules = {
-        {60000, 0.0, cfg.brackets},
-        {120000, 0.001, laterTiers}
+        {60000, 0.0, false, cfg.brackets},
+        {120000, 0.001, true, laterTiers}
     };
     const auto dated = engine.run(
         datedTrades, datedMarks, {order}, regimes, {}, datedConfig);
