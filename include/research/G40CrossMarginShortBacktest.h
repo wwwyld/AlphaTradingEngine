@@ -78,8 +78,11 @@ public:
         std::vector<BacktestSignal> shorts = g9BreakoutSignals;
         for (std::size_t i = 0; i < shorts.size(); ++i) {
             const auto& signal = shorts[i];
+            const bool isPreWindowWarmupSignal =
+                m15.candles[i].closeTimeMs < tradeBars.candles.front().openTimeMs;
             if (!signal.valid || signal.side != TradeSide::Short ||
-                regimes15[i] != market::Regime::Downtrend) {
+                regimes15[i] != market::Regime::Downtrend ||
+                isPreWindowWarmupSignal) {
                 shorts[i] = BacktestSignal{};
                 continue;
             }
