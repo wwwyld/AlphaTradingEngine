@@ -274,3 +274,12 @@
 - Rebuilds 15m/1h/4h/1d states from OHLC using distance from EMA50 normalized by Wilder ATR14; tests ±0.5 ATR and ±1.0 ATR neutral bands.
 - Main result: wider bands increase neutral-state share from about 17% to 34%. Forward-year memory models often improve full-year LogLoss, but phase-offset non-overlap checks are inconsistent; only the ±1 ATR 2026 counts/sequence summaries improve 5/6 phases.
 - Interpretation: ATR-normalized position is a candidate state representation, not a validated universal state machine. Next test should map threshold response and stability before adding more memory features.
+
+
+## 2026-12-24 — Round 35: behavioral finance and synthetic cost-cohort research design
+
+- Report: [Behavioral cost-cohort research design and identifiability audit](./2026-12-24-behavioral-cost-cohort-research-design-test-35.md)
+- Scope: research design only; no new empirical metrics are claimed and no strategy code is changed.
+- Main finding: OHLC bars cannot reveal actual holder identities, account cost bases, taker direction, liquidations, or crowd sentiment. A bar-equal-weight hypothetical entry cohort can be constructed as a price-path exposure proxy, but it is not actual position distribution and must never be labelled as such.
+- Proposed first hypothesis: test whether price reactions differ near dense regions of this synthetic cost cohort, after controlling for distance, volatility, trend state, event age, and overlap. If it does not add stable out-of-time value over simple baselines, stop this proxy route.
+- Attention-feedback research requires timestamp-aligned external data: taker buy/sell volume, open interest, funding, liquidations, order-book depth, and social/search attention. Price-only data cannot identify the attention → participation → order-flow feedback loop.
