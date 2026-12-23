@@ -197,3 +197,11 @@
 - Reproduction script: [round25_h2_forward_validation.py](../../../tools/research/round25_h2_forward_validation.py)
 - Result: 93 H2 events, 54 positive. Initial boundary distance alone achieved event-level forward AUC 0.873 on 2025 (31 test events) and 0.751 on 2026 (26 test events). Direction/regime/ATR did not show stable incremental value; predicted probabilities remained overconfident.
 - Interpretation: candidate risk-ranking signal only, not a calibrated probability or trading signal. Small test samples, overlapping event windows, and event-level dependence remain material limitations.
+
+
+## 2026-12-24 — Round 26: recursive state-transition test
+
+- Report: [Cross-timeframe recursive state transition test](2026-12-24-recursive-state-transition-test-26.md)
+- Script: [recursive_state_transition26.py](../../../tools/research/recursive_state_transition26.py)
+- Main finding: 15m→1h shows a short-horizon conditional transition difference under both EMA20/50 and EMA10/30 definitions. 1h→4h evidence is weaker. 4h→1d is parameter-sensitive and reverses under EMA10/30. No universal scale-invariant propagation rule is established.
+- Method: parent state is sampled only from a parent candle completed strictly before the child signal; stable child-state controls are thinned by 7-day blocks and compared within year/direction/parent-pre-state strata. This is predictive association, not causal inference or a trading signal.
