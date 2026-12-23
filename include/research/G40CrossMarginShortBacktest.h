@@ -81,7 +81,6 @@ public:
         auto result = run(tradeBars, markBars, m15, generated.regimes,
                           generated.trendSignals, funding, config,
                           unavailableMarkOpenTimes);
-        result.macroGateRejectedSignals = out.macroGateRejectedSignals;
         return result;
     }
 
