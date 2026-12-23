@@ -1,6 +1,7 @@
 name: Round 41 Binance archive sample download
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - research/recursive-market-structure
