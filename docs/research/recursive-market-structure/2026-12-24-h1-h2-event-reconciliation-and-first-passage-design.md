@@ -127,3 +127,18 @@ H2的C>D>A>B最终标签有一个重要缺陷：如果先出现局部收回，�
 - Immortal Time Bias in Observational Studies of Time-to-Event Outcomes： https://pmc.ncbi.nlm.nih.gov/articles/PMC6053873/
 - On the Need for Landmark Analysis or Time Dependent Covariates： https://pmc.ncbi.nlm.nih.gov/articles/PMC10175158/
 
+
+
+## 复算后状态更新（2026-12-24，原始artifact已恢复）
+
+此前“当前运行环境缺少原始CSV”的阻塞已经解除。已从GitHub Actions artifact `g40-baseline`（ID `17666118759`）恢复原始1m CSV，并完成H1/H2事件逐条对账。完整结果见：
+`2026-12-24-first-passage-reconstruction-results.md`。
+
+复算结论：
+- 原始候选320；有完整未来42根bar的候选314；42-bar冷却后保留103个事件，训练70、2026测试33。这与H1的314/103一致。
+- H2额外应用42根历史预热，得到102个事件（69/33）；其事件清单与重建结果完全一致。H1独有2023-12-07 08:00与2023-12-15 12:00，H2独有2023-12-13 12:00，其余101条相同。
+- 事件在日历日D发生时，若父级边界定义为最近已完成日线D-1之前的5根日线，则应取D-2至D-6，即shift(2)。H2旧manifest的102个标签却与shift(3)完全吻合；shift(2)有3条标签不同。旧H2边界口径因此标记为非规范版本。
+- 规范复算采用H1定义的shift(2)、有效特征窗口、完整42-bar前瞻窗口和42-bar冷却，形成103条首次触碰事件。
+- 24h landmark：排除9个首24h已发生父级突破的事件后，剩94条；首24h曾收回组后续父级突破14/66=21.2%，未收回组13/28=46.4%。季度块bootstrap风险差95%区间约-43.0至-8.2个百分点。此为条件关联，不是因果结论。
+
+复现脚本：`tools/research/rebuild_first_passage.py`。
