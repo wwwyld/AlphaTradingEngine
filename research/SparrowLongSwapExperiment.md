@@ -36,6 +36,7 @@ G29 implements the official EMA/Heikin-Ashi conditions, `exit_profit_only`, the 
 - Position sizing uses the real 10% stoploss distance and is then capped by the shared 1% risk budget.
 - Strategy exit events are evaluated at the next executable 1m open and are ignored unless estimated net profit after fees/slippage/funding is positive.
 - ROI and stoploss exits remain active regardless of `exit_profit_only`.
+- ROI trigger prices are solved against net profit after entry/exit taker fees, execution slippage and funding settled to the trigger bar, rather than treating a raw +5% price move as +5% net ROI.
 
 ## Execution-model limitation
 The official Strategy001 source configures limit entry and exit orders. G29 currently uses the already-established perpetual-market adaptation: market fills at the next executable 1m open with taker fees and configured slippage. The exact original limit price, time-in-force, expiry and non-guaranteed fill rules have not been established. Therefore G29 is a full-signal/ROI/stoploss port with an explicit market execution adaptation, not an exact reproduction of Freqtrade's limit-order fill model.
