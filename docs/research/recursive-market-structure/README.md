@@ -321,3 +321,11 @@
 - 2026: momentum/drawdown improves LogLoss 0.559962→0.537653 (6/6 non-overlap phases); momentum+volatility reaches 0.535940. Cost-cohort-only reaches 0.556954 but improves only 2/6 phases.
 - 2025 is weaker and more phase-sensitive: momentum/drawdown improves 4/6 phases; cost-cohort-only improves 5/6, but its average phase gain is small.
 - Interpretation: current evidence points mainly to price momentum/drawdown and volatility context, not an independently validated psychological cost-cohort effect. Do not label OHLC-derived proxies as measured investor psychology. Next step is an external behavioral-data availability/schema audit.
+
+
+## 2026-12-24 — Round 40: external behavioral-data availability audit
+
+- Report: [External behavioral and market-participation data audit](./2026-12-24-external-behavioral-data-availability-audit-test-40.md)
+- Finds a practical route beyond OHLC proxies: Binance USD-M Futures klines (volume, trade count, taker-buy volume), daily metrics archives (OI, long/short positioning and taker buy/sell ratio), and funding-rate history.
+- Important limits: the OI REST history endpoint exposes only the latest month; daily metrics archives require raw-file timestamp/schema validation; USD-M liquidation history and historical order-book depth are not established; Google Trends API alpha requires access approval; Fear & Greed is a third-party composite index with attribution requirements.
+- This is a documentation/source-availability audit only. No full historical dataset was downloaded or certified in this round. Next step: download a small BTCUSDT sample of metrics, klines and funding files; verify hashes, schema, coverage, timestamp semantics, duplicates and missing intervals before any model use.
