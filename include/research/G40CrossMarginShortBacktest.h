@@ -110,6 +110,7 @@ public:
             return out;
         }
 
+        out.unavailableMarkPriceMinutes = unavailableMarkOpenTimes.size();
         G40CrossMarginShortExecution execution;
         out.execution = execution.run(
             tradeBars, markBars, adapted.orders, adapted.regimes, funding, config,
