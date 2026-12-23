@@ -251,3 +251,23 @@ Yearly returns for the weekly-gated 2% variant were +24.08% in 2024, +33.29% in 
 A retrospective accepted-trade filter (not a full execution result) showed that requiring both 4-week and 12-week weekly momentum to be negative would retain 116 of the 295 baseline accepted trades, versus 139 for the 12-week-only gate. The approximate 0.5% and 2% risk-cap compounding estimates improved modestly, and the 2026Q3 accepted-trade subset fell from 6 to 1. This is only a screening observation: skipped entries can free the portfolio for later signals, so the accepted-trade ledger cannot replace a full engine replay.
 
 The next full ablation uses the same G9 signals and execution rules, with both completed weekly horizons required to be bearish. It will compare full-equity 5x and 0.5%, 1%, and 2% planned stop-risk caps. Both weekly horizons are computed only from completed UTC weekly candles; unavailable 12-week history fails closed.
+
+
+## Joint weekly 4w + 12w full-engine result
+
+The C++ replay completed all four cases over the same 36-month window. The gate reproduced the expected signal filtering:
+- Raw eligible G9 short signals: 1,481.
+- Passed both negative weekly horizons: 623.
+- Rejected: 858 (54 unavailable 12-week history; 804 with at least one non-negative required momentum).
+- Adapter orders: 623; accepted/closed trades: 121.
+
+| Configuration | Final wallet | 36m return | Max drawdown | Mean actual gross leverage | Max leverage |
+|---|---:|---:|---:|---:|---:|
+| Joint gate, uncapped full 5x | 8,603.15 | -13.9685% | 83.1935% | 5.000x | 5.000x |
+| Joint gate, 0.5% stop-risk cap | 11,692.01 | +16.9201% | 3.8409% | 0.423x | 1.684x |
+| Joint gate, 1% stop-risk cap | 13,556.83 | +35.5683% | 7.6182% | 0.847x | 3.370x |
+| Joint gate, 2% stop-risk cap | 17,614.58 | +76.1458% | 14.9629% | 1.657x | 5.000x |
+
+The joint 4w+12w gate outperformed the 12w-only gate at each risk cap in this sample. The 2% version produced +14.99% in 2024, +39.39% in 2025, and +9.90% in 2026. Its total +76.15% is about 1.59% compounded monthly, not 10% monthly. It had 121 trades, 48 winners (39.67%); 69 stop losses, 47 take profits, and 5 regime handoffs. All stop-loss trades lost money; all take-profit trades won.
+
+This remains an in-sample research result. The joint gate was proposed after inspecting the same 2024-2026 failures, so it must not be treated as independent out-of-sample proof. Most importantly, even the joint gate with uncapped full-equity 5x still lost 13.97% and suffered 83.19% max drawdown. The positive risk-capped variants are not full 5x: 2% cap averaged only 1.657x actual gross leverage, although some entries reached the 5x ceiling. The full-equity 5x requirement remains rejected.
