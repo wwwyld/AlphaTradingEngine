@@ -238,3 +238,12 @@
 - Tests 1–6 completed 4h state lags, sparse lag combinations, and ordered joint-history categories under the same 2025/2026 forward-year splits as Rounds 27–29.
 - Main result: 2–3 prior bars improve 2025 forward LogLoss most consistently; 2026 continues to benefit through six lags. In 24h-spaced phase checks, lag-2 improves all six 2025 phases and five of six 2026 phases; lag-6 is unstable in 2025 but improves five of six 2026 phases.
 - Interpretation: useful memory depth appears regime/year-dependent; no fixed minimal sufficient state has been established. This is future-state classification, not a price-direction or trading-edge result.
+
+
+## 2026-12-24 — Round 31: compressed 4h path state
+
+- Report: [4h state compression test](./2026-12-24-state-compression-test-31.md)
+- Reproduction script: [state_compression31.py](../../../tools/research/state_compression31.py)
+- Compares full six-bar 4h lag history with low-dimensional summaries: bull/bear/neutral counts, transition count, current run length, and combinations.
+- Main result: in 2026, six-bar state counts outperform the full ordered lag representation (LogLoss 0.556632 vs 0.560632) and improve all six 24h-spaced phase samples. In 2025, counts add almost nothing (0.646851 vs 0.647953 baseline), while ordered history performs better (0.639192).
+- Transition count and run length alone do not provide stable incremental value. Interpretation: state composition can be a useful compression in some periods, while order still matters in others. No universal minimal sufficient state is established.
