@@ -339,3 +339,11 @@
 - Public archive quality warnings were recorded: issue #484 reports missing/duplicate BTCUSDT metrics timestamps in 2023–2025; issue #558 reports historical metrics files being republished in Dec 2026; issue #509 raises unresolved historical metrics timestamp/unit/provenance questions; issue #371 says historical L2 archives are no longer provided and USD-M bookTicker history ends 2024-03-30.
 - Added a local ZIP audit utility to capture SHA256, schema, row counts, timestamp parse failures, duplicates and interval gaps without silently shifting, deduplicating or filling source data.
 - Next gate: run the utility against downloaded official sample ZIPs in an internet-enabled environment, preserve original files and checksums, then decide whether the metrics timestamp semantics are safe for causal/as-of alignment.
+
+
+### Round 41 addendum — critical Metrics timestamp regime changes
+
+- Public issue #491 reports USD-M metrics `create_time` changed from end-of-period to start-of-period on 2026-06-25, then a later comment reports a switch back to end-of-period from 2026-11-16. The latter regime cannot be identified from daily first/last labels alone.
+- The same issue reports duplicate midnight labels across adjacent files with different values and isolated off-grid timestamps. These are contributor findings, not a formal Binance compatibility specification.
+- Round-41 audit script was corrected: FundingRate is treated as a monthly, header-bearing archive; metrics/funding native headers are preserved. Metrics are never shifted or deduplicated automatically.
+- Required before modeling: file-level provenance + SHA256, separate validation of snapshot fields vs 5m flow fields, and content cross-check against same-window kline taker-buy/taker-sell ratios. No single global timestamp offset may be applied.
