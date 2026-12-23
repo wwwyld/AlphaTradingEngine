@@ -69,7 +69,7 @@ for filename in TRADES:
             if t.get("sleeve") != "trend": continue
             entry=int(t["entry_time_ms"]); side=t["side"]
             # Only candles whose close is strictly before entry can define regime.
-            fi=__import__("bisect").bisect_left(fts,entry)-1
+            fi=__import__("bisect").bisect_right(fts,entry-4*3600000)-1
             if fi<18 or features[fi] is None: continue
             regime,ret24,ret72,range24,eff,exp=features[fi]
             oi=__import__("bisect").bisect_right(ots,entry)
