@@ -38,8 +38,15 @@ struct G40CrossMarginTrade {
     std::size_t entryBar = 0;
     std::size_t exitBar = 0;
     double quantity = 0.0;
+    double targetNotional = 0.0;
+    double approvedNotional = 0.0;
     double entryPrice = 0.0;
     double exitPrice = 0.0;
+    double stopPrice = 0.0;
+    double stopRiskUsdt = 0.0;
+    double entrySlippageUsdt = 0.0;
+    double exitSlippageUsdt = 0.0;
+    double totalSlippageUsdt = 0.0;
     double initialMargin = 0.0;
     double actualGrossLeverage = 0.0;
     double liquidationPriceAtEntry = 0.0;
@@ -257,6 +264,10 @@ public:
             const double exit = rawPrice * (1.0 + slip);
             const double notional = position.trade.quantity * exit;
             const double exitFee = notional * config.takerFeeRate;
+            position.trade.exitSlippageUsdt =
+                position.trade.quantity * (exit - rawPrice);
+            position.trade.totalSlippageUsdt =
+                position.trade.entrySlippageUsdt + position.trade.exitSlippageUsdt;
             const double liqFee = liquidated
                 ? notional * liquidationFeeRateAt(
                     tradeBars.candles[bar].openTimeMs) : 0.0;
@@ -360,8 +371,14 @@ public:
                     position.trade.orderId = o.orderId;
                     position.trade.entryBar = bar;
                     position.trade.quantity = sized.quantity;
+                    position.trade.targetNotional = sized.targetNotional;
+                    position.trade.approvedNotional = sized.approvedNotional;
                     position.trade.entryPrice = fill;
                     position.trade.stopPrice = o.stopPrice;
+                    position.trade.stopRiskUsdt =
+                        sized.quantity * std::max(0.0, o.stopPrice - fill);
+                    position.trade.entrySlippageUsdt =
+                        sized.quantity * (raw - fill);
                     position.trade.targetPrice = o.targetPrice;
                     position.trade.initialMargin = sized.initialMargin;
                     position.trade.actualGrossLeverage = sized.actualLeverage;
