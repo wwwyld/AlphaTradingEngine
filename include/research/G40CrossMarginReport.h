@@ -99,7 +99,7 @@ public:
         // so an open position crossing a month boundary is not omitted.
         for (std::size_t i = 0; i < result.execution.minutes.size(); ++i) {
             const auto& m = result.execution.minutes[i];
-            if (m.timestampMs != bars.candles[i].openTimeMs) {
+            if (m.timestampMs != bars.candles[i].closeTimeMs) {
                 setError(error, "g40_minute_report_timeline_mismatch");
                 return false;
             }
