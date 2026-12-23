@@ -9,6 +9,7 @@ backtest itself remains fully offline and consumes only the generated cache.
 import csv
 import datetime
 import glob
+import hashlib
 import io
 import json
 import os
@@ -58,11 +59,22 @@ def fetch_gap(start_ms, end_ms):
             if os.path.isfile(local_archive):
                 with open(local_archive, "rb") as source:
                     archive_bytes = source.read()
+                checksum_path = local_archive + ".CHECKSUM"
+                with open(checksum_path, "r", encoding="utf-8") as source:
+                    expected_sha256 = source.read().split()[0]
             else:
                 request = urllib.request.Request(
                     url, headers={"User-Agent": "AlphaTradingEngine-G40/1.0"})
                 with urllib.request.urlopen(request, timeout=30) as response:
                     archive_bytes = response.read()
+                checksum_request = urllib.request.Request(
+                    url + ".CHECKSUM",
+                    headers={"User-Agent": "AlphaTradingEngine-G40/1.0"})
+                with urllib.request.urlopen(checksum_request, timeout=30) as response:
+                    expected_sha256 = response.read().decode("utf-8").split()[0]
+            actual_sha256 = hashlib.sha256(archive_bytes).hexdigest()
+            if actual_sha256.lower() != expected_sha256.lower():
+                raise ValueError(f"daily archive SHA256 mismatch for {day}")
             with zipfile.ZipFile(io.BytesIO(archive_bytes)) as z:
                 names = [n for n in z.namelist() if n.endswith(".csv")]
                 if len(names) != 1:
