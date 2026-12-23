@@ -34,6 +34,8 @@ struct G40CrossMarginTrade {
     double initialMargin = 0.0;
     double actualGrossLeverage = 0.0;
     double liquidationPriceAtEntry = 0.0;
+    double stopPrice = 0.0;
+    double targetPrice = 0.0;
     double grossPnl = 0.0;
     double entryFee = 0.0;
     double exitFee = 0.0;
@@ -201,11 +203,12 @@ public:
                 const auto& f = funding[fundingCursor++];
                 if (hasPosition && f.timestampMs >=
                     tradeBars.candles[position.trade.entryBar].openTimeMs) {
-                    const double payment = position.trade.quantity *
+                    // Positive funding is paid by longs and received by shorts.
+                    const double payment = -position.trade.quantity *
                         f.markPrice * f.fundingRate;
-                    wallet -= payment;
-                    position.funding -= payment;
-                    out.totalFunding -= payment;
+                    wallet += payment;
+                    position.funding += payment;
+                    out.totalFunding += payment;
                 }
             }
 
@@ -273,6 +276,8 @@ public:
                     position.trade.entryBar = bar;
                     position.trade.quantity = sized.quantity;
                     position.trade.entryPrice = fill;
+                    position.trade.stopPrice = o.stopPrice;
+                    position.trade.targetPrice = o.targetPrice;
                     position.trade.initialMargin = sized.initialMargin;
                     position.trade.actualGrossLeverage = sized.actualLeverage;
                     position.trade.entryFee = sized.entryFee;
@@ -301,16 +306,15 @@ public:
                 } else {
                     // Stop and target are attached to the original G9 order.
                     // The active order values are retained separately below.
-                    const auto& source = orders[orderCursor - 1];
-                    const bool stopHit = trade.open >= source.stopPrice ||
-                                         trade.high >= source.stopPrice;
-                    const bool targetHit = source.targetPrice > 0.0 &&
-                        (trade.open <= source.targetPrice ||
-                         trade.low <= source.targetPrice);
+                    const bool stopHit = trade.open >= position.trade.stopPrice ||
+                                         trade.high >= position.trade.stopPrice;
+                    const bool targetHit = position.trade.targetPrice > 0.0 &&
+                        (trade.open <= position.trade.targetPrice ||
+                         trade.low <= position.trade.targetPrice);
                     if (stopHit || targetHit) {
                         const double rawExit = stopHit
-                            ? std::max(trade.open, source.stopPrice)
-                            : std::min(trade.open, source.targetPrice);
+                            ? std::max(trade.open, position.trade.stopPrice)
+                            : std::min(trade.open, position.trade.targetPrice);
                         if (!closeAt(bar, rawExit,
                             stopHit ? "stop_loss" : "take_profit", false))
                             return fail("g40_wallet_depleted_on_trade_exit");
