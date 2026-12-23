@@ -109,3 +109,12 @@
 - Tests whether the distance gradient is stable across event-start calendar years and separately in H2/control cohorts.
 - Uses fixed percentage-distance bands and whole-event cluster bootstrap intervals.
 - Main result: distance ranking persists in 2024–2026 and both cohorts, but absolute risk levels change substantially by year; do not use the pooled rate as a stationary probability.
+
+
+## Round 16 — Forward-year calibration and nonlinear distance response
+
+- Report: [2026-12-24 forward-year risk calibration test 16](./2026-12-24-forward-year-risk-calibration-test-16.md)
+- Scripts: [temporal_calibration16.py](../../../tools/research/temporal_calibration16.py) and [temporal_calibration16_models.py](../../../tools/research/temporal_calibration16_models.py)
+- Tests 2025 and 2026 forward-year probability calibration with chronological 30-day event-start purging.
+- Compares continuous distance, fixed distance bands, and training-fold spline distance models.
+- Main result: forward-year ranking remains strong, but mean risk is overpredicted and calibration differs sharply by distance band; spline shape helps in 2025 but does not transport cleanly into 2026.
