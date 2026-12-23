@@ -209,3 +209,22 @@ Because the 36-month execution cache starts on 2023-12-01, the first 12 weeks do
 
 
 Retrospective signal-count cross-check from the full 1m replay bars: 1,481 eligible G9 short signals split into 733 with negative 12-week momentum, 694 with non-negative momentum, and 54 with unavailable 12-week history. The C++ run must reproduce these counts before its PnL comparison is accepted.
+
+
+## Weekly 12-week macro gate: first full result
+
+The C++ implementation reproduced the retrospective signal counts exactly:
+- Raw eligible G9 short signals: 1,481.
+- Passed negative 12-week weekly momentum: 733.
+- Rejected because weekly momentum was non-negative: 694.
+- Rejected because 12-week weekly history was unavailable: 54.
+- Adapter orders after the gate: 733; accepted/closed trades: 150.
+
+Results:
+- Full-equity 5x plus weekly gate: final wallet 4,658.80 USDT (-53.4120%), max drawdown 86.9625%, 150 trades, 38.0% win rate, no liquidations. The macro gate alone does not make full-equity 5x acceptable.
+- Weekly gate plus 0.5% planned stop-risk cap (5x remains only a ceiling): final wallet 11,529.16 USDT (+15.2916%), max drawdown 6.0389%, 150 trades, 38.0% win rate, no liquidations.
+- Against the 0.5% risk-capped baseline without the weekly gate (-1.0881%, max drawdown 11.2204%), this combined variant improves total return by about 16.38 percentage points and cuts max drawdown by about 5.18 percentage points.
+
+The positive result is exploratory, not accepted as proof of a robust edge. The 54 unavailable-history rejections include the first 12-week warm-up, so early 2023-12 through 2024Q1 opportunities are skipped by design. The 0.5% variant's +15.29% is only about 0.40% compounded per month over 36 months, far below the stated 10% monthly aspiration. It is not the requested full-equity 5x configuration: most entries use less than 5x because the stop-risk budget binds.
+
+The current run also exposes a key limitation: the weekly gate does not protect the full-5x version from large stop losses. The next step is a small, predeclared 0.5%/1%/2% risk sensitivity under the same fixed weekly gate, followed by a walk-forward check. No live trading is authorized by these research results.
