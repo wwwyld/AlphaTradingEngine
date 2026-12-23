@@ -189,3 +189,10 @@ add_test(NAME sparrow_long_strategy_tests COMMAND sparrow_long_strategy_tests)
 add_executable(cross_margin_account_model_tests tests/cross_margin_account_model_tests.cpp)
 target_include_directories(cross_margin_account_model_tests PRIVATE include)
 add_test(NAME cross_margin_account_model_tests COMMAND cross_margin_account_model_tests)
+
+add_executable(g40_cross_margin_short_execution_tests
+  tests/g40_cross_margin_short_execution_tests.cpp
+)
+target_include_directories(g40_cross_margin_short_execution_tests PRIVATE include)
+add_test(NAME g40_cross_margin_short_execution_tests
+  COMMAND g40_cross_margin_short_execution_tests)
