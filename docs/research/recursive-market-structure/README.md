@@ -127,3 +127,18 @@
 - Generates prior-year quarterly forward/OOF daily-hazard predictions with 30-day event-start purging, then tests intercept-only and Platt calibration on the next calendar year.
 - Uses whole-event cluster bootstrap for changes in Brier and LogLoss.
 - Main result: Platt calibration improves LogLoss in both test years but Brier improvement does not transfer consistently; global calibration still fails to correct distance-conditional errors.
+
+
+## Round 18 — Distance-conditional probability calibration
+
+- Report: [distance-conditional calibration test 18](./2026-12-24-distance-conditional-calibration-test-18.md)
+- Reproduction: [distance_calibration18.py](../../../tools/research/distance_calibration18.py)
+- Learns distance-band residual logit shifts from prior-year quarterly forward/OOF predictions and shrinks them toward a global intercept.
+- Whole-event bootstrap indicates LogLoss improvement in both forward years; Brier improvement is less certain in 2026.
+
+## Round 19 — Calibration bin and shrinkage sensitivity
+
+- Report: [calibration bin sensitivity test 19](./2026-12-24-calibration-bin-sensitivity-test-19.md)
+- Reproduction: [calibration_sensitivity19.py](../../../tools/research/calibration_sensitivity19.py)
+- Compares 2-, 3-, and 5-band distance corrections with k=10/20/40 shrinkage.
+- Main result: coarse distance-conditional calibration improves forward-year LogLoss without relying on five bins; no single binning or k is universally best, and 2026 Brier intervals still include zero.
