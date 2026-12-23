@@ -155,7 +155,7 @@ public:
             return 6;
         }
         result.syntheticMarkPriceMinutes = syntheticMarkPriceMinutes;
-        if (!G40CrossMarginReport::write(reportDirectory, trade, result, &error)) {
+        if (!G40CrossMarginReport::write(reportDirectory, trade, mark, result, &error)) {
             std::cerr << "[G40 FAIL] report export: " << error << '\n';
             return 7;
         }
