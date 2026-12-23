@@ -31,8 +31,8 @@ struct CrossMarginEntrySizing {
 };
 
 // Target notional is equity * requested leverage. Entry commission is reserved
-// before filling, so the actual executable leverage can be marginally below
-// the target instead of assuming fees are paid from nonexistent free balance.
+// before filling; actualLeverage is measured against post-fee account equity,
+// so the account can still achieve the requested leverage without overdrawing.
 inline CrossMarginEntrySizing sizeCrossMarginEntry(
     double walletBalance, double referencePrice, double targetLeverage,
     double takerFeeRate) {
