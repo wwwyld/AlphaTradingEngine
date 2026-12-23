@@ -236,13 +236,13 @@ int main(int argc, char** argv)
         } else if (arg.rfind("--g40-risk-fraction=", 0) == 0) {
             if (!parseDoubleArg(arg.substr(20), g40StopRiskFraction) ||
                 g40StopRiskFraction < 0.0 || g40StopRiskFraction > 1.0) {
-                std::cerr << "invalid --g40-risk-fraction value (expected 0..1)\\n";
+                std::cerr << "invalid --g40-risk-fraction value (expected 0..1)\n";
                 return 2;
             }
         } else if (arg.rfind("--g40-report-dir=", 0) == 0) {
             g40ReportDirectory = arg.substr(17);
             if (g40ReportDirectory.empty()) {
-                std::cerr << "empty --g40-report-dir value\\n";
+                std::cerr << "empty --g40-report-dir value\n";
                 return 2;
             }
         } else if (arg.rfind("--start-ms=", 0) == 0) {
