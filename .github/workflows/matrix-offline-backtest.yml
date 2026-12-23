@@ -57,6 +57,7 @@ jobs:
             --cache-dir="$CACHE_DIR" 2>&1 | tee reports/btcusdt-matrix-offline-backtest.txt
 
           # Fail closed unless this run actually produced the five PR #26 groups.
+          # G37 freezes G35 signals and grid; only taker fees/slippage are 1.5x.
           for group in \
             G8_matrix_pullback_only \
             G9_matrix_breakout_only \
@@ -87,7 +88,6 @@ jobs:
             G34_strategy001_reject_4h_range_entries \
             G35_g9_breakout_short_only_original_grid \
             G36_strategy001_reject_4h_range_and_up_impulse \
-            # G37 freezes G35 signals and grid; only taker fees/slippage are 1.5x. \
             G37_g35_short_only_cost_stress_1p5x; do
             grep -q "^${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
             test -s "$CACHE_DIR/${group}_trades.csv"
