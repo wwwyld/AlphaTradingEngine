@@ -45,9 +45,7 @@ public:
         const market::KlineSeries& h1,
         const market::KlineSeries& h4,
         const std::vector<FundingEvent>& fundingEvents,
-        SharedRegimeGridPortfolioBacktestConfig config = {},
-        const std::vector<SharedPortfolioEntryOrder>& additionalOrders = {},
-        const std::vector<SharedPortfolioStrategyExitEvent>& strategyExits = {}) const {
+        SharedRegimeGridPortfolioBacktestConfig config = {}) const {
         SharedRegimeGridPortfolioBacktestResult failed;
         auto strategyConfig = config.strategy;
         strategyConfig.signalsOnly = true;
@@ -117,7 +115,9 @@ public:
         const std::vector<market::Regime>& regimes15,
         const std::vector<BacktestSignal>& trendSignals,
         const std::vector<FundingEvent>& fundingEvents,
-        SharedRegimeGridPortfolioBacktestConfig config = {}) const {
+        SharedRegimeGridPortfolioBacktestConfig config = {},
+        const std::vector<SharedPortfolioEntryOrder>& additionalOrders = {},
+        const std::vector<SharedPortfolioStrategyExitEvent>& strategyExits = {}) const {
         SharedRegimeGridPortfolioBacktestResult out;
         const auto fail = [&](const char* message) {
             out.valid = false;
