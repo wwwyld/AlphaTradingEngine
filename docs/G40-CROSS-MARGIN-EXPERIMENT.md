@@ -19,7 +19,7 @@
 
 The repository contains 36 monthly BTCUSDT mark-price 1m archives from 2023-12 through 2026-11. The canonical three-year test window is therefore 2023-12-01 through 2026-11-30 UTC. Ordinary trade-price 1m archives extend farther into December 2026, but mark-price archives currently stop at November; those extra trade-price days must not be appended to a mark-price-based liquidation test.
 
-The mark-price preparation script first checks daily archives and alternate Binance API hosts. If a minute is absent from all sources, it carries the previous mark close forward only when that value exactly matches the next available mark open; otherwise it fails closed. Every synthetic minute is listed in a separate repair manifest and counted in the G40 summary. This is a transparent no-change fill, not an unmarked claim of raw source data. It produces the native KlineCsvCache format, and the backtest asserts exact timestamp alignment between trade and mark-price series.
+The mark-price preparation script checks official daily archives and the public API. Binance's public-data repository documents that BTCUSDT mark-price 1m candles at 2024-08-12 10:02–10:03 UTC are absent from monthly archives, available daily archives and the REST endpoint. These are real source gaps, not safe carry-forward intervals. The cache uses a non-price placeholder only to preserve the minute timeline and writes each gap to `BTCUSDT_markPrice_1m_gaps.csv`. The G40 engine refuses to open or hold a position during a gap; it may proceed only if the account is flat throughout every unavailable minute. No interpolation is treated as market data.
 
 ## Cross-margin accounting
 
@@ -116,16 +116,23 @@ The runner preserves M15/H1/H4 warmup history, but executes only the requested 1
 - `G40_summary.txt`
 - `G40_daily_equity.csv`
 - `G40_price_bars_1m.csv` (trade and mark OHLC aligned minute by minute)
-- `G40_mark_price_gap_repairs.csv`
+- `G40_mark_price_gaps.csv`
 - `G40_trades.csv`
 - `G40_margin_minutes.csv`
 - `G40_monthly_breakdown.csv`
 - `G40_quarterly_breakdown.csv`
 - `G40_yearly_breakdown.csv`
 
-The report includes daily marked equity, synchronized trade/mark OHLC bars for replay, minute-level margin state, yearly/quarterly/monthly performance tables, and stop-risk/slippage fields in the trade ledger. The browser K-line replay publisher remains follow-up work.
+The report includes daily marked equity, synchronized trade/mark OHLC bars for replay (with unavailable mark candles explicitly blank), minute-level margin state, yearly/quarterly/monthly performance tables, and stop-risk/slippage fields in the trade ledger. The browser K-line replay publisher remains follow-up work.
 
 
 The mark-price preparation step also checks for isolated gaps inside Binance monthly archives. A gap of up to 1,000 missing minutes is repaired from Binance's public Futures mark-price kline endpoint, with every returned timestamp and OHLC row validated. The historical backtest remains offline; only cache preparation requires network access for such repairs. Large gaps or incomplete API responses still fail closed.
 
 A dedicated GitHub Actions job is available for the full run. It is triggered by a push commit message containing `[run-g40-cross-margin]`; it materializes the local trade/funding caches, prepares the mark-price cache, requires the explicit margin-tier CSV, builds the engine, runs the requested 36-month window, and uploads the reports. It will not run a partial or tier-guessed backtest.
+
+
+### Known source gap: BTCUSDT mark price, 2024-08-12
+
+Binance's public-data issue tracker records the two missing 1m mark-price rows at 10:02 and 10:03 UTC. The report states that the corresponding monthly/daily archives and public REST queries return no rows, and that the official downloader cannot recover them. The G40 implementation therefore does not invent prices. If G9 has a short position open during either minute, the full cross-margin backtest must stop and report that it cannot prove liquidation safety for the requested three-year window. If the account is flat for both minutes, the backtest can continue, with the gaps visible in the provenance manifest.
+
+Source: [Binance public-data issue #483](https://github.com/binance/binance-public-data/issues/483).
