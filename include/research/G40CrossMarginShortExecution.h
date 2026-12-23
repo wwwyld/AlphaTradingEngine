@@ -106,7 +106,7 @@ public:
         G40CrossMarginResult out;
         out.initialWalletBalance = config.initialWalletBalance;
         out.finalWalletBalance = config.initialWalletBalance;
-        const auto fail = [&](const char* why) {
+        const auto fail = [&](const std::string& why) {
             out.valid = false; out.error = why; return out;
         };
         const std::size_t n = tradeBars.candles.size();
@@ -340,7 +340,8 @@ public:
             }
 
             if (hasPosition && !markAvailableThisBar)
-                return fail("g40_missing_mark_price_while_position_open");
+                return fail("g40_missing_mark_price_while_position_open_at_" +
+                            std::to_string(trade.openTimeMs));
 
             if (hasPosition && !config.tierSchedules.empty()) {
                 for (std::size_t i = position.marginScheduleIndex + 1;
@@ -438,7 +439,8 @@ public:
             }
 
             if (hasPosition && !markAvailableThisBar)
-                return fail("g40_entry_on_unavailable_mark_price_minute");
+                return fail("g40_entry_on_unavailable_mark_price_minute_at_" +
+                            std::to_string(trade.openTimeMs));
             if (hasPosition) {
                 // Mark-price liquidation always has priority over traded-price
                 // stop/target checks when both are touched in the same 1m bar.
