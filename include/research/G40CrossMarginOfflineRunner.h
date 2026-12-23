@@ -152,6 +152,13 @@ public:
             try { unavailableMarkOpenTimes.push_back(std::stoll(fields[0])); }
             catch (...) { return fail("invalid mark-price gap timestamp", 5); }
         }
+        unavailableMarkOpenTimes.erase(
+            std::remove_if(unavailableMarkOpenTimes.begin(),
+                           unavailableMarkOpenTimes.end(),
+                [&](std::int64_t ts) {
+                    return ts < trade.candles.front().openTimeMs ||
+                           ts > trade.candles.back().openTimeMs;
+                }), unavailableMarkOpenTimes.end());
 
         G40CrossMarginShortBacktest backtest;
         auto result = backtest.runG9(
@@ -171,7 +178,7 @@ public:
             path("BTCUSDT_markPrice_1m_gaps.csv"),
             std::filesystem::path(reportDirectory) / "G40_mark_price_gaps.csv",
             std::filesystem::copy_options::overwrite_existing, copyError);
-        if (copyError) return fail("cannot copy G40 mark-price repair manifest", 7);
+        if (copyError) return fail("cannot copy G40 mark-price gap manifest", 7);
         std::cout << "[G40 COMPLETE] unavailable official mark-price minutes: "
                   << result.unavailableMarkPriceMinutes
                   << " | G9 short signals: " << result.sourceG9ShortSignals
