@@ -97,6 +97,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: btcusdt-trailing-threshold-2r-report
-          path: reports/*
+          path: |
+            reports/*
+            data/historical/binance_um/BTCUSDT/G9_matrix_breakout_only_trades.csv
+            data/historical/binance_um/BTCUSDT/G9_matrix_breakout_only_folds.csv
+            data/historical/binance_um/BTCUSDT/G28_sparrow_long_original_short_original_grid_trades.csv
+            data/historical/binance_um/BTCUSDT/G28_sparrow_long_original_short_original_grid_folds.csv
           if-no-files-found: warn
           retention-days: 30
