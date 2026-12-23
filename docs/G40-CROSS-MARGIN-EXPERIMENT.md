@@ -19,7 +19,7 @@
 
 The repository contains 36 monthly BTCUSDT mark-price 1m archives from 2023-12 through 2026-11. The canonical three-year test window is therefore 2023-12-01 through 2026-11-30 UTC. Ordinary trade-price 1m archives extend farther into December 2026, but mark-price archives currently stop at November; those extra trade-price days must not be appended to a mark-price-based liquidation test.
 
-The mark-price preparation script must fail closed on gaps and must produce the same native cache format as the existing KlineCsvCache reader. A full G40 run must assert exact timestamp alignment between trade and mark-price series.
+The mark-price preparation script repairs only bounded gaps from a validated daily archive or Binance public API response, and fails closed if exact minute coverage cannot be restored. It produces the native KlineCsvCache format. A full G40 run asserts exact timestamp alignment between trade and mark-price series.
 
 ## Cross-margin accounting
 
@@ -36,24 +36,19 @@ The new model intentionally requires an explicit bracket schedule. It has no sil
 
 ## 5x sizing and fees
 
-The sizing helper targets wallet equity × 5, then reserves the opening taker fee before approving quantity. With 10,000 USDT, 5x and a 0.05% opening fee, the maximum affordable notional is approximately 49,875.31 USDT (about 4.9875x wallet equity). The contract's initial-margin leverage remains 5x; account notional/equity is slightly below 5x because the opening fee is paid from the same wallet. Both values must be reported separately.
+The sizing helper targets wallet equity × 5, then reserves the opening taker fee before approving quantity. With 10,000 USDT, 5x and a 0.05% opening fee, the maximum affordable notional is approximately 49,875.31 USDT. The opening fee leaves approximately 9,975.06 USDT of account equity, so approved notional / post-fee equity remains exactly 5x. The report records target notional, approved notional and actual post-fee leverage separately.
 
 The old 1% stop-risk cap must not silently resize G40 back toward 1x. G40 reports stop risk as a diagnostic and applies the cross-margin/available-collateral gate instead. The stop-risk amount and the liquidation boundary are separate risk measures.
 
 ## Required acceptance output
 
 - Full three-year run with strict trade/mark timestamp alignment.
-- Trade ledger with requested and filled notional, quantity, actual account leverage, initial margin, stop risk, fees, slippage, funding, liquidation price and exit reason.
+- Trade ledger with target and approved notional, quantity, actual account leverage, initial margin, stop risk, entry/exit slippage, fees, funding, liquidation price and exit reason.
 - Count and timestamps of liquidations.
-- Daily equity and margin-balance path; annual, quarterly and monthly summaries.
+- Daily marked equity and minute-level margin-balance path; annual, quarterly and monthly summaries.
 - Comparison against the frozen 1x G39/G35 short baseline on the same dates and signals.
 - K-line replay with entry, stop, target, mark-price liquidation boundary and liquidation events.
 - No profitability claim until build, unit tests, data continuity, and the full run all pass.
-
-## Implementation status
-
-The independent branch currently contains the cross-margin math module, fee-aware 5x sizing, unit tests, and a strict mark-price cache preparation script. The existing shared execution loop has not yet been wired to the mark-price series or liquidation events, so this is not yet a runnable G40 backtest.
-
 
 ## G40 execution implementation status
 
@@ -107,7 +102,7 @@ The runner preserves M15/H1/H4 warmup history, but executes only the requested 1
 - `G40_quarterly_breakdown.csv`
 - `G40_yearly_breakdown.csv`
 
-The report includes the full minute-level margin state needed for a later browser K-line replay. Yearly and quarterly aggregation and the visual replay publisher remain follow-up work.
+The report includes daily marked equity, minute-level margin state, and yearly/quarterly/monthly performance tables. The browser K-line replay publisher remains follow-up work.
 
 
 The mark-price preparation step also checks for isolated gaps inside Binance monthly archives. A gap of up to 1,000 missing minutes is repaired from Binance's public Futures mark-price kline endpoint, with every returned timestamp and OHLC row validated. The historical backtest remains offline; only cache preparation requires network access for such repairs. Large gaps or incomplete API responses still fail closed.
