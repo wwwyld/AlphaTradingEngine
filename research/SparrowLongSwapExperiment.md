@@ -263,6 +263,7 @@ All figures below use the same 30 OOS folds, full local BTCUSDT 1m history, 1x g
 G35 removes only G9's 246 executed long trades. It retains the same 243 original breakout short trades and 619 grid trades. Its sleeve PnL is +990.90 USDT from shorts and -34.74 USDT from grid, for +956.16 USDT net. The 30-day folds are mixed (15 positive / 15 negative), but each calendar year is positive: +353.91 USDT in 2024, +501.14 in 2025, and +101.11 in 2026.
 
 G35 ends +2,629.75 USDT above G9, +1,788.18 above G29, and +1,590.69 above G34. This is the strongest tested portfolio result and the fairest control for evaluating the long sleeve: the short signal stream and grid remain unchanged while only longs are removed.
+G35's short trades by completed 4h regime were: down impulse 74 / +55.31 USDT / PF 1.014; range 63 / +334.02 / PF 1.110; transition 97 / +727.73 / PF 1.141; up impulse 9 / -126.16 / PF 0.774. The up-impulse sample is only nine trades, so it is a research lead rather than enough evidence to impose another filter.
 
 G36 removes both 4h range and up-impulse long entries. It lowers drawdown versus G29/G34, but remains negative (-7.13%, PF 0.872). Its trend long sleeve is -402.77 USDT, original short sleeve -292.79, and grid -17.40. The extra up-impulse gate therefore does not rescue the long sleeve or the portfolio.
 
