@@ -347,3 +347,13 @@
 - The same issue reports duplicate midnight labels across adjacent files with different values and isolated off-grid timestamps. These are contributor findings, not a formal Binance compatibility specification.
 - Round-41 audit script was corrected: FundingRate is treated as a monthly, header-bearing archive; metrics/funding native headers are preserved. Metrics are never shifted or deduplicated automatically.
 - Required before modeling: file-level provenance + SHA256, separate validation of snapshot fields vs 5m flow fields, and content cross-check against same-window kline taker-buy/taker-sell ratios. No single global timestamp offset may be applied.
+
+
+## 2026-12-24 — Round 42: remote Binance sample pipeline
+
+- Report: [Remote Binance sample pipeline test](./2026-12-24-remote-binance-sample-pipeline-test-42.md)
+- Workflow: [round41-binance-sample.yml](../../../.github/workflows/round41-binance-sample.yml)
+- Runner audit: [remote_binance_sample_audit41.py](../../../tools/research/remote_binance_sample_audit41.py)
+- Added a GitHub Actions workflow intended to fetch six Metrics + matching 5m Kline boundary dates around the reported 2026-06-25 and 2026-11-16 convention changes, plus one monthly FundingRate sample. It downloads official .CHECKSUM files, verifies ZIP hashes, audits schema/time continuity, and uploads an artifact rather than committing raw market data.
+- Workflow is registered as active, but no push run was returned for its commits and no artifact exists yet. Do not claim remote downloads or checksum validation succeeded.
+- Round 43 is gated on obtaining a real workflow run/artifact and inspecting the actual downloaded files.
