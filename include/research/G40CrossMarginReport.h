@@ -67,11 +67,11 @@ public:
                    << t.liquidationFee << ',' << t.funding << ',' << t.netPnl << ','
                    << t.exitReason << '\n';
         }
-        minute << "timestamp_ms,mark_price,wallet_balance,margin_balance,maintenance_margin,available_balance,margin_ratio,liquidation_price,in_position,liquidation_triggered\n";
+        minute << "timestamp_ms,mark_price,mark_price_available,wallet_balance,margin_balance,maintenance_margin,available_balance,margin_ratio,liquidation_price,in_position,liquidation_triggered\n";
         minute << std::setprecision(15);
-        priceBars << "timestamp_ms,trade_open,trade_high,trade_low,trade_close,mark_open,mark_high,mark_low,mark_close,equity,liquidation_price,in_position,liquidation_triggered\n";
+        priceBars << "timestamp_ms,trade_open,trade_high,trade_low,trade_close,mark_open,mark_high,mark_low,mark_close,mark_price_available,equity,liquidation_price,in_position,liquidation_triggered\n";
         priceBars << std::setprecision(15);
-        daily << "date,timestamp_ms,mark_price,wallet_balance,equity,maintenance_margin,available_balance,margin_ratio,liquidation_price,in_position\n";
+        daily << "date,timestamp_ms,mark_price,mark_price_available,wallet_balance,equity,maintenance_margin,available_balance,margin_ratio,liquidation_price,in_position\n";
         daily << std::setprecision(15);
         for (std::size_t i = 0; i < result.execution.minutes.size(); ++i) {
             const auto& m = result.execution.minutes[i];
@@ -83,17 +83,20 @@ public:
                 setError(error, "g40_price_bar_timeline_mismatch");
                 return false;
             }
-            minute << m.timestampMs << ',' << m.markPrice << ',' << m.walletBalance << ','
+            minute << m.timestampMs << ',' << m.markPrice << ',' << (m.markPriceAvailable ? 1 : 0) << ',' << m.walletBalance << ','
                    << m.marginBalance << ',' << m.maintenanceMargin << ','
                    << m.availableBalance << ',' << m.marginRatio << ','
                    << m.liquidationPrice << ',' << (m.inPosition ? 1 : 0) << ','
                    << (m.liquidationTriggered ? 1 : 0) << '\n';
             const double equity = m.inPosition ? m.marginBalance : m.walletBalance;
             priceBars << trade.openTimeMs << ',' << trade.open << ',' << trade.high << ','
-                      << trade.low << ',' << trade.close << ',' << mark.open << ','
-                      << mark.high << ',' << mark.low << ',' << mark.close << ','
-                      << equity << ',' << m.liquidationPrice << ','
-                      << (m.inPosition ? 1 : 0) << ','
+                      << trade.low << ',' << trade.close << ',';
+            if (m.markPriceAvailable)
+                priceBars << mark.open << ',' << mark.high << ',' << mark.low << ',' << mark.close;
+            else
+                priceBars << ",,,";
+            priceBars << ',' << (m.markPriceAvailable ? 1 : 0) << ',' << equity << ','
+                      << m.liquidationPrice << ',' << (m.inPosition ? 1 : 0) << ','
                       << (m.liquidationTriggered ? 1 : 0) << '\n';
         }
 
@@ -197,7 +200,8 @@ public:
             const auto& m = *item.second;
             const double equity = m.inPosition ? m.marginBalance : m.walletBalance;
             daily << item.first << ',' << m.timestampMs << ',' << m.markPrice << ','
-                  << m.walletBalance << ',' << equity << ',' << m.maintenanceMargin << ','
+                  << (m.markPriceAvailable ? 1 : 0) << ',' << m.walletBalance << ','
+                  << equity << ',' << m.maintenanceMargin << ','
                   << m.availableBalance << ',' << m.marginRatio << ','
                   << m.liquidationPrice << ',' << (m.inPosition ? 1 : 0) << '\n';
         }
@@ -227,7 +231,7 @@ public:
                 << "net_return_pct=" << (result.execution.finalWalletBalance /
                     result.execution.initialWalletBalance - 1.0) * 100.0 << '\n'
                 << "max_drawdown_pct=" << result.execution.maxDrawdown * 100.0 << '\n'
-                << "synthetic_mark_price_minutes=" << result.syntheticMarkPriceMinutes << '\n'
+                << "unavailable_official_mark_price_minutes=" << result.unavailableMarkPriceMinutes << '\n'
                 << "source_g9_short_signals=" << result.sourceG9ShortSignals << '\n'
                 << "adapter_short_orders=" << result.adapterShortOrders << '\n'
                 << "accepted_entries=" << result.execution.acceptedEntries << '\n'
