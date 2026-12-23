@@ -126,6 +126,6 @@ def main():
     print("entry_regime_summary="+OUT_SUMMARY)
     print("entry_regime_ledger="+OUT_TRADES)
     print("causality=only fully closed H1/H4 bars before entry timestamp")
-    print("labels=diagnostic thresholds; inspect raw features before strategy changes")
+    print("labels=diagnostic thresholds; inspect raw features before strategy changes; [run-matrix-backtest]")
 
 if __name__=="__main__": main()
