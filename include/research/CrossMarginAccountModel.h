@@ -49,7 +49,9 @@ inline CrossMarginEntrySizing sizeCrossMarginEntry(
     out.quantity = out.approvedNotional / referencePrice;
     out.initialMargin = out.approvedNotional / targetLeverage;
     out.entryFee = out.approvedNotional * takerFeeRate;
-    out.actualLeverage = out.approvedNotional / walletBalance;
+    const double postFeeEquity = walletBalance - out.entryFee;
+    out.actualLeverage = postFeeEquity > 0.0
+        ? out.approvedNotional / postFeeEquity : 0.0;
     out.valid = out.quantity > 0.0 &&
         out.initialMargin + out.entryFee <= walletBalance + 1e-8;
     return out;
