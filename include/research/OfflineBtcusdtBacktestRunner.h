@@ -812,7 +812,8 @@ public:
                 !writeGroup(tournament.strategy001Roi2Stop5) ||
                 !writeGroup(tournament.strategy001Roi3Stop10) ||
                 !writeGroup(tournament.strategy001Reject4hRange) ||
-                !writeGroup(tournament.breakoutShortOnly)) {
+                !writeGroup(tournament.breakoutShortOnly) ||
+                !writeGroup(tournament.strategy001RejectRangeAndUpImpulse)) {
                 std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
                 return 31;
             }
@@ -889,6 +890,7 @@ public:
             printGroup(tournament.strategy001Roi3Stop10);
             printGroup(tournament.strategy001Reject4hRange);
             printGroup(tournament.breakoutShortOnly);
+            printGroup(tournament.strategy001RejectRangeAndUpImpulse);
             double sparrowLongNet = 0.0, originalShortNet = 0.0, gridNet = 0.0;
             std::size_t sparrowLongTrades = 0, originalShortTrades = 0, gridTrades = 0;
             for (const auto& trade : tournament.sparrowLongSwap.tradeLedger) {
@@ -958,7 +960,8 @@ public:
                       << directory << "/G32_strategy001_roi2_stop5_trades.csv, "
                       << directory << "/G33_strategy001_roi3_stop10_trades.csv, "
                       << directory << "/G34_strategy001_reject_4h_range_entries_trades.csv, "
-                      << directory << "/G35_g9_breakout_short_only_original_grid_trades.csv\n";
+                      << directory << "/G35_g9_breakout_short_only_original_grid_trades.csv, "
+                      << directory << "/G36_strategy001_reject_4h_range_and_up_impulse_trades.csv\n";
             return 0;
         }
 
