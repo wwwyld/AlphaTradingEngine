@@ -238,18 +238,8 @@ public:
                         return fail("g40_wallet_depleted_on_regime_exit");
             }
 
-            if (hasPosition) {
-                const double stop = position.trade.entryPrice > 0.0
-                    ? (trade.open >= position.trade.entryPrice * 1.0000001
-                        ? position.trade.entryPrice * 1.0000001 : 0.0) : 0.0;
-                (void)stop;
-                // Liquidation was checked first using mark-price OHLC. Ordinary
-                // stop/target orders then execute on traded-price OHLC.
-                const double stopPrice = position.trade.liquidationPriceAtEntry > 0.0
-                    ? position.trade.liquidationPriceAtEntry : 0.0;
-                (void)stopPrice;
-            }
-
+            // Mark-price liquidation is evaluated before the traded-price
+            // stop/target path below.
             if (!hasPosition) {
                 while (orderCursor < orders.size() &&
                        orders[orderCursor].activationBar == bar) {
