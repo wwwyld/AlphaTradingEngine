@@ -47,4 +47,4 @@
 - [H2标签逻辑审计](./2026-12-24-h2-label-logic-audit.md)：说明局部收回与趋势恢复是嵌套门槛，旧的互斥最终标签不能替代首次触碰时间序列。
 
 - [首次触碰复算结果与H1/H2对账](./2026-12-24-first-passage-reconstruction-results.md)：恢复原始artifact后，统一103事件队列，发现H2旧标签存在一日父级边界偏移，并完成24h landmark分析。
-- 可复现脚本：[`rebuild_first_passage.py`](../../../../tools/research/rebuild_first_passage.py)，从1m OHLC重建事件与首次触碰时间。
+- 可复现脚本：[`rebuild_first_passage.py`](../../../tools/research/rebuild_first_passage.py)，从1m OHLC重建事件与首次触碰时间。
