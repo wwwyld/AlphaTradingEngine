@@ -199,6 +199,18 @@ int main() {
         !near(roiResult.trades.front().exitPrice, 105.0))
         return 12;
 
+    market::KlineSeries sameBarRoiBars{"BTCUSDT", "1m", {
+        {0, 59999, 100.0, 106.0, 99.0, 105.0, 1.0},
+        {60000, 119999, 105.0, 106.0, 104.0, 105.0, 1.0}
+    }};
+    const auto sameBarRoi = research::SharedTrendGridPortfolioExecution{}.run(
+        sameBarRoiBars, {roiOrder}, {{0, market::Regime::Uptrend}}, {}, cfg);
+    if (!sameBarRoi.valid || sameBarRoi.trades.size() != 1 ||
+        sameBarRoi.trades.front().exitReason != "roi_take_profit" ||
+        sameBarRoi.trades.front().exitBar != 0 ||
+        !near(sameBarRoi.trades.front().exitPrice, 105.0))
+        return 14;
+
     // Strategy001 exit signals are profit-only; a losing signal is ignored,
     // while a later profitable signal closes at its next executable 1m open.
     market::KlineSeries profitOnlyBars{"BTCUSDT", "1m", {
