@@ -50,7 +50,6 @@ struct G40CrossMarginTrade {
     double initialMargin = 0.0;
     double actualGrossLeverage = 0.0;
     double liquidationPriceAtEntry = 0.0;
-    double stopPrice = 0.0;
     double targetPrice = 0.0;
     double grossPnl = 0.0;
     double entryFee = 0.0;
