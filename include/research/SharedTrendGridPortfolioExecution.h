@@ -562,7 +562,17 @@ public:
                     const double roi = heldMinutes < 20 ? p.roi0
                         : (heldMinutes < 30 ? p.roi20
                            : (heldMinutes < 60 ? p.roi30 : p.roi60));
-                    activeTarget = p.entryPrice * (1.0 + roi);
+                    // Freqtrade ROI is net trade profit, not raw price move.
+                    // Solve for the raw trigger that still meets the ROI after
+                    // entry/exit fees, execution slippage and funding paid so far.
+                    const double netTargetPerUnit = p.entryPrice * (1.0 + roi) +
+                        p.entryFee / p.account.quantity -
+                        p.fundingPaid / p.account.quantity;
+                    const double executionFactor = (1.0 - slip) *
+                        (1.0 - config.takerFeeRate);
+                    if (!(executionFactor > 0.0) || !std::isfinite(netTargetPerUnit))
+                        return fail("invalid_roi_target_geometry");
+                    activeTarget = netTargetPerUnit / executionFactor;
                     roiTargetActive = true;
                 }
                 const bool targetHit = activeTarget > 0.0 && (isLong
@@ -733,7 +743,10 @@ public:
                                      : bar.high >= opened.emergencyStop);
                 const bool sameBarStop = sameBarOriginalStop || sameBarEmergencyStop;
                 const double sameBarRoiTarget = opened.roiScheduleEnabled
-                    ? opened.entryPrice * (1.0 + opened.roi0) : 0.0;
+                    ? (opened.entryPrice * (1.0 + opened.roi0) +
+                       opened.entryFee / opened.account.quantity) /
+                      ((1.0 - slip) * (1.0 - config.takerFeeRate))
+                    : 0.0;
                 const bool sameBarTarget = (opened.target > 0.0 && (direction > 0.0
                     ? bar.high >= opened.target : bar.low <= opened.target)) ||
                     (sameBarRoiTarget > 0.0 && direction > 0.0 &&
