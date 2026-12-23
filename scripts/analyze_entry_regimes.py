@@ -35,11 +35,11 @@ for i, bar in enumerate(four):
     if i < 18:
         features.append(None); continue
     start24=i-5; start72=i-17
-    c=bar[4]; c24=four[start24][1]; c72=four[start72][1]
+    c=bar[4]; c24=four[i-6][4]; c72=four[i-18][4]
     ret24=c/c24-1.0; ret72=c/c72-1.0
     window=four[i-5:i+1]
     hi=max(x[2] for x in window); lo=min(x[3] for x in window)
-    changes=[abs(four[j][4]/four[j-1][4]-1.0) for j in range(i-4,i+1)]
+    changes=[abs(four[j][4]/four[j-1][4]-1.0) for j in range(i-5,i+1)]
     path=sum(changes)
     efficiency=abs(ret24)/(path if path else 1e-12)
     range24=(hi-lo)/c
