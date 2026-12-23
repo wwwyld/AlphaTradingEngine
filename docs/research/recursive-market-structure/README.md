@@ -329,3 +329,13 @@
 - Finds a practical route beyond OHLC proxies: Binance USD-M Futures klines (volume, trade count, taker-buy volume), daily metrics archives (OI, long/short positioning and taker buy/sell ratio), and funding-rate history.
 - Important limits: the OI REST history endpoint exposes only the latest month; daily metrics archives require raw-file timestamp/schema validation; USD-M liquidation history and historical order-book depth are not established; Google Trends API alpha requires access approval; Fear & Greed is a third-party composite index with attribution requirements.
 - This is a documentation/source-availability audit only. No full historical dataset was downloaded or certified in this round. Next step: download a small BTCUSDT sample of metrics, klines and funding files; verify hashes, schema, coverage, timestamp semantics, duplicates and missing intervals before any model use.
+
+
+## 2026-12-24 — Round 41: Binance behavioral archive sample audit
+
+- Report: [Binance behavioral archive audit](./2026-12-24-binance-behavioral-archive-audit-test-41.md)
+- Reproduction: [binance_archive_sample_audit41.py](../../../tools/research/binance_archive_sample_audit41.py)
+- Attempted official BTCUSDT USD-M daily metrics, 5m klines and fundingRate sample ZIP access. The execution environment failed DNS resolution and the web reader cannot inspect ZIP binaries; therefore no download, checksum, file-size or row-count success is claimed.
+- Public archive quality warnings were recorded: issue #484 reports missing/duplicate BTCUSDT metrics timestamps in 2023–2025; issue #558 reports historical metrics files being republished in Dec 2026; issue #509 raises unresolved historical metrics timestamp/unit/provenance questions; issue #371 says historical L2 archives are no longer provided and USD-M bookTicker history ends 2024-03-30.
+- Added a local ZIP audit utility to capture SHA256, schema, row counts, timestamp parse failures, duplicates and interval gaps without silently shifting, deduplicating or filling source data.
+- Next gate: run the utility against downloaded official sample ZIPs in an internet-enabled environment, preserve original files and checksums, then decide whether the metrics timestamp semantics are safe for causal/as-of alignment.
