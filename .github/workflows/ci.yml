@@ -329,3 +329,61 @@ jobs:
           path: reports/g40/
           if-no-files-found: warn
           retention-days: 30
+
+  publish-g40-replay:
+    if: github.ref == 'refs/heads/research/g40-short-only-5x-cross' && needs.g40-cross-margin-backtest.result == 'success'
+    needs: [g40-cross-margin-backtest]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout G40 branch
+        uses: actions/checkout@v4
+      - name: Download baseline and risk-sensitivity reports
+        uses: actions/download-artifact@v4
+        with:
+          name: g40-cross-margin-36-months
+          path: /tmp/g40-baseline
+      - name: Download no-gate risk variants
+        uses: actions/download-artifact@v4
+        with:
+          name: g40-stop-risk-sensitivity-36-months
+          path: /tmp/g40-risk
+      - name: Download weekly 12-week gate variants
+        uses: actions/download-artifact@v4
+        with:
+          name: g40-weekly12-macro-gate-36-months
+          path: /tmp/g40-weekly12
+      - name: Download weekly 4-week plus 12-week gate variants
+        uses: actions/download-artifact@v4
+        with:
+          name: g40-weekly4-12-macro-gate-36-months
+          path: /tmp/g40-weekly4-12
+      - name: Build interactive multi-timeframe replay
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/build_g40_replay_site.py
+          python3 scripts/build_g40_replay_site.py \
+            --baseline=/tmp/g40-baseline \
+            --risk=/tmp/g40-risk \
+            --weekly12=/tmp/g40-weekly12 \
+            --weekly4-12=/tmp/g40-weekly4-12 \
+            --out=public
+          test -s public/g40/index.html
+          test -s public/g40/data/market_15m.csv
+          test -s public/g40/data/manifest.json
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload G40 replay site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - name: Deploy G40 replay site
+        id: deployment
+        uses: actions/deploy-pages@v4
