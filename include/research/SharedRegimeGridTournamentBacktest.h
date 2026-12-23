@@ -862,8 +862,8 @@ public:
         // freeze G35 signals/grid/position logic and increase both taker fees
         // and execution slippage by 50%.
         auto shortOnlyCostStress15x = executionConfig;
-        shortOnlyCostStress15x.takerFeeRate *= 1.5;
-        shortOnlyCostStress15x.slippageBps *= 1.5;
+        shortOnlyCostStress15x.execution.takerFeeRate *= 1.5;
+        shortOnlyCostStress15x.execution.slippageBps *= 1.5;
         out.breakoutShortOnlyCostStress15x = runGroup(
             "G37_g35_short_only_cost_stress_1p5x",
             minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos,
