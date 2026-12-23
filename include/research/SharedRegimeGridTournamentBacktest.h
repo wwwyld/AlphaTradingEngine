@@ -152,6 +152,7 @@ class SharedRegimeGridTournamentBacktest {
     static SharedRegimeGridTournamentGroup runGroup(
         const char* name,
         const market::KlineSeries& minuteOos,
+        const market::KlineSeries& minuteHistory,
         const market::KlineSeries& m15,
         const market::KlineSeries& h1,
         const std::vector<FundingEvent>& fundingOos,
@@ -175,7 +176,7 @@ class SharedRegimeGridTournamentBacktest {
 
         const auto replay = useSparrowLongSwap
             ? SharedRegimeGridPortfolioBacktest{}.runSparrowLongSwap(
-                minuteOos, m15, h1, generated.regimes, generated.trendSignals,
+                minuteOos, minuteHistory, m15, h1, generated.regimes, generated.trendSignals,
                 fundingOos, config)
             : SharedRegimeGridPortfolioBacktest{}.runPrepared(
                 minuteOos, m15, h1, generated.regimes, generated.trendSignals,
@@ -580,20 +581,19 @@ public:
         tunedExecutionConfig.bounds = selected.candidate.bounds;
         tunedExecutionConfig.grid = selected.candidate.grid;
 
-        out.g0 = runGroup("G0_no_matrix", minuteOos, m15Prefix, h1Prefix,
+        out.g0 = runGroup("G0_no_matrix", minuteOos, minuteBars, m15Prefix, h1Prefix,
             fundingOos, g0Signals, m15Prefix.candles, config.trainBars, config.testBars,
             folds, executionConfig);
-        out.g1 = runGroup("G1_matrix", minuteOos, m15Prefix, h1Prefix,
+        out.g1 = runGroup("G1_matrix", minuteOos, minuteBars, m15Prefix, h1Prefix,
             fundingOos, g1Signals, m15Prefix.candles, config.trainBars, config.testBars,
             folds, executionConfig);
-        out.g2 = runGroup("G2_matrix_plus_sentiment", minuteOos, m15Prefix, h1Prefix,
+        out.g2 = runGroup("G2_matrix_plus_sentiment", minuteOos, minuteBars, m15Prefix, h1Prefix,
             fundingOos, g2Signals, m15Prefix.candles, config.trainBars, config.testBars,
             folds, executionConfig);
-        out.matrixGridTuned = runGroup("G4_matrix_grid_tuned", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, g1Signals, m15Prefix.candles,
+        out.matrixGridTuned = runGroup("G4_matrix_grid_tuned", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, g1Signals, m15Prefix.candles,
             config.trainBars, config.testBars, folds, tunedExecutionConfig);
         out.sentimentGridTuned = runGroup("G5_matrix_sentiment_grid_tuned",
-            minuteOos, m15Prefix, h1Prefix, fundingOos, g2Signals,
+            minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, g2Signals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             tunedExecutionConfig);
 
@@ -607,39 +607,32 @@ public:
             if (g1Signals.regimes[i] == market::Regime::Downtrend)
                 noShortSignals.trendSignals[i] = BacktestSignal{};
         }
-        out.noLongEntries = runGroup("G6_matrix_no_longs", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, noLongSignals,
+        out.noLongEntries = runGroup("G6_matrix_no_longs", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, noLongSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig);
-        out.noShortEntries = runGroup("G7_matrix_no_shorts", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, noShortSignals,
+        out.noShortEntries = runGroup("G7_matrix_no_shorts", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, noShortSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig);
         // G8-G10 hold the matrix regime stream and allowEntry/risk gates constant,
         // but force one entry mode for every eligible trend-regime bar. Long and
         // short signals remain enabled in all three groups.
-        out.pullbackOnly = runGroup("G8_matrix_pullback_only", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, pullbackSignals,
+        out.pullbackOnly = runGroup("G8_matrix_pullback_only", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, pullbackSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig);
-        out.breakoutOnly = runGroup("G9_matrix_breakout_only", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+        out.breakoutOnly = runGroup("G9_matrix_breakout_only", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig);
-        out.combinedOnly = runGroup("G10_matrix_combined_only", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, combinedSignals,
+        out.combinedOnly = runGroup("G10_matrix_combined_only", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, combinedSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig);
         // G11/G12 keep both directions enabled but allow separate entry modes
         // for uptrend longs and downtrend shorts.
         out.longPullbackShortBreakout = runGroup(
-            "G11_long_pullback_short_breakout", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, longPullbackShortBreakoutSignals,
+            "G11_long_pullback_short_breakout", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, longPullbackShortBreakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig);
         out.longBreakoutShortPullback = runGroup(
-            "G12_long_breakout_short_pullback", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, longBreakoutShortPullbackSignals,
+            "G12_long_breakout_short_pullback", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, longBreakoutShortPullbackSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig);
 
@@ -648,50 +641,43 @@ public:
         auto breakoutDelayExecution = executionConfig;
         breakoutDelayExecution.execution.trendStopActivationDelayMinutes = 240;
         out.breakoutOnlyStopDelay4h = runGroup(
-            "G13_breakout_only_stop_delay_4h", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            "G13_breakout_only_stop_delay_4h", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             breakoutDelayExecution);
 
         auto breakoutDelayEmergency15R = breakoutDelayExecution;
         breakoutDelayEmergency15R.execution.trendStopDelayEmergencyRiskMultiple = 1.5;
         out.breakoutOnlyStopDelay4hEmergency15R = runGroup(
-            "G14_breakout_only_stop_delay_4h_emergency_15R", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            "G14_breakout_only_stop_delay_4h_emergency_15R", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             breakoutDelayEmergency15R);
 
         auto breakoutDelayEmergency20R = breakoutDelayExecution;
         breakoutDelayEmergency20R.execution.trendStopDelayEmergencyRiskMultiple = 2.0;
         out.breakoutOnlyStopDelay4hEmergency20R = runGroup(
-            "G15_breakout_only_stop_delay_4h_emergency_20R", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            "G15_breakout_only_stop_delay_4h_emergency_20R", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             breakoutDelayEmergency20R);
 
         out.breakoutRetestOnly = runGroup(
-            "G16_breakout_retest_only", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, breakoutRetestSignals,
+            "G16_breakout_retest_only", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutRetestSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig);
 
         auto breakoutRetestDelay = executionConfig;
         breakoutRetestDelay.execution.trendStopActivationDelayMinutes = 240;
         out.breakoutRetestOnlyStopDelay4h = runGroup(
-            "G17_breakout_retest_only_stop_delay_4h", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, breakoutRetestSignals,
+            "G17_breakout_retest_only_stop_delay_4h", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutRetestSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             breakoutRetestDelay);
 
         out.longBreakoutRetestShortBreakout = runGroup(
-            "G18_long_breakout_retest_short_breakout", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, longBreakoutRetestShortBreakoutSignals,
+            "G18_long_breakout_retest_short_breakout", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, longBreakoutRetestShortBreakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig);
 
         out.longBreakoutShortBreakoutRetest = runGroup(
-            "G19_long_breakout_short_breakout_retest", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, longBreakoutShortBreakoutRetestSignals,
+            "G19_long_breakout_short_breakout_retest", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, longBreakoutShortBreakoutRetestSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig);
 
@@ -699,8 +685,7 @@ public:
         breakoutTrail05.execution.trendTrailingActivationR = 1.0;
         breakoutTrail05.execution.trendTrailingDistanceR = 0.5;
         out.breakoutOnlyTrail1RLock05R = runGroup(
-            "G20_breakout_only_trail_1R_lock_05R", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            "G20_breakout_only_trail_1R_lock_05R", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             breakoutTrail05);
 
@@ -708,8 +693,7 @@ public:
         breakoutTrail075.execution.trendTrailingActivationR = 1.0;
         breakoutTrail075.execution.trendTrailingDistanceR = 0.75;
         out.breakoutOnlyTrail1RLock075R = runGroup(
-            "G21_breakout_only_trail_1R_lock_075R", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            "G21_breakout_only_trail_1R_lock_075R", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             breakoutTrail075);
 
@@ -717,8 +701,7 @@ public:
         longTrail1R.execution.trendTrailingLongActivationR = 1.0;
         longTrail1R.execution.trendTrailingLongDistanceR = 0.5;
         out.breakoutLongTrail1RLock05R = runGroup(
-            "G22_breakout_long_trail_1R_lock_05R", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            "G22_breakout_long_trail_1R_lock_05R", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             longTrail1R);
 
@@ -726,8 +709,7 @@ public:
         shortTrail1R.execution.trendTrailingShortActivationR = 1.0;
         shortTrail1R.execution.trendTrailingShortDistanceR = 0.5;
         out.breakoutShortTrail1RLock05R = runGroup(
-            "G23_breakout_short_trail_1R_lock_05R", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            "G23_breakout_short_trail_1R_lock_05R", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             shortTrail1R);
 
@@ -735,8 +717,7 @@ public:
         longTrail2R.execution.trendTrailingLongActivationR = 2.0;
         longTrail2R.execution.trendTrailingLongDistanceR = 1.0;
         out.breakoutLongTrail2RLock1R = runGroup(
-            "G24_breakout_long_trail_2R_lock_1R", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            "G24_breakout_long_trail_2R_lock_1R", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             longTrail2R);
 
@@ -744,8 +725,7 @@ public:
         shortTrail2R.execution.trendTrailingShortActivationR = 2.0;
         shortTrail2R.execution.trendTrailingShortDistanceR = 1.0;
         out.breakoutShortTrail2RLock1R = runGroup(
-            "G25_breakout_short_trail_2R_lock_1R", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            "G25_breakout_short_trail_2R_lock_1R", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             shortTrail2R);
 
@@ -755,8 +735,7 @@ public:
         bothTrail2R.execution.trendTrailingShortActivationR = 2.0;
         bothTrail2R.execution.trendTrailingShortDistanceR = 1.0;
         out.breakoutBothTrail2RLock1R = runGroup(
-            "G26_breakout_both_trail_2R_lock_1R", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            "G26_breakout_both_trail_2R_lock_1R", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             bothTrail2R);
 
@@ -766,16 +745,14 @@ public:
         bothTrail3R.execution.trendTrailingShortActivationR = 3.0;
         bothTrail3R.execution.trendTrailingShortDistanceR = 1.5;
         out.breakoutBothTrail3RLock15R = runGroup(
-            "G27_breakout_both_trail_3R_lock_15R", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            "G27_breakout_both_trail_3R_lock_15R", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             bothTrail3R);
 
         // Only the long engine changes here. Original short signals, grid
         // schedule, shared capital, costs, funding and OOS folds stay fixed.
         out.sparrowLongSwap = runGroup(
-            "G28_sparrow_long_original_short_original_grid", minuteOos,
-            m15Prefix, h1Prefix, fundingOos, g1Signals,
+            "G28_sparrow_long_original_short_original_grid", minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, g1Signals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig, true);
 
