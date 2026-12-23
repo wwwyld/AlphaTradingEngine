@@ -109,7 +109,9 @@ private:
 class Strategy001LongStrategy {
 public:
     std::vector<SparrowLongEvent> generate(
-        const market::KlineSeries& m5, bool rejectFourHourRangeEntries = false) const {
+        const market::KlineSeries& m5,
+        bool rejectFourHourRangeEntries = false,
+        bool rejectFourHourUpImpulseEntries = false) const {
         std::vector<SparrowLongEvent> events;
         if (!m5.isValid() || m5.interval != "5m") return events;
         const auto fourHourRegimes = calculateFourHourRegimes(m5);
@@ -140,7 +142,11 @@ public:
             const bool isRejectedRange = rejectFourHourRangeEntries &&
                 i < fourHourRegimes.size() &&
                 fourHourRegimes[i] == FourHourRegime::Range;
-            if (entryCross && greenAboveEma20 && !isRejectedRange) {
+            const bool isRejectedUpImpulse = rejectFourHourUpImpulseEntries &&
+                i < fourHourRegimes.size() &&
+                fourHourRegimes[i] == FourHourRegime::UpImpulse;
+            if (entryCross && greenAboveEma20 &&
+                !isRejectedRange && !isRejectedUpImpulse) {
                 events.push_back({SparrowLongEventType::EnterLong, i,
                     bar.closeTimeMs, bar.close, ema20[i], ema50[i], ema100[i]});
             }
