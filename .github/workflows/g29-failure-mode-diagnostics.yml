@@ -1,0 +1,53 @@
+name: G29 failure-mode diagnostics
+
+on:
+  push:
+    branches:
+      - research/sparrow-long-swap
+    paths:
+      - "scripts/analyze_strategy001_failure_modes.py"
+      - ".github/workflows/g29-failure-mode-diagnostics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout experiment branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build full local 1m cache from committed Binance archives
+        run: |
+          python3 scripts/prepare_btcusdt_history.py
+          test -s data/historical/binance_um/BTCUSDT/BTCUSDT_1m.csv
+
+      - name: Analyze Strategy001 stop paths and shared-slot opportunity cost
+        run: |
+          mkdir -p reports
+          test -s reports/G9_matrix_breakout_only_trades.csv
+          test -s data/historical/binance_um/BTCUSDT/G29_strategy001_full_rules_original_short_original_grid_trades.csv
+          python3 scripts/analyze_strategy001_failure_modes.py
+          test -s reports/g29_stop_loss_path_diagnostics.csv
+          test -s reports/g29_missing_g9_short_entries.csv
+          test -s reports/g29_missing_g9_grid_entries.csv
+          test -s reports/g29_failure_mode_summary.md
+
+      - name: Upload forensic diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: g29-failure-mode-diagnostics
+          path: |
+            reports/g29_stop_loss_path_diagnostics.csv
+            reports/g29_missing_g9_short_entries.csv
+            reports/g29_missing_g9_grid_entries.csv
+            reports/g29_failure_mode_summary.md
+          if-no-files-found: error
+          retention-days: 30
