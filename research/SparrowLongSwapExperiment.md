@@ -93,18 +93,21 @@ Because G29's long side has a high win rate but negative PF, the next experiment
 | G30 | 2% | 10% | **9,583.38** | **-4.17%** | **16.06%** | **0.915** | 60.80% | **15/30** |
 | G31 | 1% | 5% | 8,495.24 | -15.05% | 26.95% | 0.879 | 58.61% | 12/30 |
 | G32 | 2% | 5% | 8,763.10 | -12.37% | 25.14% | 0.898 | 48.34% | 12/30 |
+| G33 | 3% | 10% | 9,630.56 | -3.69% | 17.54% | **0.924** | 47.15% | 15/30 |
 
 Sleeve net PnL:
 - G30: Strategy001 long -432.09 USDT; original shorts +16.78; grid -1.30.
+- G33: Strategy001 long -476.25 USDT; original shorts +113.22; grid -6.42.
 - G31: Strategy001 long -1,259.26; original shorts -238.65; grid -6.86.
 - G32: Strategy001 long -1,157.34; original shorts -69.80; grid -9.76.
 
 The evidence so far:
 - Raising the terminal ROI from 1% to 2% with a 10% stoploss materially improves the portfolio and reduces drawdown, but G30 still loses money and PF remains below 1.
 - Tightening the stoploss to 5% is harmful in both tested ROI settings. It increases long stoploss counts and worsens net return.
-- G30 is the best of these four configurations so far, not a profitable strategy. Its short/grid trade counts are still suppressed by long-position occupancy.
-- The next bounded follow-up is G33: ROI 5%/4%/3%/3%, stoploss 10%, to test whether a 3% terminal ROI can close the remaining expectancy gap. This is another diagnostic comparison, not a claim of optimization.
-G33's implementation and artifact checks are wired into the full three-year workflow; CI/backtest verification is pending.
+- G30 is the best drawdown configuration, while G33 has the best net return/PF of the tested set. Both still lose money; G33's max drawdown is 1.48 percentage points worse than G30.
+- G33 improves final equity by only 47.18 USDT versus G30, with 15/30 positive folds. Its yearly OOS net PnL is +168.98 USDT in 2024, -1,030.97 in 2025, and +492.55 in 2026. The aggregate improvement is not stable across years.
+- G33 long trades remain negative (-476.25 USDT); its overall improvement comes partly from a different short/grid opportunity mix. It is not accepted as profitable.
+- Repeatedly tuning these same three years would increase data-snooping risk. Further parameter search should stop here until a genuinely untouched validation period or a new structural hypothesis is available.
 
 
 ## Execution-model limitation
