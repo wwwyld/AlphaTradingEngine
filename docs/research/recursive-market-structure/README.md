@@ -161,3 +161,12 @@
 - No new numeric transfer result is claimed until the exact generated Round-09 panel is rerun through the audit. The result is therefore a methodological correction, not a new market statistic.
 
 - Provenance correction: the raw G40 artifact was re-downloaded and inspected; it does not contain the generated Round-09 `control_sample09_panel.csv`. The exact control sampling script is also absent from the branch. Round-21 is therefore a code/estimand audit only; it does not claim a numeric re-run. A fresh control draw must be labelled a new replication, not an exact reproduction.
+
+
+## Round 22 — temporal leakage audit of cohort calibration transfer
+
+- Report: [2026-12-24 calibration transfer temporal leakage audit 22](./2026-12-24-calibration-transfer-temporal-leakage-audit-test-22.md)
+- Corrected implementation: [cohort_transfer22.py](../../../tools/research/cohort_transfer22.py)
+- Finding: Round-20 quarter-wise OOF calibration predictions were chronologically generated, but the concatenated calibration rows were not filtered for full 30-day label maturity before the following test-year boundary. Late prior-year events could therefore contribute labels observed during the test year.
+- Correction: require `event_start + 30 days < test_start - 30 days` before fitting calibration offsets; retain the base-model 30-day event-start purge; emit an explicit timestamp audit; default whole-event paired bootstrap to 2,000 repetitions.
+- Evidence status: Round-20 transfer metrics are exploratory only until rerun. No new numeric result is claimed because the exact Round-09 daily panel is not yet recovered. A fresh panel must be labelled a new replication.
