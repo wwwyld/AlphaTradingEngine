@@ -1,0 +1,131 @@
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <vector>
+
+namespace research {
+
+// Binance USD-M maintenance-margin tiers are piecewise linear:
+// maintenance = notional * rate - cumulative amount.
+// Tiers must be sourced/versioned by the caller; there is intentionally no
+// fabricated default bracket in this model.
+struct CrossMarginBracket {
+    double notionalFloor = 0.0;
+    double notionalCap = 0.0; // exclusive; zero means unbounded
+    double maintenanceMarginRate = 0.0;
+    double maintenanceAmount = 0.0;
+};
+
+struct CrossMarginPosition {
+    double quantity = 0.0;
+    double entryPrice = 0.0;
+    double markPrice = 0.0;
+    double leverage = 5.0;
+    bool isShort = true;
+};
+
+struct CrossMarginAccount {
+    // Wallet balance after realized PnL, fees and settled funding.
+    double walletBalance = 0.0;
+    std::vector<CrossMarginPosition> positions;
+};
+
+struct CrossMarginSnapshot {
+    bool valid = false;
+    double walletBalance = 0.0;
+    double unrealizedPnl = 0.0;
+    double marginBalance = 0.0;
+    double grossNotional = 0.0;
+    double initialMargin = 0.0;
+    double maintenanceMargin = 0.0;
+    double availableBalance = 0.0;
+    double marginRatio = 0.0;
+    double liquidationPrice = 0.0; // one-position short only; zero otherwise
+    bool liquidationTriggered = false;
+};
+
+inline bool validCrossMarginBrackets(const std::vector<CrossMarginBracket>& brackets) {
+    if (brackets.empty()) return false;
+    double expectedFloor = 0.0;
+    for (std::size_t i = 0; i < brackets.size(); ++i) {
+        const auto& b = brackets[i];
+        if (!std::isfinite(b.notionalFloor) || !std::isfinite(b.notionalCap) ||
+            !std::isfinite(b.maintenanceMarginRate) ||
+            !std::isfinite(b.maintenanceAmount) ||
+            b.notionalFloor != expectedFloor || b.notionalFloor < 0.0 ||
+            b.maintenanceMarginRate <= 0.0 || b.maintenanceMarginRate >= 1.0 ||
+            b.maintenanceAmount < 0.0 ||
+            (b.notionalCap > 0.0 && b.notionalCap <= b.notionalFloor) ||
+            (i + 1 < brackets.size() && b.notionalCap <= 0.0) ||
+            (i + 1 < brackets.size() &&
+             std::abs(b.notionalCap - brackets[i + 1].notionalFloor) > 1e-8))
+            return false;
+        expectedFloor = b.notionalCap;
+    }
+    return brackets.back().notionalCap == 0.0;
+}
+
+inline const CrossMarginBracket* crossMarginBracketFor(
+    const std::vector<CrossMarginBracket>& brackets, double notional) {
+    if (!validCrossMarginBrackets(brackets) ||
+        !std::isfinite(notional) || notional < 0.0) return nullptr;
+    for (const auto& b : brackets)
+        if (notional >= b.notionalFloor &&
+            (b.notionalCap == 0.0 || notional < b.notionalCap)) return &b;
+    return nullptr;
+}
+
+inline double crossMaintenanceMargin(
+    const std::vector<CrossMarginBracket>& brackets, double notional) {
+    const auto* b = crossMarginBracketFor(brackets, notional);
+    if (!b) return -1.0;
+    return std::max(0.0, notional * b->maintenanceMarginRate - b->maintenanceAmount);
+}
+
+// This first implementation deliberately supports a single BTCUSDT short,
+// matching G9's no-pyramiding trend sleeve. It fails closed for multi-position
+// accounts rather than pretending to model cross-symbol collateral interactions.
+inline CrossMarginSnapshot evaluateSingleShortCrossMargin(
+    const CrossMarginAccount& account,
+    const std::vector<CrossMarginBracket>& brackets) {
+    CrossMarginSnapshot out;
+    if (!std::isfinite(account.walletBalance) || account.walletBalance <= 0.0 ||
+        account.positions.size() != 1 || !validCrossMarginBrackets(brackets))
+        return out;
+    const auto& p = account.positions.front();
+    const double values[] = {p.quantity, p.entryPrice, p.markPrice, p.leverage};
+    for (double v : values) if (!std::isfinite(v)) return out;
+    if (!p.isShort || p.quantity <= 0.0 || p.entryPrice <= 0.0 ||
+        p.markPrice <= 0.0 || p.leverage <= 1.0) return out;
+
+    out.walletBalance = account.walletBalance;
+    out.grossNotional = p.quantity * p.markPrice;
+    out.unrealizedPnl = p.quantity * (p.entryPrice - p.markPrice);
+    out.marginBalance = out.walletBalance + out.unrealizedPnl;
+    out.initialMargin = out.grossNotional / p.leverage;
+    out.maintenanceMargin = crossMaintenanceMargin(brackets, out.grossNotional);
+    if (out.maintenanceMargin < 0.0) return CrossMarginSnapshot{};
+    out.availableBalance = out.marginBalance - out.initialMargin;
+    out.marginRatio = out.marginBalance > 0.0
+        ? out.maintenanceMargin / out.marginBalance
+        : std::numeric_limits<double>::infinity();
+
+    const auto* entryBracket = crossMarginBracketFor(
+        brackets, p.quantity * p.entryPrice);
+    if (!entryBracket) return CrossMarginSnapshot{};
+    // Solve wallet + qty*(entry - mark) = qty*mark*MMR - cum.
+    const double denominator = p.quantity * (1.0 + entryBracket->maintenanceMarginRate);
+    if (denominator <= 0.0) return CrossMarginSnapshot{};
+    out.liquidationPrice = (out.walletBalance +
+        p.quantity * p.entryPrice + entryBracket->maintenanceAmount) / denominator;
+    out.liquidationTriggered = out.marginBalance <= out.maintenanceMargin;
+    out.valid = std::isfinite(out.marginBalance) &&
+        std::isfinite(out.initialMargin) && std::isfinite(out.maintenanceMargin) &&
+        std::isfinite(out.availableBalance) && std::isfinite(out.liquidationPrice) &&
+        out.liquidationPrice > 0.0;
+    return out;
+}
+
+} // namespace research
