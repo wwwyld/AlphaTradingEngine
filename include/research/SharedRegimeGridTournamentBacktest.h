@@ -106,6 +106,7 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup strategy001Roi1Stop5;
     SharedRegimeGridTournamentGroup strategy001Roi2Stop5;
     SharedRegimeGridTournamentGroup strategy001Roi3Stop10;
+    SharedRegimeGridTournamentGroup strategy001Reject4hRange;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -806,6 +807,16 @@ public:
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             strategy001Roi3, false, true);
 
+        // G34 tests one causal structural gate only: skip Strategy001 long
+        // entries when the last completed 4h regime is classified as range.
+        auto strategy001No4hRange = executionConfig;
+        strategy001No4hRange.strategy001RejectFourHourRangeEntries = true;
+        out.strategy001Reject4hRange = runGroup(
+            "G34_strategy001_reject_4h_range_entries",
+            minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            strategy001No4hRange, false, true);
+
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
@@ -829,7 +840,8 @@ public:
             !out.breakoutBothTrail3RLock15R.valid ||
             !out.sparrowLongSwap.valid || !out.strategy001LongSwap.valid ||
             !out.strategy001Roi2Stop10.valid || !out.strategy001Roi1Stop5.valid ||
-            !out.strategy001Roi2Stop5.valid || !out.strategy001Roi3Stop10.valid) {
+            !out.strategy001Roi2Stop5.valid || !out.strategy001Roi3Stop10.valid ||
+            !out.strategy001Reject4hRange.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
