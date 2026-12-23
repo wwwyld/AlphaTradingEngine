@@ -98,6 +98,15 @@ jobs:
           test -s reports/entry_regime_diagnostics.csv
           test -s reports/entry_regime_summary.csv
 
+      - name: Analyze G29 stop-loss paths and shared-slot opportunity cost
+        run: |
+          set -euo pipefail
+          python3 scripts/analyze_strategy001_failure_modes.py
+          test -s reports/g29_stop_loss_path_diagnostics.csv
+          test -s reports/g29_missing_g9_short_entries.csv
+          test -s reports/g29_missing_g9_grid_entries.csv
+          test -s reports/g29_failure_mode_summary.md
+
       - name: Upload matrix backtest report
         if: always()
         uses: actions/upload-artifact@v4
