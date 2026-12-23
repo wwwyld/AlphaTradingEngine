@@ -160,9 +160,11 @@ public:
         const auto liquidationPriceWithCloseCosts = [&](double balance,
                 double quantity, double entry) {
             for (const auto& tier : config.brackets) {
+                const double closeCostRate = slip +
+                    (1.0 + slip) *
+                    (config.takerFeeRate + config.liquidationFeeRate);
                 const double denominator = quantity *
-                    (1.0 + tier.maintenanceMarginRate +
-                     config.takerFeeRate + config.liquidationFeeRate);
+                    (1.0 + tier.maintenanceMarginRate + closeCostRate);
                 const double candidate = (balance + quantity * entry +
                     tier.maintenanceAmount) / denominator;
                 const double notional = quantity * candidate;
@@ -183,7 +185,8 @@ public:
             snapshot.liquidationPrice = liquidationPriceWithCloseCosts(
                 wallet, position.trade.quantity, position.trade.entryPrice);
             const double closeCosts = snapshot.grossNotional *
-                (config.takerFeeRate + config.liquidationFeeRate);
+                (slip + (1.0 + slip) *
+                 (config.takerFeeRate + config.liquidationFeeRate));
             snapshot.liquidationTriggered =
                 snapshot.marginBalance <= snapshot.maintenanceMargin + closeCosts;
             snapshot.valid = snapshot.liquidationPrice > 0.0 &&
