@@ -91,14 +91,14 @@ for t in stops:
     min_low = min(x[3] for x in path)
     max_idx = max(range(len(path)), key=lambda i: path[i][2])
     max_time = path[max_idx][0]
-    mfe_pct = (max_high / ep - 1.0) * 100.0
-    mae_pct = (1.0 - min_low / ep) * 100.0
+    mfe_pct = max(0.0, (max_high / ep - 1.0) * 100.0)
+    mae_pct = max(0.0, (1.0 - min_low / ep) * 100.0)
     after60 = [x for x in path if x[0] >= entry + 60 * 60_000]
     before60 = [x for x in path if x[0] < entry + 60 * 60_000]
     max_after60 = max((x[2] for x in after60), default=ep)
     max_before60 = max((x[2] for x in before60), default=ep)
-    after60_pct = (max_after60 / ep - 1.0) * 100.0
-    before60_pct = (max_before60 / ep - 1.0) * 100.0
+    after60_pct = max(0.0, (max_after60 / ep - 1.0) * 100.0)
+    before60_pct = max(0.0, (max_before60 / ep - 1.0) * 100.0)
 
     # Raw price thresholds are a conservative opportunity screen. The actual
     # engine solves ROI against fees, slippage and funding, so its required
