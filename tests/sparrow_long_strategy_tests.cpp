@@ -171,6 +171,48 @@ int main() {
     assert(hasEntryAt914(unfilteredRangeSignals));
     assert(!hasEntryAt914(filteredRangeSignals));
 
+    market::KlineSeries upImpulseGateM5{"BTCUSDT", "5m", {}};
+    double upImpulseGateClose = 100.0;
+    for (std::size_t i = 0; i < 19 * 48 + 120; ++i) {
+        if (i < 13 * 48) {
+            upImpulseGateClose = 100.0 - static_cast<double>(i) * 0.01;
+        } else if (i < 19 * 48) {
+            const double start = 100.0 -
+                static_cast<double>(13 * 48 - 1) * 0.01;
+            const double k = static_cast<double>(i - 13 * 48 + 1);
+            upImpulseGateClose = start + k * (100.0 - start) / (6.0 * 48.0);
+        } else {
+            const double k = static_cast<double>(i - 19 * 48);
+            const double base = 100.0;
+            const double pullback = k < 30.0
+                ? base - (k + 1.0) * 0.02
+                : base - 0.6 + (k - 29.0) * 0.035;
+            upImpulseGateClose = pullback + 0.003 * std::sin(k * 0.4);
+        }
+        const double upImpulseGateOpen = i == 0
+            ? upImpulseGateClose : upImpulseGateM5.candles.back().close;
+        upImpulseGateM5.candles.push_back({
+            static_cast<std::int64_t>(i) * 300000,
+            static_cast<std::int64_t>(i + 1) * 300000 - 1,
+            upImpulseGateOpen, std::max(upImpulseGateOpen, upImpulseGateClose) + 0.02,
+            std::min(upImpulseGateOpen, upImpulseGateClose) - 0.02,
+            upImpulseGateClose, 10.0
+        });
+    }
+    const auto unfilteredUpImpulseSignals =
+        research::Strategy001LongStrategy{}.generate(upImpulseGateM5);
+    const auto filteredUpImpulseSignals =
+        research::Strategy001LongStrategy{}.generate(upImpulseGateM5, false, true);
+    const auto hasEntryAt950 = [](const auto& signals) {
+        return std::any_of(signals.begin(), signals.end(),
+            [](const research::SparrowLongEvent& e) {
+                return e.type == research::SparrowLongEventType::EnterLong &&
+                       e.signalBar == 950;
+            });
+    };
+    assert(hasEntryAt950(unfilteredUpImpulseSignals));
+    assert(!hasEntryAt950(filteredUpImpulseSignals));
+
     std::cout << "sparrow_long_signal_tests_passed events=" << events.size()
               << " mapped=" << mapped.size() << "\\n";
     return 0;
