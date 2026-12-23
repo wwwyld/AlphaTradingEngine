@@ -33,6 +33,7 @@ struct G40CrossMarginBacktestResult {
     std::size_t adapterShortOrders = 0;
     std::size_t unavailableMarkPriceMinutes = 0;
     std::size_t macroGateRejectedSignals = 0;
+    bool weekly12GateEnabled = false;
     std::vector<G40SignalDiagnostic> shortSignalDiagnostics;
     G40CrossMarginResult execution;
 };
@@ -73,9 +74,11 @@ public:
             if (event.timestampMs >= executionStart)
                 funding.push_back({event.timestampMs, event.markPrice, event.fundingRate});
         }
-        return run(tradeBars, markBars, m15, generated.regimes,
-                   generated.trendSignals, funding, config,
-                   unavailableMarkOpenTimes);
+        auto result = run(tradeBars, markBars, m15, generated.regimes,
+                          generated.trendSignals, funding, config,
+                          unavailableMarkOpenTimes);
+        result.macroGateRejectedSignals = out.macroGateRejectedSignals;
+        return result;
     }
 
     G40CrossMarginBacktestResult run(
@@ -88,6 +91,7 @@ public:
         const G40CrossMarginConfig& config,
         const std::vector<std::int64_t>& unavailableMarkOpenTimes = {}) const {
         G40CrossMarginBacktestResult out;
+        out.weekly12GateEnabled = config.requireWeekly12MomentumBearish;
         if (!tradeBars.isValid() || tradeBars.interval != "1m" ||
             !markBars.isValid() || markBars.interval != "1m" ||
             !m15.isValid() || m15.interval != "15m" ||
