@@ -75,6 +75,14 @@ int main() {
         return 8;
     }
 
+    auto publishedCap = tiers;
+    publishedCap.back().notionalCap = 10000000.0;
+    if (!validCrossMarginBrackets(publishedCap) ||
+        crossMarginBracketFor(publishedCap, 10000001.0) != nullptr) {
+        std::cerr << "exposure beyond the final published tier must fail closed\\n";
+        return 9;
+    }
+
     auto broken = tiers;
     broken[0].maintenanceMarginRate = 0.0;
     if (validCrossMarginBrackets(broken)) return 6;
