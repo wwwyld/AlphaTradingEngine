@@ -271,3 +271,8 @@ The C++ replay completed all four cases over the same 36-month window. The gate 
 The joint 4w+12w gate outperformed the 12w-only gate at each risk cap in this sample. The 2% version produced +14.99% in 2024, +39.39% in 2025, and +9.90% in 2026. Its total +76.15% is about 1.59% compounded monthly, not 10% monthly. It had 121 trades, 48 winners (39.67%); 69 stop losses, 47 take profits, and 5 regime handoffs. All stop-loss trades lost money; all take-profit trades won.
 
 This remains an in-sample research result. The joint gate was proposed after inspecting the same 2024-2026 failures, so it must not be treated as independent out-of-sample proof. Most importantly, even the joint gate with uncapped full-equity 5x still lost 13.97% and suffered 83.19% max drawdown. The positive risk-capped variants are not full 5x: 2% cap averaged only 1.657x actual gross leverage, although some entries reached the 5x ceiling. The full-equity 5x requirement remains rejected.
+
+
+## Browser replay publication
+
+A GitHub Pages build job now assembles the baseline and all risk/macro-gate artifacts into an interactive replay. It aggregates the exact 1m execution-price history into 15m, 1h, 4h, 1d, 1w and 1M candles; trade rows are clickable and show entry, stop, target, exit, fees, funding, leverage, and higher-timeframe context. The replay is published only after the full G40 workflow succeeds.
