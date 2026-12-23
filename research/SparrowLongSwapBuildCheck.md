@@ -1,0 +1,1 @@
+This commit triggers the existing offline C++ build and matrix workflow after the Sparrow constructor compatibility fix. The matrix result is still a baseline run until event-driven Sparrow integration is complete.
