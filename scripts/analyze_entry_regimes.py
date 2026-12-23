@@ -128,3 +128,5 @@ for (group,side,regime),items in sorted(keys.items()):
 with open(SUMMARY,"w",newline="") as f:
     w=csv.DictWriter(f,fieldnames=list(summary[0]) if summary else []); w.writeheader(); w.writerows(summary)
 print(f"entry regime diagnostics: {len(details)} trend trades; wrote {OUT} and {SUMMARY}")
+
+# [run-matrix-backtest] compare G9/G26 with directional entry variants.
