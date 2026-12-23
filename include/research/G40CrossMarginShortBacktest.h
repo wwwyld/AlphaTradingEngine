@@ -27,6 +27,7 @@ struct G40SignalDiagnostic {
     double h4SlowEma = 0.0;
     double breakoutDistanceAtr = 0.0;
     double stopDistanceAtr = 0.0;
+    double weeklyMomentum4 = 0.0;
     double weeklyMomentum12 = 0.0;
     bool weeklyGatePassed = true;
 };
@@ -41,6 +42,7 @@ struct G40CrossMarginBacktestResult {
     std::size_t weeklyHistoryUnavailableSignals = 0;
     std::size_t weeklyPositiveMomentumRejectedSignals = 0;
     bool weekly12GateEnabled = false;
+    bool weekly4And12GateEnabled = false;
     std::vector<G40SignalDiagnostic> shortSignalDiagnostics;
     G40CrossMarginResult execution;
 };
@@ -98,6 +100,7 @@ public:
         const std::vector<std::int64_t>& unavailableMarkOpenTimes = {}) const {
         G40CrossMarginBacktestResult out;
         out.weekly12GateEnabled = config.requireWeekly12MomentumBearish;
+        out.weekly4And12GateEnabled = config.requireWeekly4And12MomentumBearish;
         if (!tradeBars.isValid() || tradeBars.interval != "1m" ||
             !markBars.isValid() || markBars.interval != "1m" ||
             !m15.isValid() || m15.interval != "15m" ||
@@ -109,7 +112,8 @@ public:
         }
 
         const auto weeklyCloses = buildCompleteWeeklyCloses(tradeBars);
-        const auto weeklyMomentum12At = [&](std::int64_t timestampMs) {
+        const auto weeklyMomentumAt = [&](std::int64_t timestampMs,
+                                            std::size_t lookbackWeeks) {
             const auto it = std::upper_bound(
                 weeklyCloses.begin(), weeklyCloses.end(), timestampMs,
                 [](std::int64_t ts, const WeeklyClose& week) {
@@ -119,10 +123,11 @@ public:
                 std::numeric_limits<double>::quiet_NaN();
             const auto index = static_cast<std::size_t>(
                 std::distance(weeklyCloses.begin(), std::prev(it)));
-            if (index < 12 || weeklyCloses[index - 12].close <= 0.0)
+            if (index < lookbackWeeks ||
+                weeklyCloses[index - lookbackWeeks].close <= 0.0)
                 return std::numeric_limits<double>::quiet_NaN();
             return weeklyCloses[index].close /
-                weeklyCloses[index - 12].close - 1.0;
+                weeklyCloses[index - lookbackWeeks].close - 1.0;
         };
 
         std::vector<BacktestSignal> longs(m15.candles.size());
@@ -137,10 +142,24 @@ public:
                 shorts[i] = BacktestSignal{};
                 continue;
             }
+            const double weeklyMomentum4 =
+                weeklyMomentumAt(m15.candles[i].closeTimeMs, 4);
             const double weeklyMomentum12 =
-                weeklyMomentum12At(m15.candles[i].closeTimeMs);
-            const bool weeklyGatePassed = !config.requireWeekly12MomentumBearish ||
-                (std::isfinite(weeklyMomentum12) && weeklyMomentum12 < 0.0);
+                weeklyMomentumAt(m15.candles[i].closeTimeMs, 12);
+            const bool weeklyGateRequired =
+                config.requireWeekly12MomentumBearish ||
+                config.requireWeekly4And12MomentumBearish;
+            const bool weeklyHistoryAvailable =
+                std::isfinite(weeklyMomentum12) &&
+                (!config.requireWeekly4And12MomentumBearish ||
+                 std::isfinite(weeklyMomentum4));
+            bool weeklyGatePassed = true;
+            if (config.requireWeekly4And12MomentumBearish) {
+                weeklyGatePassed = weeklyHistoryAvailable &&
+                    weeklyMomentum4 < 0.0 && weeklyMomentum12 < 0.0;
+            } else if (config.requireWeekly12MomentumBearish) {
+                weeklyGatePassed = weeklyHistoryAvailable && weeklyMomentum12 < 0.0;
+            }
             ++out.sourceG9ShortSignals;
             out.shortSignalDiagnostics.push_back({
                 m15.candles[i].closeTimeMs, signal.signalClose,
@@ -148,11 +167,11 @@ public:
                 signal.strategyAtr, signal.h1FastEma, signal.h1SlowEma,
                 signal.h4FastEma, signal.h4SlowEma,
                 signal.breakoutDistanceAtr, signal.stopDistanceAtr,
-                weeklyMomentum12, weeklyGatePassed
+                weeklyMomentum4, weeklyMomentum12, weeklyGatePassed
             });
-            if (!weeklyGatePassed) {
+            if (weeklyGateRequired && !weeklyGatePassed) {
                 ++out.macroGateRejectedSignals;
-                if (!std::isfinite(weeklyMomentum12))
+                if (!weeklyHistoryAvailable)
                     ++out.weeklyHistoryUnavailableSignals;
                 else
                     ++out.weeklyPositiveMomentumRejectedSignals;
