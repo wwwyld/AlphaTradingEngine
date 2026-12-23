@@ -228,3 +228,19 @@ Results:
 The positive result is exploratory, not accepted as proof of a robust edge. The 54 unavailable-history rejections include the first 12-week warm-up, so early 2023-12 through 2024Q1 opportunities are skipped by design. The 0.5% variant's +15.29% is only about 0.40% compounded per month over 36 months, far below the stated 10% monthly aspiration. It is not the requested full-equity 5x configuration: most entries use less than 5x because the stop-risk budget binds.
 
 The current run also exposes a key limitation: the weekly gate does not protect the full-5x version from large stop losses. The next step is a small, predeclared 0.5%/1%/2% risk sensitivity under the same fixed weekly gate, followed by a walk-forward check. No live trading is authorized by these research results.
+
+
+## Weekly-gated risk-budget curve
+
+With the same fixed weekly gate and identical 150 accepted trades, the C++ reruns produced:
+
+| Planned stop-risk cap | Final wallet | 36m return | Max drawdown | Mean actual gross leverage | Max actual leverage |
+|---|---:|---:|---:|---:|---:|
+| 0.5% | 11,529.16 | +15.2916% | 6.0389% | 0.437x | 1.684x |
+| 1.0% | 13,159.99 | +31.5999% | 11.8408% | 0.875x | 3.370x |
+| 2.0% | 16,489.84 | +64.8984% | 22.7252% | 1.720x | 5.000x |
+| Uncapped full 5x | 4,658.80 | -53.4120% | 86.9625% | 5.000x | 5.000x |
+
+The 1% and 2% caps are still not full 5x on every trade; they only allow leverage up to 5x. The 2% version reached 5x on some entries but averaged 1.72x. The uncapped full-5x version lost more than half the wallet even after the weekly gate.
+
+Yearly returns for the weekly-gated 2% variant were +24.08% in 2024, +33.29% in 2025, and -0.29% in 2026. This concentration of gains in 2024-2025 and near-flat/negative 2026 performance is a material robustness warning. The 2% variant's +64.90% total return corresponds to about 1.40% compounded monthly, still far below 10% per month, and its 22.73% max drawdown is substantial.
