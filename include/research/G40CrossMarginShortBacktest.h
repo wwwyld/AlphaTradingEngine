@@ -2,6 +2,8 @@
 
 #include "research/G40CrossMarginShortExecution.h"
 #include "research/SharedPortfolioStrategyAdapter.h"
+#include "research/SharedRegimeGridPortfolioBacktest.h"
+#include "research/RegimeStrategyBacktest.h"
 
 #include <cstddef>
 #include <vector>
@@ -21,6 +23,36 @@ struct G40CrossMarginBacktestResult {
 // schedule, then executes the remaining short orders with cross-margin sizing.
 class G40CrossMarginShortBacktest {
 public:
+    G40CrossMarginBacktestResult runG9(
+        const market::KlineSeries& tradeBars,
+        const market::KlineSeries& markBars,
+        const market::KlineSeries& m15,
+        const market::KlineSeries& h1,
+        const market::KlineSeries& h4,
+        const std::vector<FundingEvent>& fundingEvents,
+        const G40CrossMarginConfig& config) const {
+        auto strategy = SharedRegimeGridPortfolioBacktestConfig{}.strategy;
+        strategy.useDecisionMatrix = true;
+        strategy.signalsOnly = true;
+        strategy.tradeStartTimeMs = 0;
+        strategy.forceTrendEntryModeOverride = true;
+        strategy.trend.entryMode = TrendEntryMode::BreakoutOnly;
+        strategy.sentimentSeries.clear();
+        const auto generated = RegimeStrategyBacktest{}.run(
+            m15, h1, h4, fundingEvents, strategy);
+        G40CrossMarginBacktestResult failed;
+        if (!generated.valid) {
+            failed.error = generated.error;
+            return failed;
+        }
+        std::vector<SharedPortfolioFundingPoint> funding;
+        funding.reserve(fundingEvents.size());
+        for (const auto& event : fundingEvents)
+            funding.push_back({event.timestampMs, event.markPrice, event.fundingRate});
+        return run(tradeBars, markBars, m15, generated.regimes,
+                   generated.trendSignals, funding, config);
+    }
+
     G40CrossMarginBacktestResult run(
         const market::KlineSeries& tradeBars,
         const market::KlineSeries& markBars,
