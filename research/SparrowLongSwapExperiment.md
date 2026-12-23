@@ -219,6 +219,7 @@ G6 is not an exact control for G29/G34 because it removes longs from the G1 matr
 
 G35 completed the same full 1m-history, 30-fold OOS run:
 - Final equity: 10,956.16 USDT; net return: +9.56%; max drawdown: 14.60%; PF: 1.0734; win rate: 28.42%; 862 trades; 15/30 positive folds.
+- The 9.56% cumulative return over roughly 900 days is about 3.78% annualized; it is nowhere near a 10% monthly target.
 - Sleeve contribution: original trend shorts 243 trades / +990.90 USDT; dynamic grid 619 trades / -34.74 USDT. There are no long trades.
 - Fold net by year: 2024 +353.91 USDT (4/8 positive); 2025 +501.14 (7/12); 2026 +101.11 (4/10). All three yearly fold aggregates are positive, but only half the individual folds are positive and the total 2.5-year return is modest. This is a positive research baseline, not yet a production acceptance.
 
