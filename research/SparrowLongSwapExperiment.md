@@ -1,24 +1,44 @@
-# Sparrow long-side swap experiment
+# Sparrow / Strategy001 long-side replacement experiments
 
-## Signal definition
-- Input: completed BTCUSDT 5-minute candles aggregated from the committed full-history 1-minute archive.
-- Long entry: EMA20 crosses above EMA50.
-- Long exit: EMA50 crosses below EMA100 and the completed signal candle is bearish.
-- Signal timestamp: the 5-minute candle close. A fill uses the first executable 1-minute open strictly after that timestamp.
-- Execution model: this is the previously used perpetual-market adaptation (market fill at the next 1m open with configured slippage), not a literal reproduction of Strategy001's limit-order execution. The source's exact limit price, expiry and non-guaranteed fill rules were not established, so do not describe this result as an exact limit-order backtest.
-- The full 1-minute archive seeds the 5-minute EMA state; only events whose true next-minute execution falls inside the OOS window are replayed. This avoids both cold-start indicator bias and training-period trades leaking into OOS.
+## Source of truth
+The official source is `freqtrade/freqtrade-strategies/user_data/strategies/Strategy001.py`:
+https://github.com/freqtrade/freqtrade-strategies/blob/main/user_data/strategies/Strategy001.py
 
-## Portfolio controls
-- G28 replaces only the long-side trend strategy with Sparrow.
-- The original short-side signal stream and dynamic-grid sleeve remain enabled.
-- Shared account, 1% risk budget, 1x gross leverage cap, taker fees, slippage and historical funding remain shared.
-- The first fidelity run does not add a protective stop or take-profit to Sparrow. EMA exit events close Sparrow longs at the next executable 1-minute open.
-- A 2x ATR virtual stop distance is used only to size the initial position against the shared risk budget and to calculate R-normalized MAE/MFE. It is not an executable stop and does not cap realized losses at 1%. The 1% setting is therefore a sizing budget, not a guaranteed maximum loss for this stop-free strategy.
-- Sparrow positions are not closed by the original 15-minute regime-handoff rule; their exit is the Sparrow EMA event or end-of-data settlement.
+The full Strategy001 rules are:
+- 5m timeframe.
+- Entry: EMA20 crosses above EMA50; Heikin-Ashi close is above EMA20; Heikin-Ashi candle is green.
+- Exit signal: EMA50 crosses above EMA100; Heikin-Ashi close is below EMA20; Heikin-Ashi candle is red.
+- `exit_profit_only = true`: the exit signal closes only a profitable trade.
+- Minimal ROI: 5% from entry, 4% after 20 minutes, 3% after 30 minutes, 1% after 60 minutes.
+- Stoploss: -10%.
+- Trailing stop: disabled.
+- Official order type mapping uses limit entry/exit and market stoploss.
 
-## Comparison and acceptance
-- G28: Sparrow long + original short + unchanged dynamic grid.
-- Compare against G9 and the same frozen shared-account configuration on identical full-history OOS folds.
-- Review net return, max drawdown, profit factor, win rate, trade count, fees, slippage, funding, long/short/grid contribution, MAE/MFE, and fold/year consistency.
-- Do not accept the replacement based on win rate alone. The key test is whether the replacement improves net portfolio expectancy and drawdown without degrading the profitable short/grid sleeves.
-- No live orders are enabled by this experiment.
+## G28: simplified EMA-only diagnostic (historical result)
+G28 was the first integration and is intentionally retained as a diagnostic, not treated as official Strategy001:
+- Entry: EMA20/EMA50 golden cross only.
+- Exit: the earlier simplified EMA50/EMA100 bearish-cross condition.
+- It had no real protective stop or ROI ladder; 2x ATR was only a virtual sizing reference.
+- It used the next executable 1m open market-fill adaptation.
+
+Three-year portfolio OOS result (30 folds, 2024-05-29 through 2026-11-14):
+- Final equity: 8,868.32 USDT; net return: -11.32%.
+- Max drawdown: 41.29%; PF: 0.978; win rate: 31.92%.
+- Sparrow EMA-only long: 571 trades, -1,901.01 USDT.
+- Original shorts: 248 trades, +787.62 USDT.
+- Dynamic grid: 193 trades, -18.29 USDT.
+- This improved final equity by 541.90 USDT versus G9, but drawdown increased by 8.42 percentage points. G28 is not accepted as a profitable replacement.
+
+## G29: full Strategy001 signal and exit rules
+G29 implements the official EMA/Heikin-Ashi conditions, `exit_profit_only`, the 5%/4%/3%/1% ROI schedule, and -10% stoploss.
+- Only the long-side trend strategy changes; original short signals and dynamic-grid logic remain.
+- Shared account, 1% risk budget, 1x gross leverage cap, fees, slippage, funding and OOS folds remain common.
+- Position sizing uses the real 10% stoploss distance and is then capped by the shared 1% risk budget.
+- Strategy exit events are evaluated at the next executable 1m open and are ignored unless estimated net profit after fees/slippage/funding is positive.
+- ROI and stoploss exits remain active regardless of `exit_profit_only`.
+
+## Execution-model limitation
+The official Strategy001 source configures limit entry and exit orders. G29 currently uses the already-established perpetual-market adaptation: market fills at the next executable 1m open with taker fees and configured slippage. The exact original limit price, time-in-force, expiry and non-guaranteed fill rules have not been established. Therefore G29 is a full-signal/ROI/stoploss port with an explicit market execution adaptation, not an exact reproduction of Freqtrade's limit-order fill model.
+
+## Acceptance
+Compare G29 against G9 on the same full-history OOS folds. Review net return, drawdown, PF, win rate, fees, slippage, funding, trade count, long/short/grid contribution, MAE/MFE, and fold/year consistency. Do not accept based on win rate alone. No live orders are enabled.
