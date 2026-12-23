@@ -83,11 +83,12 @@ public:
             return 12;
         }
 
+        // Funding settles on discrete schedule timestamps (usually every 8h);
+        // its final event is not the end of market-data coverage.
         const auto dataEnd = std::min({
             trade.candles.back().closeTimeMs,
             mark.candles.back().closeTimeMs,
-            m15.candles.back().closeTimeMs,
-            allFunding.back().timestampMs
+            m15.candles.back().closeTimeMs
         });
         const auto cutoff = requestedEndMs > 0
             ? std::min(dataEnd, requestedEndMs) : dataEnd;
