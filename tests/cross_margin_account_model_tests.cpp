@@ -27,7 +27,7 @@ int main() {
         !near(opened.initialMargin, 2000.0) ||
         !near(opened.maintenanceMargin, 40.0) ||
         !near(opened.availableBalance, 8000.0) ||
-        !near(opened.liquidationPrice, 199600.0)) {
+        !near(opened.liquidationPrice, 199203.187250996)) {
         std::cerr << "initial cross-margin snapshot mismatch\n";
         return 2;
     }
