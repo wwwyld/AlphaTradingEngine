@@ -83,6 +83,17 @@ In the corrected G29 ledger, long trades are:
 
 This is the central weakness: after 60 minutes the source strategy accepts only 1% ROI, while the stoploss remains -10%. A high win rate is not enough when the average loss is about ten times the average win. Longer-held long positions also block short and grid opportunities in the shared account.
 
+## Next controlled exit ablation
+
+Because G29's long side has an 88.8% win rate but still negative PF, the next experiment changes only its exit asymmetry. Entry EMA/Heikin-Ashi conditions, original G9 short signal stream, grid, 1% risk budget, 1x leverage, fees, slippage, funding and OOS folds stay fixed.
+
+- G29 control: ROI 5%/4%/3%/1%, stoploss 10%.
+- G30: ROI 5%/4%/3%/2%, stoploss 10%.
+- G31: ROI 5%/4%/3%/1%, stoploss 5%.
+- G32: ROI 5%/4%/3%/2%, stoploss 5%.
+
+This is a predeclared 2x2 ablation, not an optimization claim. Compare PF, net return, max drawdown, positive folds, average win/loss, holding time, and the short/grid trades displaced by longer long holds. A better win rate alone is not an acceptance criterion.
+
 ## Execution-model limitation
 The official Strategy001 source configures limit entry and exit orders. G29 currently uses the already-established perpetual-market adaptation: market fills at the next executable 1m open with taker fees and configured slippage. The exact original limit price, time-in-force, expiry and non-guaranteed fill rules have not been established. Therefore G29 is a full-signal/ROI/stoploss port with an explicit market execution adaptation, not an exact reproduction of Freqtrade's limit-order fill model.
 
