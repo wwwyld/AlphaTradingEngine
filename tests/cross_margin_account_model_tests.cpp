@@ -1,0 +1,62 @@
+#include "research/CrossMarginAccountModel.h"
+
+#include <cmath>
+#include <iostream>
+#include <vector>
+
+namespace {
+bool near(double a, double b, double eps = 1e-8) {
+    return std::abs(a - b) <= eps;
+}
+}
+
+int main() {
+    using namespace research;
+    const std::vector<CrossMarginBracket> tiers{
+        {0.0, 500000.0, 0.004, 0.0},
+        {500000.0, 5000000.0, 0.005, 500.0},
+        {5000000.0, 0.0, 0.01, 25500.0}
+    };
+    if (!validCrossMarginBrackets(tiers)) return 1;
+
+    CrossMarginAccount account;
+    account.walletBalance = 10000.0;
+    account.positions.push_back({0.1, 100000.0, 100000.0, 5.0, true});
+    const auto opened = evaluateSingleShortCrossMargin(account, tiers);
+    if (!opened.valid || !near(opened.grossNotional, 10000.0) ||
+        !near(opened.initialMargin, 2000.0) ||
+        !near(opened.maintenanceMargin, 40.0) ||
+        !near(opened.availableBalance, 8000.0) ||
+        !near(opened.liquidationPrice, 199600.0)) {
+        std::cerr << "initial cross-margin snapshot mismatch\n";
+        return 2;
+    }
+
+    account.positions[0].markPrice = 119000.0;
+    const auto stressed = evaluateSingleShortCrossMargin(account, tiers);
+    if (!stressed.valid || !near(stressed.unrealizedPnl, -1900.0) ||
+        stressed.liquidationTriggered) {
+        std::cerr << "cross margin should survive this adverse move\n";
+        return 3;
+    }
+
+    account.positions[0].markPrice = 199700.0;
+    const auto liquidating = evaluateSingleShortCrossMargin(account, tiers);
+    if (!liquidating.valid || !liquidating.liquidationTriggered) {
+        std::cerr << "mark price beyond liquidation must trigger liquidation\n";
+        return 4;
+    }
+
+    account.positions.push_back({0.01, 100000.0, 100000.0, 5.0, true});
+    if (evaluateSingleShortCrossMargin(account, tiers).valid) {
+        std::cerr << "unsupported multi-position account must fail closed\n";
+        return 5;
+    }
+
+    auto broken = tiers;
+    broken[0].maintenanceMarginRate = 0.0;
+    if (validCrossMarginBrackets(broken)) return 6;
+
+    std::cout << "cross margin account model tests passed\n";
+    return 0;
+}
