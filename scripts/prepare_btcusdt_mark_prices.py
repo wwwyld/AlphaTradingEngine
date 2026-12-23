@@ -25,15 +25,16 @@ API_HOSTS = [
     "https://fapi4.binance.com"
 ]
 DATA_DAILY = "https://data.binance.vision/data/futures/um/daily/markPriceKlines/BTCUSDT/1m"
-archives = sorted(glob.glob(ROOT + "/BTCUSDT-1m-*.zip"))
-
 def archive_period(path):
     return os.path.basename(path)[len("BTCUSDT-1m-"):-len(".zip")]
 
-monthly = {archive_period(p) for p in archives if len(archive_period(p)) == 7}
-archives = [p for p in archives
-            if not (len(archive_period(p)) == 10 and
-                    archive_period(p)[:7] in monthly)]
+# Process monthly archives first, then daily archives as supplements. A monthly
+# archive can itself omit an entire day; duplicate daily rows are skipped later.
+archives = sorted(
+    glob.glob(ROOT + "/BTCUSDT-1m-*.zip"),
+    key=lambda p: (archive_period(p)[:7],
+                   0 if len(archive_period(p)) == 7 else 1,
+                   archive_period(p)))
 if not archives:
     raise SystemExit("No BTCUSDT mark-price 1m archives found")
 
@@ -151,7 +152,7 @@ with open(OUT, "w", newline="") as out:
                     close_time = int(row[6])
                     if close_time != ts + 59999 or not all(v > 0 for v in values):
                         raise SystemExit(f"Invalid mark-price candle at {ts}")
-                    if last is not None and ts == last:
+                    if last is not None and ts <= last:
                         continue
                     if last is not None and ts - last != 60000:
                         if ts < last:
