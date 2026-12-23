@@ -25,6 +25,9 @@ struct G40MarginTierSchedule {
 struct G40CrossMarginConfig {
     double initialWalletBalance = 10000.0;
     double targetLeverage = 5.0;
+    // Zero preserves full-equity sizing; a positive value caps pre-fee stop risk
+    // as a fraction of wallet balance while keeping targetLeverage as a hard ceiling.
+    double maxStopRiskFraction = 0.0;
     double takerFeeRate = 0.0005;
     double slippageBps = 2.0;
     // Static schedule remains useful for isolated unit tests. Historical runs
@@ -83,6 +86,7 @@ struct G40CrossMarginResult {
     double totalFees = 0.0;
     double totalFunding = 0.0;
     double totalLiquidationFees = 0.0;
+    double maxStopRiskFraction = 0.0;
     double maxDrawdown = 0.0;
     std::size_t acceptedEntries = 0;
     std::size_t rejectedEntries = 0;
@@ -105,6 +109,7 @@ public:
         const std::vector<std::int64_t>& unavailableMarkOpenTimes = {}) const {
         G40CrossMarginResult out;
         out.initialWalletBalance = config.initialWalletBalance;
+        out.maxStopRiskFraction = config.maxStopRiskFraction;
         out.finalWalletBalance = config.initialWalletBalance;
         const auto fail = [&](const std::string& why) {
             out.valid = false; out.error = why; return out;
@@ -117,6 +122,8 @@ public:
             !std::isfinite(config.initialWalletBalance) ||
             config.initialWalletBalance <= 0.0 ||
             !std::isfinite(config.targetLeverage) || config.targetLeverage <= 1.0 ||
+            !std::isfinite(config.maxStopRiskFraction) ||
+            config.maxStopRiskFraction < 0.0 || config.maxStopRiskFraction > 1.0 ||
             !std::isfinite(config.takerFeeRate) || config.takerFeeRate < 0.0 ||
             config.takerFeeRate > 0.1 ||
             !std::isfinite(config.slippageBps) || config.slippageBps < 0.0 ||
@@ -399,8 +406,30 @@ public:
                         ++out.rejectedEntries;
                         continue;
                     }
-                    const auto sized = sizeCrossMarginEntry(
+                    auto sized = sizeCrossMarginEntry(
                         wallet, fill, config.targetLeverage, config.takerFeeRate);
+                    if (!sized.valid || sized.quantity <= 0.0) {
+                        ++out.rejectedEntries;
+                        continue;
+                    }
+                    const double stopDistance = std::max(0.0, o.stopPrice - fill);
+                    if (config.maxStopRiskFraction > 0.0 && stopDistance > 0.0) {
+                        const double riskLimitedQuantity =
+                            wallet * config.maxStopRiskFraction / stopDistance;
+                        if (riskLimitedQuantity < sized.quantity) {
+                            sized.quantity = riskLimitedQuantity;
+                            sized.approvedNotional = sized.quantity * fill;
+                            sized.initialMargin =
+                                sized.approvedNotional / config.targetLeverage;
+                            sized.entryFee =
+                                sized.approvedNotional * config.takerFeeRate;
+                            const double postFeeEquity = wallet - sized.entryFee;
+                            sized.actualLeverage = postFeeEquity > 0.0
+                                ? sized.approvedNotional / postFeeEquity : 0.0;
+                            sized.valid = sized.quantity > 0.0 &&
+                                sized.initialMargin + sized.entryFee <= wallet + 1e-8;
+                        }
+                    }
                     if (!sized.valid || sized.quantity <= 0.0) {
                         ++out.rejectedEntries;
                         continue;
@@ -414,7 +443,7 @@ public:
                     position.trade.entryPrice = fill;
                     position.trade.stopPrice = o.stopPrice;
                     position.trade.stopRiskUsdt =
-                        sized.quantity * std::max(0.0, o.stopPrice - fill);
+                        sized.quantity * stopDistance;
                     position.trade.entrySlippageUsdt =
                         sized.quantity * (raw - fill);
                     position.trade.targetPrice = o.targetPrice;
