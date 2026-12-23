@@ -124,6 +124,28 @@ inline double crossMaintenanceMargin(
 // This first implementation deliberately supports a single BTCUSDT short,
 // matching G9's no-pyramiding trend sleeve. It fails closed for multi-position
 // accounts rather than pretending to model cross-symbol collateral interactions.
+
+inline double crossShortLiquidationPrice(
+    double walletBalance, double quantity, double entryPrice,
+    const std::vector<CrossMarginBracket>& brackets) {
+    if (!std::isfinite(walletBalance) || !std::isfinite(quantity) ||
+        !std::isfinite(entryPrice) || walletBalance <= 0.0 ||
+        quantity <= 0.0 || entryPrice <= 0.0 ||
+        !validCrossMarginBrackets(brackets)) return -1.0;
+    // Solve the liquidation equation independently in each tier, then retain
+    // only the solution whose resulting notional belongs to that same tier.
+    for (const auto& b : brackets) {
+        const double denominator = quantity * (1.0 + b.maintenanceMarginRate);
+        const double candidate = (walletBalance + quantity * entryPrice +
+                                  b.maintenanceAmount) / denominator;
+        const double notional = quantity * candidate;
+        if (candidate > 0.0 && notional >= b.notionalFloor &&
+            (b.notionalCap == 0.0 || notional < b.notionalCap))
+            return candidate;
+    }
+    return -1.0;
+}
+
 inline CrossMarginSnapshot evaluateSingleShortCrossMargin(
     const CrossMarginAccount& account,
     const std::vector<CrossMarginBracket>& brackets) {
@@ -149,14 +171,9 @@ inline CrossMarginSnapshot evaluateSingleShortCrossMargin(
         ? out.maintenanceMargin / out.marginBalance
         : std::numeric_limits<double>::infinity();
 
-    const auto* entryBracket = crossMarginBracketFor(
-        brackets, p.quantity * p.entryPrice);
-    if (!entryBracket) return CrossMarginSnapshot{};
-    // Solve wallet + qty*(entry - mark) = qty*mark*MMR - cum.
-    const double denominator = p.quantity * (1.0 + entryBracket->maintenanceMarginRate);
-    if (denominator <= 0.0) return CrossMarginSnapshot{};
-    out.liquidationPrice = (out.walletBalance +
-        p.quantity * p.entryPrice + entryBracket->maintenanceAmount) / denominator;
+    out.liquidationPrice = crossShortLiquidationPrice(
+        out.walletBalance, p.quantity, p.entryPrice, brackets);
+    if (!(out.liquidationPrice > 0.0)) return CrossMarginSnapshot{};
     out.liquidationTriggered = out.marginBalance <= out.maintenanceMargin;
     out.valid = std::isfinite(out.marginBalance) &&
         std::isfinite(out.initialMargin) && std::isfinite(out.maintenanceMargin) &&
