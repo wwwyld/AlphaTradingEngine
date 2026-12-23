@@ -28,6 +28,7 @@ struct G40CrossMarginConfig {
     // Zero preserves full-equity sizing; a positive value caps pre-fee stop risk
     // as a fraction of wallet balance while keeping targetLeverage as a hard ceiling.
     double maxStopRiskFraction = 0.0;
+    bool requireWeekly12MomentumBearish = false;
     double takerFeeRate = 0.0005;
     double slippageBps = 2.0;
     // Static schedule remains useful for isolated unit tests. Historical runs
