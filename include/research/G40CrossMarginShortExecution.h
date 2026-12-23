@@ -460,6 +460,10 @@ public:
             finalMinute.inPosition = false;
             finalMinute.liquidationTriggered = false;
         }
+        peakEquity = std::max(peakEquity, config.initialWalletBalance);
+        if (peakEquity > 0.0)
+            out.maxDrawdown = std::max(out.maxDrawdown,
+                (peakEquity - wallet) / peakEquity);
         out.finalWalletBalance = wallet;
         out.valid = std::isfinite(wallet) && wallet >= 0.0 &&
             (wallet > 0.0 || out.bankrupt) && std::isfinite(out.maxDrawdown);
