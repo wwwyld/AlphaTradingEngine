@@ -92,7 +92,9 @@ Because G29's long side has an 88.8% win rate but still negative PF, the next ex
 - G31: ROI 5%/4%/3%/1%, stoploss 5%.
 - G32: ROI 5%/4%/3%/2%, stoploss 5%.
 
-This is a predeclared 2x2 ablation, not an optimization claim. Compare PF, net return, max drawdown, positive folds, average win/loss, holding time, and the short/grid trades displaced by longer long holds. A better win rate alone is not an acceptance criterion.
+This is a predeclared 2x2 ablation, not an optimization claim. The G30-G32 implementation and ledger export are now wired into the full three-year workflow; pending CI/backtest verification.
+
+ Compare PF, net return, max drawdown, positive folds, average win/loss, holding time, and the short/grid trades displaced by longer long holds. A better win rate alone is not an acceptance criterion.
 
 ## Execution-model limitation
 The official Strategy001 source configures limit entry and exit orders. G29 currently uses the already-established perpetual-market adaptation: market fills at the next executable 1m open with taker fees and configured slippage. The exact original limit price, time-in-force, expiry and non-guaranteed fill rules have not been established. Therefore G29 is a full-signal/ROI/stoploss port with an explicit market execution adaptation, not an exact reproduction of Freqtrade's limit-order fill model.
