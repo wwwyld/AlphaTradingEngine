@@ -115,6 +115,7 @@ The runner preserves M15/H1/H4 warmup history, but executes only the requested 1
 
 - `G40_summary.txt`
 - `G40_daily_equity.csv`
+- `G40_price_bars_1m.csv` (trade and mark OHLC aligned minute by minute)
 - `G40_mark_price_gap_repairs.csv`
 - `G40_trades.csv`
 - `G40_margin_minutes.csv`
@@ -122,7 +123,7 @@ The runner preserves M15/H1/H4 warmup history, but executes only the requested 1
 - `G40_quarterly_breakdown.csv`
 - `G40_yearly_breakdown.csv`
 
-The report includes daily marked equity, minute-level margin state, yearly/quarterly/monthly performance tables, stop-risk and slippage fields in the trade ledger. The browser K-line replay publisher remains follow-up work.
+The report includes daily marked equity, synchronized trade/mark OHLC bars for replay, minute-level margin state, yearly/quarterly/monthly performance tables, and stop-risk/slippage fields in the trade ledger. The browser K-line replay publisher remains follow-up work.
 
 
 The mark-price preparation step also checks for isolated gaps inside Binance monthly archives. A gap of up to 1,000 missing minutes is repaired from Binance's public Futures mark-price kline endpoint, with every returned timestamp and OHLC row validated. The historical backtest remains offline; only cache preparation requires network access for such repairs. Large gaps or incomplete API responses still fail closed.
