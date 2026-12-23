@@ -148,6 +148,34 @@ int main() {
         bars(), {}, {}, {{-30000, 100.0, 0.0001}}, cfg);
     if (fundingBeforeExecution.valid) return 8;
 
+    // Sparrow's virtual risk distance sizes the position but does not create
+    // a protective stop; its explicit EMA event closes at the next 1m open.
+    research::SharedPortfolioEntryOrder sparrowOrder{
+        41, 0, research::SharedPortfolioSleeve::Trend,
+        research::SharedPortfolioSide::Long,
+        research::SharedPortfolioOrderKind::MarketAtOpen,
+        10.0, 0.0, 95.0, 0.0, false};
+    sparrowOrder.protectiveStopEnabled = false;
+    sparrowOrder.closeOnRegimeChange = false;
+    const auto sparrowExit = research::SharedTrendGridPortfolioExecution{}.run(
+        bars(), {sparrowOrder},
+        {{0, market::Regime::Uptrend}, {3, market::Regime::Downtrend}},
+        {}, cfg,
+        {{2, research::SharedPortfolioSleeve::Trend,
+          research::SharedPortfolioSide::Long, "sparrow_ema_exit"}});
+    if (!sparrowExit.valid || sparrowExit.trades.size() != 1 ||
+        sparrowExit.trades.front().exitBar != 2 ||
+        sparrowExit.trades.front().exitReason != "sparrow_ema_exit")
+        return 10;
+
+    // A Sparrow position is not forcibly closed by the 15m regime handoff.
+    const auto sparrowNoHandoff = research::SharedTrendGridPortfolioExecution{}.run(
+        bars(), {sparrowOrder},
+        {{0, market::Regime::Uptrend}, {3, market::Regime::Downtrend}}, {}, cfg);
+    if (!sparrowNoHandoff.valid || sparrowNoHandoff.trades.size() != 1 ||
+        sparrowNoHandoff.trades.front().exitReason != "end_of_data")
+        return 11;
+
     std::cout << "shared trend-grid execution tests passed\n";
     return 0;
 }
