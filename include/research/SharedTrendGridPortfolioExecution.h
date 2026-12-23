@@ -508,7 +508,7 @@ public:
                 const bool originalStopActive = p.protectiveStopEnabled &&
                     (p.account.sleeve != SharedPortfolioSleeve::Trend ||
                     barIndex >= p.stopActivationBar);
-                const bool emergencyStopActive =
+                const bool emergencyStopActive = p.protectiveStopEnabled &&
                     p.account.sleeve == SharedPortfolioSleeve::Trend &&
                     !originalStopActive && p.emergencyStop > 0.0;
                 double activeStop = originalStopActive ? p.stop : p.emergencyStop;
