@@ -189,3 +189,11 @@
 - Candidate controls after H2 start exclusion: 5,966 at 0d; 5,065 at 1d; 2,919 at 3d; 573 at 7d; 74 at 14d; 4 at 21d; 0 at 30d.
 - With 7-day spacing among controls, 20-seed draws selected 93/93 controls under a 3d H2 purge, but only 19–22 under 7d, 3–4 under 14d, and 0 under 30d.
 - Conclusion: a strict 30-day non-overlap H2/control comparison is infeasible under the current event strata and candidate definition. Next validation should focus on forward-time H2-only risk calibration rather than weakening the purge.
+
+
+## 2026-12-24 — Round 25: H2 forward-time risk ranking
+
+- Report: [H2 event-level forward risk validation](2026-12-24-h2-forward-risk-validation-test-25.md)
+- Reproduction script: [round25_h2_forward_validation.py](../../../tools/research/round25_h2_forward_validation.py)
+- Result: 93 H2 events, 54 positive. Initial boundary distance alone achieved event-level forward AUC 0.873 on 2025 (31 test events) and 0.751 on 2026 (26 test events). Direction/regime/ATR did not show stable incremental value; predicted probabilities remained overconfident.
+- Interpretation: candidate risk-ranking signal only, not a calibrated probability or trading signal. Small test samples, overlapping event windows, and event-level dependence remain material limitations.
