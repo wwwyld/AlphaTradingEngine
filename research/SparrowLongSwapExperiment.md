@@ -215,6 +215,33 @@ G34 improves G29 in 2024/2025 but gives back part of that improvement in 2026. I
 
 G6 is not an exact control for G29/G34 because it removes longs from the G1 matrix signal stream, not from G9's breakout-only stream. G35 therefore copies the exact G9 `breakoutSignals`, clears only the Uptrend/long entries, and retains the original breakout short signals, dynamic grid, shared capital, costs, risk limits and 30 OOS folds. G35 provides the fair control for deciding whether any Strategy001 long sleeve adds value over the same short/grid system.
 
+### G35 completed three-year result
+
+G35 completed the same full 1m-history, 30-fold OOS run:
+- Final equity: 10,956.16 USDT; net return: +9.56%; max drawdown: 14.60%; PF: 1.0734; win rate: 28.42%; 862 trades; 15/30 positive folds.
+- Sleeve contribution: original trend shorts 243 trades / +990.90 USDT; dynamic grid 619 trades / -34.74 USDT. There are no long trades.
+- Fold net by year: 2024 +353.91 USDT (4/8 positive); 2025 +501.14 (7/12); 2026 +101.11 (4/10). All three yearly fold aggregates are positive, but only half the individual folds are positive and the total 2.5-year return is modest. This is a positive research baseline, not yet a production acceptance.
+
+G35 materially outperforms every tested Strategy001 long replacement:
+- Versus G29, G35 has 1,788.18 USDT more ending equity, 7.83 percentage points lower max drawdown, and PF 1.073 versus 0.856.
+- Versus G34, G35 has 1,590.69 USDT more ending equity.
+- The G35 result shows that the short/grid system has a positive aggregate edge without a long sleeve. It also establishes that adding Strategy001 longs is not required for the current system to make money.
+
+### G36 completed three-year result
+
+G36 rejects both 4h range and up-impulse long entries, retaining only transition and down-impulse entries. It completed the same 30-fold OOS test:
+- Final equity: 9,287.03 USDT; net return: -7.13%; max drawdown: 17.00%; PF: 0.8722; win rate: 61.44%; 376 trades; 17/30 positive folds.
+- Sleeve contribution: Strategy001 long 211 trades / -402.77 USDT; original shorts 64 trades / -292.80 USDT; grid 101 trades / -17.40 USDT.
+- The long sleeve still has 23 stoploss exits totaling -2,162.69 USDT, offset by 187 ROI exits totaling +1,758.89 USDT. The long sleeve remains negative even after filtering out the two historically negative G29 entry regimes.
+- Within G36, the remaining down-impulse longs were 36 trades / -303.54 USDT; transition longs were 175 trades / -99.23 USDT. The G29 regime bucket averages did not transfer to the new shared-account trade population: once earlier entries are filtered, different later signals occupy the freed slot and can lose too.
+- Fold net by year: 2024 -594.39 USDT (4/8 positive); 2025 -602.63 (6/12); 2026 +484.05 (7/10). It remains negative in two of three yearly aggregates.
+
+### Decision after G35/G36
+
+The strongest tested portfolio is currently G35: original breakout shorts plus unchanged grid, with no long sleeve. G29, G34 and G36 all remain negative. G34/G36 show that regime filters can change which shorts get executed, but they do not make the Strategy001 long sleeve profitable or preserve the short-only baseline.
+
+Do not continue mining 4h regime filters on these same three years. Keep G35 as the research baseline and G29/G34/G36 as failed long-sleeve controls. The next meaningful acceptance step is an untouched forward period / paper run with the exact G35 configuration, tracking fees, slippage, funding, drawdown and monthly stability. No live orders are enabled.
+
 
 ## G36: range plus up-impulse gate
 
