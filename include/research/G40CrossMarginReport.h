@@ -52,7 +52,7 @@ public:
         }
         trades << "order_id,entry_time_ms,exit_time_ms,entry_bar,exit_bar,quantity,target_notional,approved_notional,entry_price,exit_price,stop_price,stop_risk_usdt,entry_slippage_usdt,exit_slippage_usdt,total_slippage_usdt,initial_margin,actual_gross_leverage,liquidation_price_at_entry,gross_pnl,entry_fee,exit_fee,liquidation_fee,funding,net_pnl,exit_reason\n";
         trades << std::setprecision(15);
-        signals << "signal_close_time_ms,signal_close,stop_price,target_price,risk_multiplier,strategy_atr,h1_fast_ema,h1_slow_ema,h4_fast_ema,h4_slow_ema,h1_bearish,h4_bearish,breakout_distance_atr,stop_distance_atr\\n";
+        signals << "signal_close_time_ms,signal_close,stop_price,target_price,risk_multiplier,strategy_atr,h1_fast_ema,h1_slow_ema,h4_fast_ema,h4_slow_ema,h1_bearish,h4_bearish,breakout_distance_atr,stop_distance_atr\n";
         signals << std::setprecision(15);
         for (const auto& s : result.shortSignalDiagnostics) {
             signals << s.signalCloseTimeMs << ',' << s.signalClose << ','
@@ -62,7 +62,7 @@ public:
                     << s.h4FastEma << ',' << s.h4SlowEma << ','
                     << (s.h1FastEma < s.h1SlowEma ? 1 : 0) << ','
                     << (s.h4FastEma < s.h4SlowEma ? 1 : 0) << ','
-                    << s.breakoutDistanceAtr << ',' << s.stopDistanceAtr << '\\n';
+                    << s.breakoutDistanceAtr << ',' << s.stopDistanceAtr << '\n';
         }
         for (const auto& t : result.execution.trades) {
             if (t.entryBar >= bars.candles.size() || t.exitBar >= bars.candles.size()) {
@@ -246,7 +246,8 @@ public:
                     result.execution.initialWalletBalance - 1.0) * 100.0 << '\n'
                 << "max_drawdown_pct=" << result.execution.maxDrawdown * 100.0 << '\n'
                 << "unavailable_official_mark_price_minutes=" << result.unavailableMarkPriceMinutes << '\n'
-                << "source_g9_short_signals=" << result.sourceG9ShortSignals << '\n'
+                << "source_g9_short_signals=" << result.sourceG9ShortSignals << '\n'                << "signal_diagnostics_rows=" << result.shortSignalDiagnostics.size() << '\n'
+
                 << "adapter_short_orders=" << result.adapterShortOrders << '\n'
                 << "accepted_entries=" << result.execution.acceptedEntries << '\n'
                 << "rejected_entries=" << result.execution.rejectedEntries << '\n'
