@@ -241,6 +241,24 @@ The positive total is fragile and must not be presented as a stable daily-profit
 
 G35 is therefore a better research baseline than any tested long-sleeve combination, but its edge is concentrated in a few large winners and has long losing periods. Do not deploy it live from this result alone. The untouched 2026-11-15 onward forward holdout is required before considering even paper acceptance.
 
+### G35 untouched forward holdout: 2026-11-15 to 2026-11-30 15:59:59 UTC
+
+A forward-only run was performed after the 3-year research window ended on 2026-11-14. It used local 1m market data and the last fully funded minute available in the committed funding archive. The holdout lasted 15 days and 16 hours; it is a small sanity check, not a statistically sufficient acceptance sample.
+
+G35 short-only + grid:
+- Initial equity: 10,000 USDT; final equity: 10,147.60 USDT; net return: +1.476%.
+- Max drawdown: 3.12%; PF: 1.220; win rate: 33.33%; 15 trades; max consecutive losses: 4.
+- All 15 trades were original trend shorts; there were zero grid trades.
+- Five winners totaled +818.31 USDT; ten losers totaled -670.71 USDT. Average winner +163.66 USDT; average loser -67.07 USDT.
+- Fees: 83.08 USDT; slippage metric: 33.23 USDT (execution prices already include slippage); net funding: +3.53 USDT.
+
+The same holdout also produced:
+- G29 and G34: final equity 10,196.39 USDT (+1.964%), PF 1.485, max DD 3.53%, 14 trades. G29's six long trades lost -48.20 USDT; its eight original shorts made +244.59 USDT. G34 matched G29 because none of those six long entries were classified as 4h range.
+- G36: final equity 10,186.39 USDT (+1.864%), PF 1.460, max DD 3.62%, 13 trades.
+- G35 underperformed G29/G34 by 48.80 USDT in this short holdout, even though G35 was substantially better over the full 3-year period. The difference comes from the path-dependent short trade population; it does not prove the Strategy001 long sleeve is profitable, because its six long trades lost money.
+
+This forward sample is directionally consistent with the short-only baseline making money, but it is only 15 trades and contains no grid fills. It cannot overturn the 3-year comparison or validate a production edge. Continue collecting untouched data before making a live-trading decision.
+
 ### G36 completed three-year result
 
 G36 rejects both 4h range and up-impulse long entries, retaining only transition and down-impulse entries. It completed the same 30-fold OOS test:
