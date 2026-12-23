@@ -82,3 +82,12 @@
 
 
 - [ATR距离匹配对照与增量价值检验 12](./2026-12-24-atr-distance-matched-incremental-test-12.md)（复算脚本：[atr_match_incremental12.py](../../../tools/research/atr_match_incremental12.py)）：在匹配原始距离、事件年龄、方向、来源与前一根已完成日线阶段后，严格匹配共同支持不足；加入ATR距离未稳定提升三个时间外窗口的AUC（宏平均0.9046 vs 0.9089），但Brier/LogLoss略有改善。结论是ATR边际风险刻度有用，其独立排序增量尚未得到支持。
+
+
+## Round 13 — Distance × volatility response surface
+
+- Report: [2026-12-24 distance-volatility response surface test 13](./2026-12-24-distance-volatility-response-surface-test-13.md)
+- Reproduction script: [response_surface13.py](../../../../tools/research/response_surface13.py)
+- Tests the two-dimensional interaction between percentage distance to the fixed parent boundary and 4h Wilder ATR%.
+- Uses the round-09 H2/control event panel, lagged prior-completed-day regime, event-cluster bootstrap intervals, and chronological 30-day-purged OOT folds.
+- Main result: distance remains the dominant response dimension; ATR refinement is non-monotonic and no stable OOT interaction is established.
