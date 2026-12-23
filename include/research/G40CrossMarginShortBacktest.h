@@ -66,7 +66,9 @@ public:
         const std::vector<SharedPortfolioFundingPoint>& funding,
         const G40CrossMarginConfig& config) const {
         G40CrossMarginBacktestResult out;
-        if (!m15.isValid() || m15.interval != "15m" ||
+        if (!tradeBars.isValid() || tradeBars.interval != "1m" ||
+            !markBars.isValid() || markBars.interval != "1m" ||
+            !m15.isValid() || m15.interval != "15m" ||
             tradeBars.symbol != m15.symbol || markBars.symbol != m15.symbol ||
             regimes15.size() != m15.candles.size() ||
             g9BreakoutSignals.size() != m15.candles.size()) {
