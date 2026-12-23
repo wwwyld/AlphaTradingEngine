@@ -292,3 +292,12 @@
 - Fields include trade OHLC, mark OHLC, mark availability, and account/simulation fields (equity, liquidation_price, in_position, liquidation_triggered). Two rows have mark_price_available=0; liquidation_triggered is zero for every row.
 - No volume, taker direction, OI, funding, market liquidation volume, order-book depth, trader identity, or attention/sentiment series is present.
 - Critical interpretation: account/simulation fields are not market-wide positioning or liquidation observations. The current data supports only a price-path synthetic cohort proxy, not direct measurement of crowd psychology or actual trapped holders.
+
+
+## 2026-12-24 — Round 37: synthetic cost-density volatility pilot
+
+- Report: [Synthetic cost-density and future 24h volatility pilot](./2026-12-24-synthetic-cost-density-volatility-pilot-test-37.md)
+- Builds a bar-equal-weight 30-day historical close-density proxy: fraction of the prior 180 completed 4h closes within ±0.5 current Wilder ATR of the current close. It is not actual holder cost basis or trapped supply.
+- Across 2024–2026, higher density is descriptively associated with lower next-24h range in all three years. Pooled controlled HAC regression coefficient is -1.592 (SE 0.439, p=0.000289), but year-specific coefficient is significant only in 2025; 2024 and 2026 are not significant.
+- Six 24h-spaced phase samples preserve the negative high-vs-low density range difference, but phases are sensitivity samples from the same history, not independent replications.
+- Interpretation: exploratory price-path association only. Next step is to test volatility persistence, matching/stratification, non-overlap OOT, and block-permutation placebos before considering any psychological interpretation.
