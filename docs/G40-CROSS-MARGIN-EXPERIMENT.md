@@ -53,3 +53,18 @@ The old 1% stop-risk cap must not silently resize G40 back toward 1x. G40 report
 ## Implementation status
 
 The independent branch currently contains the cross-margin math module, fee-aware 5x sizing, unit tests, and a strict mark-price cache preparation script. The existing shared execution loop has not yet been wired to the mark-price series or liquidation events, so this is not yet a runnable G40 backtest.
+
+
+## G40 execution implementation status
+
+The dedicated execution path now exists in:
+
+- `include/research/G40CrossMarginShortExecution.h`
+- `include/research/G40CrossMarginShortBacktest.h`
+- `tests/g40_cross_margin_short_execution_tests.cpp`
+
+`G40CrossMarginShortBacktest::runG9` generates the same decision-matrix, breakout-only trend stream used by G9's `BreakoutOnly` experiment, then retains only Downtrend short signals. It passes an empty long stream and an empty grid schedule into the existing strategy adapter. The execution engine independently rejects any non-Trend or non-Short order.
+
+The minute engine validates exact trade/mark candle timestamp alignment, sizes each entry from the current wallet balance at the configured leverage while reserving entry commission, settles short funding with the correct sign, and records per-minute cross-margin snapshots. It checks mark-price liquidation before traded-price stop/target handling. The liquidation trigger price includes configured taker fee, liquidation fee, and liquidation execution slippage so the simulated close does not spend collateral that the trigger equation failed to reserve.
+
+This is an execution primitive and G9 signal adapter, not yet a completed historical G40 report. The offline runner still needs to load the generated `BTCUSDT_markPrice_1m.csv`, load an explicit versioned margin-tier schedule and liquidation-fee assumption, call `runG9` over the full requested date window, and export monthly/quarterly/yearly results and replay data. Until that runner is wired and the three-year job completes, do not quote G40 profitability or claim the full historical test has run.
