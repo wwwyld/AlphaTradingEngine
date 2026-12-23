@@ -134,6 +134,43 @@ int main() {
     assert(officialEntry->signalBar == 148);
     assert(officialExit->signalBar == 173);
 
+    market::KlineSeries rangeGateM5{"BTCUSDT", "5m", {}};
+    double rangeGateClose = 100.0;
+    for (std::size_t i = 0; i < 19 * 48 + 120; ++i) {
+        if (i < 13 * 48) {
+            rangeGateClose = 100.0 - static_cast<double>(i) * 0.015;
+        } else if (i < 19 * 48) {
+            const double k = static_cast<double>(i - 13 * 48);
+            rangeGateClose = 90.64 + 0.015 * std::sin(k * 0.15);
+        } else {
+            const double k = static_cast<double>(i - 19 * 48);
+            rangeGateClose = 90.64 + std::min(k * 0.025, 1.5) +
+                0.005 * std::sin(k * 0.4);
+        }
+        const double rangeGateOpen = i == 0
+            ? rangeGateClose : rangeGateM5.candles.back().close;
+        rangeGateM5.candles.push_back({
+            static_cast<std::int64_t>(i) * 300000,
+            static_cast<std::int64_t>(i + 1) * 300000 - 1,
+            rangeGateOpen, std::max(rangeGateOpen, rangeGateClose) + 0.02,
+            std::min(rangeGateOpen, rangeGateClose) - 0.02,
+            rangeGateClose, 10.0
+        });
+    }
+    const auto unfilteredRangeSignals =
+        research::Strategy001LongStrategy{}.generate(rangeGateM5);
+    const auto filteredRangeSignals =
+        research::Strategy001LongStrategy{}.generate(rangeGateM5, true);
+    const auto hasEntryAt914 = [](const auto& signals) {
+        return std::any_of(signals.begin(), signals.end(),
+            [](const research::SparrowLongEvent& e) {
+                return e.type == research::SparrowLongEventType::EnterLong &&
+                       e.signalBar == 914;
+            });
+    };
+    assert(hasEntryAt914(unfilteredRangeSignals));
+    assert(!hasEntryAt914(filteredRangeSignals));
+
     std::cout << "sparrow_long_signal_tests_passed events=" << events.size()
               << " mapped=" << mapped.size() << "\\n";
     return 0;
