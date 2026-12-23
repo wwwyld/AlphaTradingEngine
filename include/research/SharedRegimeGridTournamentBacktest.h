@@ -102,6 +102,9 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup breakoutBothTrail3RLock15R;
     SharedRegimeGridTournamentGroup sparrowLongSwap;
     SharedRegimeGridTournamentGroup strategy001LongSwap;
+    SharedRegimeGridTournamentGroup strategy001Roi2Stop10;
+    SharedRegimeGridTournamentGroup strategy001Roi1Stop5;
+    SharedRegimeGridTournamentGroup strategy001Roi2Stop5;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -770,6 +773,30 @@ public:
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             executionConfig, false, true);
 
+        auto strategy001Roi2 = executionConfig;
+        strategy001Roi2.strategy001.roi60 = 0.02;
+        out.strategy001Roi2Stop10 = runGroup(
+            "G30_strategy001_roi2_stop10", minuteOos, minuteBars,
+            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            strategy001Roi2, false, true);
+
+        auto strategy001Stop5 = executionConfig;
+        strategy001Stop5.strategy001.stoplossFraction = 0.05;
+        out.strategy001Roi1Stop5 = runGroup(
+            "G31_strategy001_roi1_stop5", minuteOos, minuteBars,
+            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            strategy001Stop5, false, true);
+
+        auto strategy001Roi2Stop5 = strategy001Roi2;
+        strategy001Roi2Stop5.strategy001.stoplossFraction = 0.05;
+        out.strategy001Roi2Stop5 = runGroup(
+            "G32_strategy001_roi2_stop5", minuteOos, minuteBars,
+            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            strategy001Roi2Stop5, false, true);
+
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
@@ -791,7 +818,9 @@ public:
             !out.breakoutShortTrail2RLock1R.valid ||
             !out.breakoutBothTrail2RLock1R.valid ||
             !out.breakoutBothTrail3RLock15R.valid ||
-            !out.sparrowLongSwap.valid || !out.strategy001LongSwap.valid) {
+            !out.sparrowLongSwap.valid || !out.strategy001LongSwap.valid ||
+            !out.strategy001Roi2Stop10.valid || !out.strategy001Roi1Stop5.valid ||
+            !out.strategy001Roi2Stop5.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -849,6 +878,12 @@ public:
                 out.error += ";G28=" + out.sparrowLongSwap.error;
             if (!out.strategy001LongSwap.valid)
                 out.error += ";G29=" + out.strategy001LongSwap.error;
+            if (!out.strategy001Roi2Stop10.valid)
+                out.error += ";G30=" + out.strategy001Roi2Stop10.error;
+            if (!out.strategy001Roi1Stop5.valid)
+                out.error += ";G31=" + out.strategy001Roi1Stop5.error;
+            if (!out.strategy001Roi2Stop5.valid)
+                out.error += ";G32=" + out.strategy001Roi2Stop5.error;
             return out;
         }
 
