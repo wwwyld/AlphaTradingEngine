@@ -115,3 +115,44 @@ The official Strategy001 source configures limit entry and exit orders. G29 curr
 
 ## Acceptance
 Compare G29 against G9 on the same full-history OOS folds. Review net return, drawdown, PF, win rate, fees, slippage, funding, trade count, long/short/grid contribution, MAE/MFE, and fold/year consistency. Do not accept based on win rate alone. No live orders are enabled.
+
+
+## G29 stop-loss path and shared-slot opportunity audit
+
+The corrected G29 trade ledger was re-analysed trade by trade (250 Strategy001 long trades, including 28 stoploss exits).
+
+### Stop-loss path
+
+For the 28 long stoploss trades:
+- Total net loss: -2,492.64 USDT; mean loss: -89.02 USDT.
+- Median holding time: 160.93 hours; mean holding time: 211.57 hours.
+- Mean MFE: 0.0486R; maximum MFE: 0.1384R.
+- 0/28 reached +0.25R MFE; 3/28 reached +0.10R; 14/28 reached +0.05R.
+- All 28 ultimately reached approximately 1R adverse excursion (mean MAE 1.0278R).
+
+This does not look like a trailing-profit problem: none of the stoploss trades ever developed a meaningful favourable excursion. A trailing stop activated at 0.5R, 1R or 2R would not have protected these trades. The next causal question is whether the entry conditions systematically select weak/late long impulses or transition/range regimes.
+
+### Shared Trend-slot opportunity cost
+
+Compared with G9, G29 executed 62 original-short trades instead of 243. Matching by exact 1m entry timestamp:
+- 32 short entries occurred in both ledgers.
+- 211 G9 short entries did not occur in G29.
+- The G9 baseline outcome for those 211 unmatched shorts was +1,340.80 USDT net (73 winners, 138 losers; PF 1.129; win rate 34.6%).
+- 192/211 (91.0%) of those unmatched short entries arrived while a G29 Strategy001 long position was active.
+- The remaining 19 unmatched shorts had +352.50 USDT baseline net PnL; 192 overlapping entries had +988.31 USDT baseline net PnL.
+
+This is a counterfactual opportunity-cost estimate, not a claim that every missed trade would necessarily have filled identically under a different account path. It is nevertheless strong evidence that the long positions' shared Trend-slot occupancy suppressed many profitable baseline short opportunities.
+
+The 32 exact-time matched shorts lost -229.05 USDT in G9 versus -302.36 USDT in G29. Different shared-account equity and position sizing can explain some PnL difference even where entry timestamps match. G29 also had 30 additional short entries at other timestamps for +3.81 USDT net.
+
+### Grid opportunity cost
+
+G9 executed 619 grid trades and G29 executed 63. The 556 G9 grid trades without a G29 entry-time match summed to -28.58 USDT net in the G9 baseline. This suggests that lost grid activity is not the main source of the portfolio deterioration; the original short sleeve is the material opportunity-cost channel.
+
+### Conclusion
+
+The evidence points to two separate defects in the Strategy001 portfolio swap:
+1. Its 28 long stopouts contribute -2,492.64 USDT and almost never show meaningful MFE before stopping.
+2. Its long holding periods occupy the shared Trend slot and suppress a large number of otherwise profitable G9 short entries.
+
+Therefore, do not try to fix G29 only by adding trailing take-profit. The next experiment should first diagnose the 28 long entries' pre-entry regime/impulse quality, then test a portfolio rule that does not let a weak long signal block an eligible short. Keep the original G9 baseline and G29 unchanged as controls.
