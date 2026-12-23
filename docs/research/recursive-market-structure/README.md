@@ -150,3 +150,12 @@
 - Reproduction: [cohort_transfer20.py](../../../tools/research/cohort_transfer20.py)
 - Learns the three-band distance correction from pooled, H2-only, or control-only prior-year OOF predictions, then tests on pooled and separate forward-year cohorts.
 - Main result: H2-derived calibration transfers to ordinary controls in both years; control-derived calibration is less reliable when transferred to H2 in 2026. Pooled calibration remains the safer baseline.
+
+
+## Round 21 — H2/control calibration-transfer estimand audit
+
+- Report: [2026-12-24 cohort exposure and calibration audit 21](./2026-12-24-cohort-exposure-calibration-audit-test-21.md)
+- Diagnostic script: [cohort_exposure_audit21.py](../../../tools/research/cohort_exposure_audit21.py)
+- Audits whether Round-20 transfer asymmetry is sensitive to event-duration/exposure weighting. Daily-row weighting estimates per-at-risk-day hazard; equal-event summaries answer a different event-level question.
+- Code review finding: Round-20 calibration offsets are row-weighted; event-cluster bootstrap preserves dependence but does not change that estimand. The 100-replicate diagnostic bootstrap is too small for fine-grained uncertainty claims.
+- No new numeric transfer result is claimed until the exact generated Round-09 panel is rerun through the audit. The result is therefore a methodological correction, not a new market statistic.
