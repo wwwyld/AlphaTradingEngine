@@ -87,6 +87,18 @@ int main() {
     assert(std::abs(officialPortfolio.orders.front().roi60 - 0.01) < 1e-12);
     assert(officialPortfolio.exits.front().onlyIfProfitable);
 
+    research::Strategy001LongPortfolioConfig tightened;
+    tightened.stoplossFraction = 0.05;
+    tightened.roi60 = 0.02;
+    const auto tightenedPortfolio = research::buildStrategy001LongPortfolioEvents(
+        minute, mapped, 10000.0, 0.01, 2.0, tightened);
+    assert(tightenedPortfolio.valid);
+    assert(tightenedPortfolio.orders.size() == 1);
+    assert(std::abs(tightenedPortfolio.orders.front().stopPrice -
+        tightenedPortfolio.orders.front().requestedQuantity * 0.0 -
+        (minute.candles[10].open * 1.0002 * 0.95)) < 1e-8);
+    assert(std::abs(tightenedPortfolio.orders.front().roi60 - 0.02) < 1e-12);
+
     // Official Strategy001 conditions: EMA20/50 golden cross with a green
     // Heikin-Ashi candle above EMA20; EMA50/100 golden cross with a red
     // Heikin-Ashi candle below EMA20.
