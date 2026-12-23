@@ -170,3 +170,13 @@
 - Finding: Round-20 quarter-wise OOF calibration predictions were chronologically generated, but the concatenated calibration rows were not filtered for full 30-day label maturity before the following test-year boundary. Late prior-year events could therefore contribute labels observed during the test year.
 - Correction: require `event_start + 30 days < test_start - 30 days` before fitting calibration offsets; retain the base-model 30-day event-start purge; emit an explicit timestamp audit; default whole-event paired bootstrap to 2,000 repetitions.
 - Evidence status: Round-20 transfer metrics are exploratory only until rerun. No new numeric result is claimed because the exact Round-09 daily panel is not yet recovered. A fresh panel must be labelled a new replication.
+
+
+## Round 23 — fresh H2/control cohort replication
+
+- Report: [2026-12-24 fresh cohort replication 23](./2026-12-24-fresh-cohort-replication-test-23.md)
+- Reproduction script: [fresh_cohort_replication23.py](../../../tools/research/fresh_cohort_replication23.py)
+- Rebuilt a fresh control cohort from the 1m G40 bars and committed H2 event manifest because the original Round-09 daily control panel is absent. This is explicitly not the original Round-09 sample.
+- 93 eligible H2 events; 93 controls in canonical seed 240624. Distance-to-parent-boundary hazard gradient appears in both cohorts.
+- 20 deterministic control seeds and 2,000 stratified event-cluster bootstrap replicates were run. Seeds are sensitivity draws from one candidate universe, not independent replications.
+- Critical limitation: nearest control/H2 start gap is 4 hours; a strict 31-day H2 purge leaves zero candidates in every year × direction stratum. Cohort differences cannot establish H2 incremental value.
