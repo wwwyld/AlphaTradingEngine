@@ -7,7 +7,9 @@ endpoint and every returned timestamp is checked. The backtest itself remains
 fully offline and consumes only the generated local cache.
 """
 import csv
+import datetime
 import glob
+import io
 import json
 import os
 import time
@@ -17,7 +19,12 @@ import zipfile
 
 ROOT = "data/historical/binance_um/BTCUSDT/markPriceKlines/1m"
 OUT = "data/historical/binance_um/BTCUSDT/BTCUSDT_markPrice_1m.csv"
-API = "https://fapi.binance.com/fapi/v1/markPriceKlines"
+API_HOSTS = [
+    "https://fapi.binance.com", "https://fapi1.binance.com",
+    "https://fapi2.binance.com", "https://fapi3.binance.com",
+    "https://fapi4.binance.com"
+]
+DATA_DAILY = "https://data.binance.vision/data/futures/um/daily/markPriceKlines/BTCUSDT/1m"
 archives = sorted(glob.glob(ROOT + "/BTCUSDT-1m-*.zip"))
 
 def archive_period(path):
@@ -31,44 +38,86 @@ if not archives:
     raise SystemExit("No BTCUSDT mark-price 1m archives found")
 
 def fetch_gap(start_ms, end_ms):
-    """Fetch and validate every minute in a bounded archive gap."""
+    """Repair a bounded gap from daily archives, then alternate public API hosts."""
     expected = list(range(start_ms, end_ms + 1, 60000))
     if not expected or expected[-1] != end_ms or len(expected) > 1000:
         raise SystemExit(
             f"Mark-price archive gap too large or misaligned: {start_ms}..{end_ms}")
-    query = urllib.parse.urlencode({
-        "symbol": "BTCUSDT", "interval": "1m",
-        "startTime": start_ms, "endTime": end_ms, "limit": 1000
-    })
-    request = urllib.request.Request(
-        API + "?" + query, headers={"User-Agent": "AlphaTradingEngine-G40/1.0"})
-    last_error = None
-    for attempt in range(3):
-        try:
-            with urllib.request.urlopen(request, timeout=20) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-            break
-        except Exception as exc:
-            last_error = exc
-            if attempt == 2:
-                raise SystemExit(f"Unable to repair mark-price gap: {last_error}")
-            time.sleep(1 + attempt)
+
     by_time = {}
-    for row in payload:
-        if len(row) < 7:
-            raise SystemExit("Malformed Binance markPriceKlines response")
-        ts = int(row[0])
-        close_time = int(row[6])
-        values = list(map(float, row[1:5]))
-        if close_time != ts + 59999 or not all(v > 0 for v in values):
-            raise SystemExit(f"Invalid Binance repair candle at {ts}")
-        by_time[ts] = [ts, close_time] + values + [0.0]
+    day_starts = sorted({ts - ts % 86400000 for ts in expected})
+    daily_errors = []
+    for day_start in day_starts:
+        day = datetime.datetime.fromtimestamp(
+            day_start / 1000, datetime.timezone.utc).strftime("%Y-%m-%d")
+        url = f"{DATA_DAILY}/BTCUSDT-1m-{day}.zip"
+        try:
+            request = urllib.request.Request(
+                url, headers={"User-Agent": "AlphaTradingEngine-G40/1.0"})
+            with urllib.request.urlopen(request, timeout=30) as response:
+                archive_bytes = response.read()
+            with zipfile.ZipFile(io.BytesIO(archive_bytes)) as z:
+                names = [n for n in z.namelist() if n.endswith(".csv")]
+                if len(names) != 1:
+                    raise ValueError("daily archive must contain exactly one CSV")
+                with z.open(names[0]) as raw:
+                    for row in csv.reader(line.decode("utf-8") for line in raw):
+                        if not row or row[0].strip().lower().replace(" ", "_") == "open_time":
+                            continue
+                        if len(row) < 7:
+                            raise ValueError("malformed daily mark-price row")
+                        ts = int(row[0])
+                        if ts not in expected:
+                            continue
+                        close_time = int(row[6])
+                        values = list(map(float, row[1:5]))
+                        if close_time != ts + 59999 or not all(v > 0 for v in values):
+                            raise ValueError(f"invalid daily repair candle at {ts}")
+                        by_time[ts] = [ts, close_time] + values + [0.0]
+        except Exception as exc:
+            daily_errors.append(f"{day}: {exc}")
+
+    if sorted(by_time) != expected:
+        query = urllib.parse.urlencode({
+            "symbol": "BTCUSDT", "interval": "1m",
+            "startTime": start_ms, "endTime": end_ms, "limit": 1000
+        })
+        last_error = None
+        payload = None
+        for host in API_HOSTS:
+            request = urllib.request.Request(
+                host + "/fapi/v1/markPriceKlines?" + query,
+                headers={"User-Agent": "AlphaTradingEngine-G40/1.0"})
+            for attempt in range(2):
+                try:
+                    with urllib.request.urlopen(request, timeout=20) as response:
+                        payload = json.loads(response.read().decode("utf-8"))
+                    break
+                except Exception as exc:
+                    last_error = exc
+                    time.sleep(0.5 + attempt)
+            if payload is not None:
+                break
+        if payload is None:
+            raise SystemExit(
+                f"Unable to repair mark-price gap from daily archives or Binance API: "
+                f"{daily_errors}; last API error: {last_error}")
+        for row in payload:
+            if len(row) < 7:
+                raise SystemExit("Malformed Binance markPriceKlines response")
+            ts = int(row[0])
+            close_time = int(row[6])
+            values = list(map(float, row[1:5]))
+            if close_time != ts + 59999 or not all(v > 0 for v in values):
+                raise SystemExit(f"Invalid Binance repair candle at {ts}")
+            by_time[ts] = [ts, close_time] + values + [0.0]
+
     if sorted(by_time) != expected:
         raise SystemExit(
-            f"Binance repair did not fill exact gap {start_ms}..{end_ms}: "
+            f"Repair sources did not fill exact gap {start_ms}..{end_ms}: "
             f"expected {len(expected)}, received {len(by_time)}")
-    print(f"repaired_mark_price_minutes={len(expected)} source=Binance_Futures_API "
-          f"from={start_ms} to={end_ms}")
+    print(f"repaired_mark_price_minutes={len(expected)} "
+          f"source=daily_archive_or_Binance_API from={start_ms} to={end_ms}")
     return [by_time[ts] for ts in expected]
 
 rows = 0
