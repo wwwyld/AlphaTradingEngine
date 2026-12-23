@@ -157,13 +157,38 @@ public:
         OpenTrade position;
         bool hasPosition = false;
         double peakEquity = wallet;
+        const auto liquidationPriceWithCloseCosts = [&](double balance,
+                double quantity, double entry) {
+            for (const auto& tier : config.brackets) {
+                const double denominator = quantity *
+                    (1.0 + tier.maintenanceMarginRate +
+                     config.takerFeeRate + config.liquidationFeeRate);
+                const double candidate = (balance + quantity * entry +
+                    tier.maintenanceAmount) / denominator;
+                const double notional = quantity * candidate;
+                if (candidate > 0.0 && notional >= tier.notionalFloor &&
+                    (tier.notionalCap == 0.0 || notional < tier.notionalCap))
+                    return candidate;
+            }
+            return -1.0;
+        };
         const auto snapshotAt = [&](double mark) -> CrossMarginSnapshot {
             if (!hasPosition) return CrossMarginSnapshot{};
             CrossMarginAccount account;
             account.walletBalance = wallet;
             account.positions.push_back({position.trade.quantity,
                 position.trade.entryPrice, mark, config.targetLeverage, true});
-            return evaluateSingleShortCrossMargin(account, config.brackets);
+            auto snapshot = evaluateSingleShortCrossMargin(account, config.brackets);
+            if (!snapshot.valid) return snapshot;
+            snapshot.liquidationPrice = liquidationPriceWithCloseCosts(
+                wallet, position.trade.quantity, position.trade.entryPrice);
+            const double closeCosts = snapshot.grossNotional *
+                (config.takerFeeRate + config.liquidationFeeRate);
+            snapshot.liquidationTriggered =
+                snapshot.marginBalance <= snapshot.maintenanceMargin + closeCosts;
+            snapshot.valid = snapshot.liquidationPrice > 0.0 &&
+                std::isfinite(snapshot.liquidationPrice);
+            return snapshot;
         };
         const auto closeAt = [&](std::size_t bar, double rawPrice,
                                  const char* reason, bool liquidated) -> bool {
@@ -277,8 +302,7 @@ public:
                     position.trade.entryFee = sized.entryFee;
                     wallet -= sized.entryFee;
                     position.trade.liquidationPriceAtEntry =
-                        crossShortLiquidationPrice(wallet, sized.quantity, fill,
-                                                   config.brackets);
+                        liquidationPriceWithCloseCosts(wallet, sized.quantity, fill);
                     if (!(position.trade.liquidationPriceAtEntry > fill))
                         return fail("g40_entry_has_no_valid_liquidation_price");
                     out.totalFees += sized.entryFee;
