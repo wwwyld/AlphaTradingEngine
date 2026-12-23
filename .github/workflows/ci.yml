@@ -163,3 +163,48 @@ jobs:
             data/historical/binance_um/BTCUSDT/daily_sentiment_factors.csv
           if-no-files-found: warn
           retention-days: 30
+
+
+  g40-cross-margin-backtest:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[run-g40-cross-margin]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          for source in /etc/apt/sources.list.d/*; do
+            if [ -f "$source" ] && grep -q "packages.microsoft.com" "$source"; then
+              sudo rm -f "$source"
+            fi
+          done
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev unzip
+      - name: Materialize local trade, timeframe and funding caches
+        run: bash scripts/materialize_btcusdt_1m_cache.sh
+      - name: Prepare continuous local mark-price cache
+        run: python3 scripts/prepare_btcusdt_mark_prices.py
+      - name: Require explicit BTCUSDT margin tier schedule
+        run: |
+          test -s data/historical/binance_um/BTCUSDT/BTCUSDT_margin_brackets.csv
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+      - name: Run full 36-month G40 5x cross-margin short-only backtest
+        run: |
+          set -euo pipefail
+          mkdir -p reports/g40
+          ./build/binance_trader --g40-cross-margin \
+            --start-ms=1701388800000 \
+            --end-ms=1796083140000 \
+            --cache-dir=data/historical/binance_um/BTCUSDT \
+            2>&1 | tee reports/g40/G40_run.log
+      - name: Upload G40 reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: g40-cross-margin-36-months
+          path: reports/g40/
+          if-no-files-found: warn
+          retention-days: 30
