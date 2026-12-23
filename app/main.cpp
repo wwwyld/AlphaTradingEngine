@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <climits>
+#include <cmath>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -25,6 +26,16 @@ bool parseInt64Arg(const std::string& text, std::int64_t& value) {
         std::size_t used = 0;
         const auto parsed = std::stoll(text, &used);
         if (used != text.size() || parsed < 0) return false;
+        value = parsed;
+        return true;
+    } catch (...) { return false; }
+}
+
+bool parseDoubleArg(const std::string& text, double& value) {
+    try {
+        std::size_t used = 0;
+        const double parsed = std::stod(text, &used);
+        if (used != text.size() || !std::isfinite(parsed)) return false;
         value = parsed;
         return true;
     } catch (...) { return false; }
@@ -197,6 +208,8 @@ int main(int argc, char** argv)
     bool sharedTournamentOnly = false;
     bool g35ForwardHoldout = false;
     bool g40CrossMargin = false;
+    double g40StopRiskFraction = 0.0;
+    std::string g40ReportDirectory = "reports/g40";
     std::int64_t startTimeMs = -1;
     std::int64_t endTimeMs = 0;
 
@@ -217,7 +230,19 @@ int main(int argc, char** argv)
             sharedTournamentOnly = true;
             g35ForwardHoldout = true;
         }
-        else if (arg.rfind("--start-ms=", 0) == 0) {
+        else if (arg.rfind("--g40-risk-fraction=", 0) == 0) {
+            if (!parseDoubleArg(arg.substr(20), g40StopRiskFraction) ||
+                g40StopRiskFraction < 0.0 || g40StopRiskFraction > 1.0) {
+                std::cerr << "invalid --g40-risk-fraction value (expected 0..1)\\n";
+                return 2;
+            }
+        } else if (arg.rfind("--g40-report-dir=", 0) == 0) {
+            g40ReportDirectory = arg.substr(17);
+            if (g40ReportDirectory.empty()) {
+                std::cerr << "empty --g40-report-dir value\\n";
+                return 2;
+            }
+        } else if (arg.rfind("--start-ms=", 0) == 0) {
             if (!parseInt64Arg(arg.substr(11), startTimeMs)) {
                 std::cerr << "invalid --start-ms value\n";
                 return 2;
@@ -257,7 +282,8 @@ int main(int argc, char** argv)
         }
         if (g40CrossMargin)
             return research::G40CrossMarginOfflineRunner::run(
-                startTimeMs, endTimeMs, cacheDirectory);
+                startTimeMs, endTimeMs, cacheDirectory,
+                g40ReportDirectory, g40StopRiskFraction);
         return research::OfflineBtcusdtBacktestRunner::run(
             startTimeMs, endTimeMs, cacheDirectory, sharedTournamentOnly,
             g35ForwardHoldout);
