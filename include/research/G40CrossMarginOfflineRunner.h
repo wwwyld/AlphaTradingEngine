@@ -192,7 +192,7 @@ private:
             return false;
         }
         stripCr(line);
-        if (line != "effective_from_ms,notional_floor,notional_cap,maintenance_margin_rate,maintenance_amount,liquidation_fee_rate") {
+        if (line != "effective_from_ms,affects_existing_positions,notional_floor,notional_cap,maintenance_margin_rate,maintenance_amount,liquidation_fee_rate") {
             error = "margin bracket CSV header mismatch";
             return false;
         }
@@ -200,17 +200,18 @@ private:
             stripCr(line);
             if (line.empty()) continue;
             const auto f = split(line);
-            if (f.size() != 6) { error = "malformed margin bracket row"; return false; }
+            if (f.size() != 7) { error = "malformed margin bracket row"; return false; }
             try {
                 const auto effective = std::stoll(f[0]);
+                const int affectsExisting = std::stoi(f[1]);
                 CrossMarginBracket bracket;
-                bracket.notionalFloor = std::stod(f[1]);
-                bracket.notionalCap = std::stod(f[2]);
-                bracket.maintenanceMarginRate = std::stod(f[3]);
-                bracket.maintenanceAmount = std::stod(f[4]);
-                const double fee = std::stod(f[5]);
-                if (effective <= 0 || !std::isfinite(fee) ||
-                    fee < 0.0 || fee > 0.1) {
+                bracket.notionalFloor = std::stod(f[2]);
+                bracket.notionalCap = std::stod(f[3]);
+                bracket.maintenanceMarginRate = std::stod(f[4]);
+                bracket.maintenanceAmount = std::stod(f[5]);
+                const double fee = std::stod(f[6]);
+                if (effective <= 0 || (affectsExisting != 0 && affectsExisting != 1) ||
+                    !std::isfinite(fee) || fee < 0.0 || fee > 0.1) {
                     error = "invalid effective timestamp or liquidation fee";
                     return false;
                 }
@@ -224,9 +225,11 @@ private:
                     G40MarginTierSchedule schedule;
                     schedule.effectiveFromMs = effective;
                     schedule.liquidationFeeRate = fee;
+                    schedule.affectsExistingPositions = affectsExisting == 1;
                     config.tierSchedules.push_back(std::move(schedule));
-                } else if (std::abs(
-                    config.tierSchedules.back().liquidationFeeRate - fee) > 1e-12) {
+                } else if (config.tierSchedules.back().affectsExistingPositions !=
+                               (affectsExisting == 1) ||
+                           std::abs(config.tierSchedules.back().liquidationFeeRate - fee) > 1e-12) {
                     error = "liquidation fee must be constant within one effective schedule";
                     return false;
                 }
