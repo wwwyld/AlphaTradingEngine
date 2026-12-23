@@ -265,3 +265,12 @@
 - Rebuilds EMA20/EMA50 and EMA10/EMA30 states from raw 1m bars, aligns both definitions to the exact same 6,271 anchor timestamps, and compares target/state agreement plus forward memory models.
 - Main result: future 24h target labels agree only 79.22% across the two EMA definitions; daily current-state agreement falls to 67.58% in 2026. EMA20/50 counts6 improves all six 2026 non-overlap phases, while EMA10/30 counts6 has near-zero average phase improvement and full six-lag history degrades all six phases.
 - Interpretation: path-memory and compression findings are materially state-definition-dependent. Do not claim a universal recursive state representation or minimal sufficient state.
+
+
+## 2026-12-24 — Round 34: ATR-normalized state definition
+
+- Report: [ATR-normalized trend-position state test](./2026-12-24-atr-normalized-state-test-34.md)
+- Reproduction script: [atr_normalized_state34.py](../../../tools/research/atr_normalized_state34.py)
+- Rebuilds 15m/1h/4h/1d states from OHLC using distance from EMA50 normalized by Wilder ATR14; tests ±0.5 ATR and ±1.0 ATR neutral bands.
+- Main result: wider bands increase neutral-state share from about 17% to 34%. Forward-year memory models often improve full-year LogLoss, but phase-offset non-overlap checks are inconsistent; only the ±1 ATR 2026 counts/sequence summaries improve 5/6 phases.
+- Interpretation: ATR-normalized position is a candidate state representation, not a validated universal state machine. Next test should map threshold response and stability before adding more memory features.
