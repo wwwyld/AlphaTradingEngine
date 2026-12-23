@@ -419,14 +419,14 @@ public:
             if (hasPosition) {
                 // Mark-price liquidation always has priority over traded-price
                 // stop/target checks when both are touched in the same 1m bar.
-                const auto atOpen = snapshotAt(mark.open, trade.openTimeMs);
+                const auto atOpen = snapshotAt(mark.open);
                 if (!atOpen.valid) return fail("g40_invalid_post_entry_open_snapshot");
                 if (mark.open >= atOpen.liquidationPrice) {
                     if (!closeAt(bar, mark.open,
                                  "cross_margin_liquidation", true))
                         return fail("g40_wallet_depleted_on_liquidation");
                 } else {
-                    const auto s = snapshotAt(mark.high, trade.openTimeMs);
+                    const auto s = snapshotAt(mark.high);
                     if (!s.valid) return fail("g40_invalid_post_entry_mark_snapshot");
                     if (mark.high >= s.liquidationPrice) {
                         if (!closeAt(bar, s.liquidationPrice,
