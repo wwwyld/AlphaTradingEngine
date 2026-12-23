@@ -1,0 +1,360 @@
+#pragma once
+
+#include "market/Candle.h"
+#include "research/CrossMarginAccountModel.h"
+#include "research/SharedTrendGridPortfolioExecution.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <string>
+#include <vector>
+
+namespace research {
+
+struct G40CrossMarginConfig {
+    double initialWalletBalance = 10000.0;
+    double targetLeverage = 5.0;
+    double takerFeeRate = 0.0005;
+    double slippageBps = 2.0;
+    // Must be explicitly selected from the applicable exchange tier schedule.
+    double liquidationFeeRate = 0.0;
+    std::vector<CrossMarginBracket> brackets;
+};
+
+struct G40CrossMarginTrade {
+    std::uint64_t orderId = 0;
+    std::size_t entryBar = 0;
+    std::size_t exitBar = 0;
+    double quantity = 0.0;
+    double entryPrice = 0.0;
+    double exitPrice = 0.0;
+    double initialMargin = 0.0;
+    double actualGrossLeverage = 0.0;
+    double liquidationPriceAtEntry = 0.0;
+    double grossPnl = 0.0;
+    double entryFee = 0.0;
+    double exitFee = 0.0;
+    double liquidationFee = 0.0;
+    double funding = 0.0;
+    double netPnl = 0.0;
+    std::string exitReason;
+};
+
+struct G40CrossMarginMinute {
+    std::int64_t timestampMs = 0;
+    double markPrice = 0.0;
+    double walletBalance = 0.0;
+    double marginBalance = 0.0;
+    double maintenanceMargin = 0.0;
+    double availableBalance = 0.0;
+    double marginRatio = 0.0;
+    double liquidationPrice = 0.0;
+    bool inPosition = false;
+    bool liquidationTriggered = false;
+};
+
+struct G40CrossMarginResult {
+    bool valid = false;
+    std::string error;
+    double initialWalletBalance = 0.0;
+    double finalWalletBalance = 0.0;
+    double totalFees = 0.0;
+    double totalFunding = 0.0;
+    double totalLiquidationFees = 0.0;
+    double maxDrawdown = 0.0;
+    std::size_t acceptedEntries = 0;
+    std::size_t rejectedEntries = 0;
+    std::size_t liquidationCount = 0;
+    std::vector<G40CrossMarginTrade> trades;
+    std::vector<G40CrossMarginMinute> minutes;
+};
+
+class G40CrossMarginShortExecution {
+public:
+    G40CrossMarginResult run(
+        const market::KlineSeries& tradeBars,
+        const market::KlineSeries& markBars,
+        const std::vector<SharedPortfolioEntryOrder>& orders,
+        const std::vector<SharedPortfolioRegimePoint>& regimes,
+        const std::vector<SharedPortfolioFundingPoint>& funding,
+        const G40CrossMarginConfig& config) const {
+        G40CrossMarginResult out;
+        out.initialWalletBalance = config.initialWalletBalance;
+        out.finalWalletBalance = config.initialWalletBalance;
+        const auto fail = [&](const char* why) {
+            out.valid = false; out.error = why; return out;
+        };
+        const std::size_t n = tradeBars.candles.size();
+        if (!tradeBars.isValid() || !markBars.isValid() ||
+            tradeBars.interval != "1m" || markBars.interval != "1m" ||
+            tradeBars.symbol != markBars.symbol || n == 0 ||
+            markBars.candles.size() != n ||
+            !std::isfinite(config.initialWalletBalance) ||
+            config.initialWalletBalance <= 0.0 ||
+            !std::isfinite(config.targetLeverage) || config.targetLeverage <= 1.0 ||
+            !std::isfinite(config.takerFeeRate) || config.takerFeeRate < 0.0 ||
+            config.takerFeeRate > 0.1 ||
+            !std::isfinite(config.slippageBps) || config.slippageBps < 0.0 ||
+            config.slippageBps >= 10000.0 ||
+            !std::isfinite(config.liquidationFeeRate) ||
+            config.liquidationFeeRate < 0.0 || config.liquidationFeeRate > 0.1 ||
+            !validCrossMarginBrackets(config.brackets))
+            return fail("invalid_g40_cross_margin_input");
+
+        for (std::size_t i = 0; i < n; ++i) {
+            const auto& t = tradeBars.candles[i];
+            const auto& m = markBars.candles[i];
+            if (t.openTimeMs != m.openTimeMs || t.closeTimeMs != m.closeTimeMs ||
+                !std::isfinite(m.open) || !std::isfinite(m.high) ||
+                !std::isfinite(m.low) || !std::isfinite(m.close) ||
+                m.low <= 0.0 || m.high < m.low || m.open < m.low ||
+                m.open > m.high || m.close < m.low || m.close > m.high)
+                return fail("g40_mark_price_timeline_mismatch");
+        }
+        for (std::size_t i = 0; i < orders.size(); ++i) {
+            const auto& o = orders[i];
+            if (o.orderId == 0 || o.activationBar >= n ||
+                o.sleeve != SharedPortfolioSleeve::Trend ||
+                o.side != SharedPortfolioSide::Short ||
+                o.kind != SharedPortfolioOrderKind::MarketAtOpen ||
+                !std::isfinite(o.requestedQuantity) || o.requestedQuantity <= 0.0 ||
+                !std::isfinite(o.stopPrice) || o.stopPrice <= 0.0 ||
+                !std::isfinite(o.targetPrice) || o.targetPrice < 0.0 ||
+                (i && (o.activationBar < orders[i - 1].activationBar ||
+                 (o.activationBar == orders[i - 1].activationBar &&
+                  o.orderId <= orders[i - 1].orderId))))
+                return fail("g40_only_sorted_trend_short_market_orders_allowed");
+        }
+        for (std::size_t i = 0; i < regimes.size(); ++i)
+            if (regimes[i].executionBar >= n ||
+                (regimes[i].regime != market::Regime::Unknown &&
+                 regimes[i].regime != market::Regime::Downtrend &&
+                 regimes[i].regime != market::Regime::Uptrend &&
+                 regimes[i].regime != market::Regime::Range) ||
+                (i && regimes[i].executionBar <= regimes[i - 1].executionBar))
+                return fail("invalid_g40_regime_schedule");
+        for (std::size_t i = 0; i < funding.size(); ++i) {
+            if (funding[i].timestampMs < tradeBars.candles.front().openTimeMs ||
+                !std::isfinite(funding[i].markPrice) || funding[i].markPrice <= 0.0 ||
+                !std::isfinite(funding[i].fundingRate) ||
+                (i && funding[i].timestampMs <= funding[i - 1].timestampMs))
+                return fail("invalid_g40_funding_schedule");
+        }
+
+        struct OpenTrade {
+            G40CrossMarginTrade trade;
+            double funding = 0.0;
+        };
+        double wallet = config.initialWalletBalance;
+        const double slip = config.slippageBps / 10000.0;
+        std::size_t orderCursor = 0, regimeCursor = 0, fundingCursor = 0;
+        market::Regime regime = market::Regime::Unknown;
+        OpenTrade position;
+        bool hasPosition = false;
+        double peakEquity = wallet;
+        const auto snapshotAt = [&](double mark) -> CrossMarginSnapshot {
+            if (!hasPosition) return CrossMarginSnapshot{};
+            CrossMarginAccount account;
+            account.walletBalance = wallet;
+            account.positions.push_back({position.trade.quantity,
+                position.trade.entryPrice, mark, config.targetLeverage, true});
+            return evaluateSingleShortCrossMargin(account, config.brackets);
+        };
+        const auto closeAt = [&](std::size_t bar, double rawPrice,
+                                 const char* reason, bool liquidated) -> bool {
+            if (!hasPosition || !std::isfinite(rawPrice) || rawPrice <= 0.0)
+                return false;
+            const double exit = rawPrice * (1.0 + slip);
+            const double notional = position.trade.quantity * exit;
+            const double exitFee = notional * config.takerFeeRate;
+            const double liqFee = liquidated
+                ? notional * config.liquidationFeeRate : 0.0;
+            const double gross = position.trade.quantity *
+                (position.trade.entryPrice - exit);
+            wallet += gross - exitFee - liqFee;
+            position.trade.exitBar = bar;
+            position.trade.exitPrice = exit;
+            position.trade.grossPnl = gross;
+            position.trade.exitFee = exitFee;
+            position.trade.liquidationFee = liqFee;
+            position.trade.funding = position.funding;
+            position.trade.netPnl = gross - position.trade.entryFee -
+                exitFee - liqFee + position.funding;
+            position.trade.exitReason = reason;
+            out.totalFees += exitFee;
+            out.totalLiquidationFees += liqFee;
+            if (liquidated) ++out.liquidationCount;
+            out.trades.push_back(position.trade);
+            hasPosition = false;
+            return std::isfinite(wallet) && wallet > 0.0;
+        };
+
+        for (std::size_t bar = 0; bar < n; ++bar) {
+            const auto& trade = tradeBars.candles[bar];
+            const auto& mark = markBars.candles[bar];
+
+            while (fundingCursor < funding.size() &&
+                   funding[fundingCursor].timestampMs <= trade.openTimeMs) {
+                const auto& f = funding[fundingCursor++];
+                if (hasPosition && f.timestampMs >=
+                    tradeBars.candles[position.trade.entryBar].openTimeMs) {
+                    const double payment = position.trade.quantity *
+                        f.markPrice * f.fundingRate;
+                    wallet -= payment;
+                    position.funding -= payment;
+                    out.totalFunding -= payment;
+                }
+            }
+
+            if (hasPosition) {
+                auto s = snapshotAt(mark.open);
+                if (!s.valid) return fail("g40_invalid_cross_margin_open_snapshot");
+                if (s.liquidationTriggered || mark.open >= s.liquidationPrice) {
+                    if (!closeAt(bar, std::max(mark.open, s.liquidationPrice),
+                                 "cross_margin_liquidation", true))
+                        return fail("g40_wallet_depleted_on_liquidation");
+                } else {
+                    s = snapshotAt(mark.high);
+                    if (!s.valid) return fail("g40_invalid_cross_margin_high_snapshot");
+                    if (mark.high >= s.liquidationPrice) {
+                        if (!closeAt(bar, s.liquidationPrice,
+                                     "cross_margin_liquidation", true))
+                            return fail("g40_wallet_depleted_on_liquidation");
+                    }
+                }
+            }
+
+            while (regimeCursor < regimes.size() &&
+                   regimes[regimeCursor].executionBar == bar) {
+                regime = regimes[regimeCursor++].regime;
+                if (hasPosition && regime != market::Regime::Downtrend)
+                    if (!closeAt(bar, trade.open, "trend_regime_handoff", false))
+                        return fail("g40_wallet_depleted_on_regime_exit");
+            }
+
+            if (hasPosition) {
+                const double stop = position.trade.entryPrice > 0.0
+                    ? (trade.open >= position.trade.entryPrice * 1.0000001
+                        ? position.trade.entryPrice * 1.0000001 : 0.0) : 0.0;
+                (void)stop;
+                // Liquidation was checked first using mark-price OHLC. Ordinary
+                // stop/target orders then execute on traded-price OHLC.
+                const double stopPrice = position.trade.liquidationPriceAtEntry > 0.0
+                    ? position.trade.liquidationPriceAtEntry : 0.0;
+                (void)stopPrice;
+            }
+
+            if (!hasPosition) {
+                while (orderCursor < orders.size() &&
+                       orders[orderCursor].activationBar == bar) {
+                    const auto& o = orders[orderCursor++];
+                    if (regime != market::Regime::Downtrend) {
+                        ++out.rejectedEntries;
+                        continue;
+                    }
+                    const double raw = trade.open;
+                    const double fill = raw * (1.0 - slip);
+                    if (o.stopPrice <= fill ||
+                        (o.targetPrice > 0.0 && o.targetPrice >= fill)) {
+                        ++out.rejectedEntries;
+                        continue;
+                    }
+                    const auto sized = sizeCrossMarginEntry(
+                        wallet, fill, config.targetLeverage, config.takerFeeRate);
+                    if (!sized.valid || sized.quantity <= 0.0) {
+                        ++out.rejectedEntries;
+                        continue;
+                    }
+                    position = OpenTrade{};
+                    position.trade.orderId = o.orderId;
+                    position.trade.entryBar = bar;
+                    position.trade.quantity = sized.quantity;
+                    position.trade.entryPrice = fill;
+                    position.trade.initialMargin = sized.initialMargin;
+                    position.trade.actualGrossLeverage = sized.actualLeverage;
+                    position.trade.entryFee = sized.entryFee;
+                    wallet -= sized.entryFee;
+                    position.trade.liquidationPriceAtEntry =
+                        crossShortLiquidationPrice(wallet, sized.quantity, fill,
+                                                   config.brackets);
+                    if (!(position.trade.liquidationPriceAtEntry > fill))
+                        return fail("g40_entry_has_no_valid_liquidation_price");
+                    out.totalFees += sized.entryFee;
+                    ++out.acceptedEntries;
+                    hasPosition = true;
+                    break;
+                }
+            }
+
+            if (hasPosition) {
+                // Mark-price liquidation always has priority over traded-price
+                // stop/target checks when both are touched in the same 1m bar.
+                const auto s = snapshotAt(mark.high);
+                if (!s.valid) return fail("g40_invalid_post_entry_mark_snapshot");
+                if (mark.high >= s.liquidationPrice) {
+                    if (!closeAt(bar, s.liquidationPrice,
+                                 "cross_margin_liquidation", true))
+                        return fail("g40_wallet_depleted_on_liquidation");
+                } else {
+                    // Stop and target are attached to the original G9 order.
+                    // The active order values are retained separately below.
+                    const auto& source = orders[orderCursor - 1];
+                    const bool stopHit = trade.open >= source.stopPrice ||
+                                         trade.high >= source.stopPrice;
+                    const bool targetHit = source.targetPrice > 0.0 &&
+                        (trade.open <= source.targetPrice ||
+                         trade.low <= source.targetPrice);
+                    if (stopHit || targetHit) {
+                        const double rawExit = stopHit
+                            ? std::max(trade.open, source.stopPrice)
+                            : std::min(trade.open, source.targetPrice);
+                        if (!closeAt(bar, rawExit,
+                            stopHit ? "stop_loss" : "take_profit", false))
+                            return fail("g40_wallet_depleted_on_trade_exit");
+                    }
+                }
+            }
+
+            G40CrossMarginMinute minute;
+            minute.timestampMs = trade.openTimeMs;
+            minute.markPrice = mark.close;
+            minute.walletBalance = wallet;
+            minute.inPosition = hasPosition;
+            if (hasPosition) {
+                const auto s = snapshotAt(mark.close);
+                if (!s.valid) return fail("g40_invalid_minute_snapshot");
+                minute.marginBalance = s.marginBalance;
+                minute.maintenanceMargin = s.maintenanceMargin;
+                minute.availableBalance = s.availableBalance;
+                minute.marginRatio = s.marginRatio;
+                minute.liquidationPrice = s.liquidationPrice;
+                minute.liquidationTriggered = s.liquidationTriggered;
+            } else {
+                minute.marginBalance = wallet;
+                minute.availableBalance = wallet;
+            }
+            out.minutes.push_back(minute);
+            const double equity = hasPosition
+                ? wallet + position.trade.quantity *
+                    (position.trade.entryPrice - mark.close) : wallet;
+            peakEquity = std::max(peakEquity, equity);
+            if (peakEquity > 0.0)
+                out.maxDrawdown = std::max(out.maxDrawdown,
+                    (peakEquity - equity) / peakEquity);
+        }
+
+        if (hasPosition &&
+            !closeAt(n - 1, tradeBars.candles.back().close, "end_of_data", false))
+            return fail("g40_wallet_depleted_at_end_of_data");
+        out.finalWalletBalance = wallet;
+        out.valid = std::isfinite(wallet) && wallet > 0.0 &&
+            std::isfinite(out.maxDrawdown);
+        if (!out.valid) out.error = "g40_non_finite_result";
+        return out;
+    }
+};
+
+} // namespace research
