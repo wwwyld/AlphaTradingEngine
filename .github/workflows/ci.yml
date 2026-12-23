@@ -9,6 +9,7 @@ on:
       - research/isolated-grid-parameter-tournament
       - research/trend-direction-repair
       - research/trend-entry-mode-tournament
+      - research/g40-short-only-5x-cross
   pull_request:
     branches:
       - main
