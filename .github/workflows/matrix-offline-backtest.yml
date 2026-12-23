@@ -58,6 +58,7 @@ jobs:
 
           # Fail closed unless this run actually produced the five PR #26 groups.
           # G37 freezes G35 signals and grid; only taker fees/slippage are 1.5x.
+          # G38 adds baseline long candidates in Unknown regimes to the shared account.
           for group in \
             G8_matrix_pullback_only \
             G9_matrix_breakout_only \
