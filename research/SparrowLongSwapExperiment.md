@@ -38,6 +38,12 @@ G29 implements the official EMA/Heikin-Ashi conditions, `exit_profit_only`, the 
 - ROI and stoploss exits remain active regardless of `exit_profit_only`.
 - ROI trigger prices are solved against net profit after entry/exit taker fees, execution slippage and funding settled to the trigger bar, rather than treating a raw +5% price move as +5% net ROI.
 
+## First G29 run: diagnostic only, not accepted comparison
+
+The first full G29 run completed on commit `66f8255`, but post-run ledger inspection found that G28/G29 had been passed the default `g1Signals` stream instead of G9's `breakoutSignals`. That changed which original short entries competed for the shared Trend slot. Its combined result is therefore not a valid one-variable comparison against G9 and must not be used to accept/reject the swap.
+
+The first-run G29 long-side ledger is still useful as a diagnostic of the Strategy001 exit asymmetry, but accepted long entries can also be affected by shared-slot occupancy from the wrong short stream. Treat those figures as preliminary only. A corrected rerun now passes the exact G9 `breakoutSignals` stream into both G28 and G29.
+
 ## Execution-model limitation
 The official Strategy001 source configures limit entry and exit orders. G29 currently uses the already-established perpetual-market adaptation: market fills at the next executable 1m open with taker fees and configured slippage. The exact original limit price, time-in-force, expiry and non-guaranteed fill rules have not been established. Therefore G29 is a full-signal/ROI/stoploss port with an explicit market execution adaptation, not an exact reproduction of Freqtrade's limit-order fill model.
 
