@@ -105,6 +105,7 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup strategy001Roi2Stop10;
     SharedRegimeGridTournamentGroup strategy001Roi1Stop5;
     SharedRegimeGridTournamentGroup strategy001Roi2Stop5;
+    SharedRegimeGridTournamentGroup strategy001Roi3Stop10;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -797,6 +798,14 @@ public:
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             strategy001Roi2Stop5, false, true);
 
+        auto strategy001Roi3 = executionConfig;
+        strategy001Roi3.strategy001.roi60 = 0.03;
+        out.strategy001Roi3Stop10 = runGroup(
+            "G33_strategy001_roi3_stop10", minuteOos, minuteBars,
+            m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            strategy001Roi3, false, true);
+
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
@@ -820,7 +829,7 @@ public:
             !out.breakoutBothTrail3RLock15R.valid ||
             !out.sparrowLongSwap.valid || !out.strategy001LongSwap.valid ||
             !out.strategy001Roi2Stop10.valid || !out.strategy001Roi1Stop5.valid ||
-            !out.strategy001Roi2Stop5.valid) {
+            !out.strategy001Roi2Stop5.valid || !out.strategy001Roi3Stop10.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -884,6 +893,8 @@ public:
                 out.error += ";G31=" + out.strategy001Roi1Stop5.error;
             if (!out.strategy001Roi2Stop5.valid)
                 out.error += ";G32=" + out.strategy001Roi2Stop5.error;
+            if (!out.strategy001Roi3Stop10.valid)
+                out.error += ";G33=" + out.strategy001Roi3Stop10.error;
             return out;
         }
 
