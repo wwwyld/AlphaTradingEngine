@@ -219,3 +219,26 @@ G6 is not an exact control for G29/G34 because it removes longs from the G1 matr
 ## G36: range plus up-impulse gate
 
 G36 applies both causal 4h gates: reject entries when the last completed 4h regime is either `range` or `up_impulse`. The hypothesis is that the 5m EMA/Heikin-Ashi cross can either chop in a range or arrive late after an already-extended 4h upside impulse. G36 keeps down-impulse and transition entries, while preserving all G29 exits, sizing, short signals, grid, fees, slippage, funding and OOS folds. It is compared against G29, G34 and the exact G9 short-only control G35; no parameter sweep is intended.
+
+
+## Final three-year comparison: G35 short-only control versus Sparrow long variants
+
+All figures below use the same 30 OOS folds, full local BTCUSDT 1m history, 1x gross leverage cap, shared 1% risk budget, taker fees, slippage and funding.
+
+| Group | Final equity | Net return | Max DD | PF | Win rate | Trades | Positive folds |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| G9 original breakout long+short+grid | 8,326.42 | -16.74% | 32.87% | 0.937 | 28.52% | 1,108 | 14/30 |
+| G29 Strategy001 long + original short/grid | 9,167.99 | -8.32% | 22.43% | 0.856 | 69.07% | 375 | 13/30 |
+| G34 Strategy001, reject 4h range | 9,365.48 | -6.35% | 18.78% | 0.903 | 63.33% | 409 | 16/30 |
+| G35 exact G9 breakout short-only + unchanged grid | **10,956.16** | **+9.56%** | **14.60%** | **1.073** | 28.42% | 862 | 15/30 |
+| G36 Strategy001, reject range and up impulse | 9,287.03 | -7.13% | 17.00% | 0.872 | 61.44% | 376 | 17/30 |
+
+G35 removes only G9's 246 executed long trades. It retains the same 243 original breakout short trades and 619 grid trades. Its sleeve PnL is +990.90 USDT from shorts and -34.74 USDT from grid, for +956.16 USDT net. The 30-day folds are mixed (15 positive / 15 negative), but each calendar year is positive: +353.91 USDT in 2024, +501.14 in 2025, and +101.11 in 2026.
+
+G35 ends +2,629.75 USDT above G9, +1,788.18 above G29, and +1,590.69 above G34. This is the strongest tested portfolio result and the fairest control for evaluating the long sleeve: the short signal stream and grid remain unchanged while only longs are removed.
+
+G36 removes both 4h range and up-impulse long entries. It lowers drawdown versus G29/G34, but remains negative (-7.13%, PF 0.872). Its trend long sleeve is -402.77 USDT, original short sleeve -292.79, and grid -17.40. The extra up-impulse gate therefore does not rescue the long sleeve or the portfolio.
+
+### Research decision
+
+Do not accept G29, G34 or G36 as the production long-side replacement. Stop tuning the Strategy001 long sleeve on this same three-year sample. Retain G35 as the current best research baseline (short breakout + unchanged grid, no trend longs), while keeping the Sparrow variants on this isolated branch as rejected/diagnostic experiments. Any future long-side hypothesis needs a genuinely untouched validation period before it can challenge G35.
