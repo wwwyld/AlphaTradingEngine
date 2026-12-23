@@ -77,7 +77,12 @@ jobs:
             G24_breakout_long_trail_2R_lock_1R \
             G25_breakout_short_trail_2R_lock_1R \
             G26_breakout_both_trail_2R_lock_1R \
-            G27_breakout_both_trail_3R_lock_15R; do
+            G27_breakout_both_trail_3R_lock_15R \
+            G28_sparrow_long_original_short_original_grid \
+            G29_strategy001_full_rules_original_short_original_grid \
+            G30_strategy001_roi2_stop10 \
+            G31_strategy001_roi1_stop5 \
+            G32_strategy001_roi2_stop5; do
             grep -q "^${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
             test -s "$CACHE_DIR/${group}_trades.csv"
             test -s "$CACHE_DIR/${group}_folds.csv"
@@ -105,5 +110,11 @@ jobs:
             data/historical/binance_um/BTCUSDT/G28_sparrow_long_original_short_original_grid_folds.csv
             data/historical/binance_um/BTCUSDT/G29_strategy001_full_rules_original_short_original_grid_trades.csv
             data/historical/binance_um/BTCUSDT/G29_strategy001_full_rules_original_short_original_grid_folds.csv
+            data/historical/binance_um/BTCUSDT/G30_strategy001_roi2_stop10_trades.csv
+            data/historical/binance_um/BTCUSDT/G30_strategy001_roi2_stop10_folds.csv
+            data/historical/binance_um/BTCUSDT/G31_strategy001_roi1_stop5_trades.csv
+            data/historical/binance_um/BTCUSDT/G31_strategy001_roi1_stop5_folds.csv
+            data/historical/binance_um/BTCUSDT/G32_strategy001_roi2_stop5_trades.csv
+            data/historical/binance_um/BTCUSDT/G32_strategy001_roi2_stop5_folds.csv
           if-no-files-found: warn
           retention-days: 30
