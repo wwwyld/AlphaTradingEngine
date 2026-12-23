@@ -10,9 +10,10 @@
 
 namespace research {
 
-// Causal 5m implementation of the Sparrow/Strategy001 long-side signal.
+// G28 diagnostic only: simplified EMA-only long signal, not official Strategy001.
 // Entry: EMA20 crosses above EMA50.
 // Exit: EMA50 crosses below EMA100 AND the completed 5m candle is bearish.
+// The full official EMA/Heikin-Ashi/ROI/stoploss port is Strategy001LongStrategy.
 // Events are timestamped at the signal candle close; execution must occur at
 // the first 1m open strictly after that timestamp.
 enum class SparrowLongEventType { EnterLong, ExitLong };
