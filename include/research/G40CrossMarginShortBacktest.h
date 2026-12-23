@@ -28,6 +28,7 @@ struct G40SignalDiagnostic {
     double breakoutDistanceAtr = 0.0;
     double stopDistanceAtr = 0.0;
     double weeklyMomentum12 = 0.0;
+    bool weeklyGatePassed = true;
 };
 
 struct G40CrossMarginBacktestResult {
@@ -136,12 +137,8 @@ public:
             }
             const double weeklyMomentum12 =
                 weeklyMomentum12At(m15.candles[i].closeTimeMs);
-            if (config.requireWeekly12MomentumBearish &&
-                (!std::isfinite(weeklyMomentum12) || weeklyMomentum12 >= 0.0)) {
-                ++out.macroGateRejectedSignals;
-                shorts[i] = BacktestSignal{};
-                continue;
-            }
+            const bool weeklyGatePassed = !config.requireWeekly12MomentumBearish ||
+                (std::isfinite(weeklyMomentum12) && weeklyMomentum12 < 0.0);
             ++out.sourceG9ShortSignals;
             out.shortSignalDiagnostics.push_back({
                 m15.candles[i].closeTimeMs, signal.signalClose,
@@ -149,8 +146,13 @@ public:
                 signal.strategyAtr, signal.h1FastEma, signal.h1SlowEma,
                 signal.h4FastEma, signal.h4SlowEma,
                 signal.breakoutDistanceAtr, signal.stopDistanceAtr,
-                weeklyMomentum12
+                weeklyMomentum12, weeklyGatePassed
             });
+            if (!weeklyGatePassed) {
+                ++out.macroGateRejectedSignals;
+                shorts[i] = BacktestSignal{};
+                continue;
+            }
         }
 
         const std::vector<RangeGridScheduledPlan> noGrid;
