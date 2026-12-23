@@ -38,6 +38,7 @@ struct SharedRegimeGridPortfolioBacktestResult {
     std::size_t eligibleGridRevisions = 0;
     std::size_t proposedGridLevels = 0;
     std::size_t acceptedGridLevels = 0;
+    std::vector<RangeGridScheduledPlan> gridSchedule;
 };
 
 // End-to-end causal research pipeline:
@@ -259,6 +260,7 @@ public:
                     config.grid, costs, schedule, &error)) return fail(error.c_str());
         }
 
+        out.gridSchedule = schedule;
         out.gridPlanRevisions = schedule.size();
         for (const auto& revision : schedule) {
             if (!revision.rangeActive || !revision.plan.eligible) continue;
