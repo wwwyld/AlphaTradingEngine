@@ -741,7 +741,8 @@ public:
                 if (sameBarStop || sameBarTarget) {
                     const double activeStop = sameBarEmergencyStop
                         ? opened.emergencyStop : opened.stop;
-                    const double raw = sameBarStop ? activeStop : opened.target;
+                    const double raw = sameBarStop ? activeStop
+                        : (opened.roiScheduleEnabled ? sameBarRoiTarget : opened.target);
                     const char* exitReason = sameBarEmergencyStop
                         ? "delay_emergency_stop"
                         : (sameBarStop
