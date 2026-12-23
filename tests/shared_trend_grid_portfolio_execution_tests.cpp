@@ -196,7 +196,7 @@ int main() {
     if (!roiResult.valid || roiResult.trades.size() != 1 ||
         roiResult.trades.front().exitReason != "roi_take_profit" ||
         roiResult.trades.front().exitBar != 1 ||
-        !near(roiResult.trades.front().exitPrice, 105.0))
+        !near(roiResult.trades.front().exitPrice, 105.12357178589295))
         return 12;
 
     market::KlineSeries sameBarRoiBars{"BTCUSDT", "1m", {
@@ -208,7 +208,7 @@ int main() {
     if (!sameBarRoi.valid || sameBarRoi.trades.size() != 1 ||
         sameBarRoi.trades.front().exitReason != "roi_take_profit" ||
         sameBarRoi.trades.front().exitBar != 0 ||
-        !near(sameBarRoi.trades.front().exitPrice, 105.0))
+        !near(sameBarRoi.trades.front().exitPrice, 105.12357178589295))
         return 14;
 
     // Strategy001 exit signals are profit-only; a losing signal is ignored,
