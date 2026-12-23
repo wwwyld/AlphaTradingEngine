@@ -137,36 +137,43 @@ public:
                   << " | first liquidation fee rate: "
                   << config.tierSchedules.front().liquidationFeeRate << '\n';
 
-        std::size_t syntheticMarkPriceMinutes = 0;
-        std::ifstream repairInput(path("BTCUSDT_markPrice_1m_gap_repairs.csv"));
-        if (!repairInput || !std::getline(repairInput, line) ||
-            line != "timestamp_ms,method,carried_forward_mark_price")
-            return fail("mark-price gap repair manifest missing or malformed", 5);
-        while (std::getline(repairInput, line)) {
+        std::vector<std::int64_t> unavailableMarkOpenTimes;
+        std::ifstream gapInput(path("BTCUSDT_markPrice_1m_gaps.csv"));
+        if (!gapInput || !std::getline(gapInput, line) ||
+            line != "timestamp_ms,method")
+            return fail("mark-price gap manifest missing or malformed", 5);
+        while (std::getline(gapInput, line)) {
             stripCr(line);
-            if (!line.empty()) ++syntheticMarkPriceMinutes;
+            if (line.empty()) continue;
+            const auto fields = split(line);
+            if (fields.size() != 2 ||
+                fields[1] != "unavailable_official_mark_kline")
+                return fail("unknown mark-price gap manifest method", 5);
+            try { unavailableMarkOpenTimes.push_back(std::stoll(fields[0])); }
+            catch (...) { return fail("invalid mark-price gap timestamp", 5); }
         }
 
         G40CrossMarginShortBacktest backtest;
         auto result = backtest.runG9(
-            trade, mark, m15, h1, h4, allFunding, config);
+            trade, mark, m15, h1, h4, allFunding, config,
+            unavailableMarkOpenTimes);
         if (!result.valid) {
             std::cerr << "[G40 FAIL] " << result.error << '\n';
             return 6;
         }
-        result.syntheticMarkPriceMinutes = syntheticMarkPriceMinutes;
+        result.unavailableMarkPriceMinutes = unavailableMarkOpenTimes.size();
         if (!G40CrossMarginReport::write(reportDirectory, trade, mark, result, &error)) {
             std::cerr << "[G40 FAIL] report export: " << error << '\n';
             return 7;
         }
         std::error_code copyError;
         std::filesystem::copy_file(
-            path("BTCUSDT_markPrice_1m_gap_repairs.csv"),
-            std::filesystem::path(reportDirectory) / "G40_mark_price_gap_repairs.csv",
+            path("BTCUSDT_markPrice_1m_gaps.csv"),
+            std::filesystem::path(reportDirectory) / "G40_mark_price_gaps.csv",
             std::filesystem::copy_options::overwrite_existing, copyError);
         if (copyError) return fail("cannot copy G40 mark-price repair manifest", 7);
-        std::cout << "[G40 COMPLETE] synthetic mark-price minutes: "
-                  << result.syntheticMarkPriceMinutes
+        std::cout << "[G40 COMPLETE] unavailable official mark-price minutes: "
+                  << result.unavailableMarkPriceMinutes
                   << " | G9 short signals: " << result.sourceG9ShortSignals
                   << " | adapted orders: " << result.adapterShortOrders
                   << " | accepted entries: " << result.execution.acceptedEntries
