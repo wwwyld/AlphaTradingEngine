@@ -140,7 +140,9 @@ public:
                   << " USDT | target leverage ceiling: " << config.targetLeverage << "x"
                   << " | stop-risk cap: " << config.maxStopRiskFraction * 100.0 << "%"
                   << " | weekly-12w bearish gate: "
-                  << (config.requireWeekly12MomentumBearish ? "on" : "off") << '\n'
+                  << (config.requireWeekly12MomentumBearish ? "on" : "off")
+                  << " | weekly-4w+12w bearish gate: "
+                  << (config.requireWeekly4And12MomentumBearish ? "on" : "off") << '\n'
                   << "[G40] dated margin schedules loaded: " << config.tierSchedules.size()
                   << " | first effective ms: " << config.tierSchedules.front().effectiveFromMs
                   << " | first liquidation fee rate: "
