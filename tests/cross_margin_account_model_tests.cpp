@@ -19,6 +19,15 @@ int main() {
     };
     if (!validCrossMarginBrackets(tiers)) return 1;
 
+    const auto sizing = sizeCrossMarginEntry(10000.0, 100000.0, 5.0, 0.0005);
+    if (!sizing.valid || !near(sizing.targetNotional, 50000.0) ||
+        !near(sizing.approvedNotional, 10000.0 / 0.2005) ||
+        !near(sizing.initialMargin + sizing.entryFee, 10000.0) ||
+        !(sizing.actualLeverage < 5.0 && sizing.actualLeverage > 4.98)) {
+        std::cerr << "5x entry sizing must reserve the opening commission\n";
+        return 7;
+    }
+
     CrossMarginAccount account;
     account.walletBalance = 10000.0;
     account.positions.push_back({0.1, 100000.0, 100000.0, 5.0, true});
