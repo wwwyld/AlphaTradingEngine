@@ -74,68 +74,79 @@ public:
             bool initialized = false;
         };
         std::map<std::string, Period> months, quarterMap, yearMap;
-        double equity = result.execution.initialWalletBalance;
-        std::vector<const G40CrossMarginTrade*> ordered;
-        for (const auto& t : result.execution.trades) ordered.push_back(&t);
-        std::sort(ordered.begin(), ordered.end(), [](const auto* a, const auto* b) {
-            return a->exitBar < b->exitBar;
-        });
-        for (const auto* t : ordered) {
-            const auto ts = bars.candles[t->exitBar].closeTimeMs / 1000;
-            const std::time_t seconds = static_cast<std::time_t>(ts);
+        const auto keysAt = [](std::int64_t timestampMs,
+                               std::string& month, std::string& quarter,
+                               std::string& year) {
+            const std::time_t seconds = static_cast<std::time_t>(timestampMs / 1000);
             std::tm utc{};
 #if defined(_WIN32)
-            if (gmtime_s(&utc, &seconds) != 0) {
-                setError(error, "cannot_format_g40_month"); return false;
-            }
+            if (gmtime_s(&utc, &seconds) != 0) return false;
 #else
-            if (gmtime_r(&seconds, &utc) == nullptr) {
-                setError(error, "cannot_format_g40_month"); return false;
-            }
+            if (gmtime_r(&seconds, &utc) == nullptr) return false;
 #endif
-            char key[8]{}, quarterKey[8]{}, yearKey[8]{};
-            std::strftime(key, sizeof(key), "%Y-%m", &utc);
+            char monthKey[8]{}, quarterKey[8]{}, yearKey[8]{};
+            std::strftime(monthKey, sizeof(monthKey), "%Y-%m", &utc);
             std::strftime(yearKey, sizeof(yearKey), "%Y", &utc);
-            const int quarter = utc.tm_mon / 3 + 1;
             std::snprintf(quarterKey, sizeof(quarterKey), "%04d-Q%d",
-                          utc.tm_year + 1900, quarter);
-            auto& p = months[key];
-            auto& qp = quarterMap[quarterKey];
-            auto& yp = yearMap[yearKey];
-            if (!p.initialized) {
-                p.initialized = true;
-                p.startEquity = equity;
+                          utc.tm_year + 1900, utc.tm_mon / 3 + 1);
+            month = monthKey;
+            quarter = quarterKey;
+            year = yearKey;
+            return true;
+        };
+
+        // Equity boundaries are marked to market from every minute snapshot,
+        // so an open position crossing a month boundary is not omitted.
+        for (std::size_t i = 0; i < result.execution.minutes.size(); ++i) {
+            const auto& m = result.execution.minutes[i];
+            if (m.timestampMs != bars.candles[i].openTimeMs) {
+                setError(error, "g40_minute_report_timeline_mismatch");
+                return false;
             }
-            ++p.trades;
-            if (t->netPnl > 0.0) ++p.wins;
-            if (t->exitReason == "cross_margin_liquidation") ++p.liquidations;
-            p.net += t->netPnl;
-            p.gross += t->grossPnl;
-            p.fees += t->entryFee + t->exitFee;
-            p.funding += t->funding;
-            const auto addPeriod = [&](Period& period) {
-                if (!period.initialized) {
-                    period.initialized = true;
-                    period.startEquity = equity;
+            std::string month, quarter, year;
+            if (!keysAt(m.timestampMs, month, quarter, year)) {
+                setError(error, "cannot_format_g40_minute_period");
+                return false;
+            }
+            const double equity = m.inPosition ? m.marginBalance : m.walletBalance;
+            const auto updateBoundary = [&](Period& p) {
+                if (!p.initialized) {
+                    p.initialized = true;
+                    p.startEquity = equity;
                 }
-                ++period.trades;
-                if (t->netPnl > 0.0) ++period.wins;
-                if (t->exitReason == "cross_margin_liquidation") ++period.liquidations;
-                period.net += t->netPnl;
-                period.gross += t->grossPnl;
-                period.fees += t->entryFee + t->exitFee;
-                period.funding += t->funding;
+                p.endEquity = equity;
             };
-            addPeriod(qp);
-            addPeriod(yp);
-            equity += t->netPnl;
-            p.endEquity = equity;
-            qp.endEquity = equity;
-            yp.endEquity = equity;
+            updateBoundary(months[month]);
+            updateBoundary(quarterMap[quarter]);
+            updateBoundary(yearMap[year]);
+        }
+
+        for (const auto& t : result.execution.trades) {
+            if (t.exitBar >= bars.candles.size()) {
+                setError(error, "g40_trade_exit_bar_out_of_range");
+                return false;
+            }
+            std::string month, quarter, year;
+            if (!keysAt(bars.candles[t.exitBar].closeTimeMs, month, quarter, year)) {
+                setError(error, "cannot_format_g40_trade_period");
+                return false;
+            }
+            const auto addTrade = [&](Period& p) {
+                ++p.trades;
+                if (t.netPnl > 0.0) ++p.wins;
+                if (t.exitReason == "cross_margin_liquidation") ++p.liquidations;
+                p.net += t.netPnl;
+                p.gross += t.grossPnl;
+                p.fees += t.entryFee + t.exitFee + t.liquidationFee;
+                p.funding += t.funding;
+            };
+            addTrade(months[month]);
+            addTrade(quarterMap[quarter]);
+            addTrade(yearMap[year]);
         }
         const auto writePeriods = [](std::ostream& out,
                                       const std::map<std::string, Period>& values) {
-            out << "period,trades,wins,liquidations,start_equity_usdt,end_equity_usdt,net_pnl_usdt,return_pct,gross_pnl_usdt,fees_usdt,funding_usdt\n";
+            out << "period,trades,wins,liquidations,start_equity_usdt,end_equity_usdt,realized_net_pnl_usdt,return_pct,gross_pnl_usdt,fees_usdt,funding_usdt\n";
             for (const auto& item : values) {
                 const auto& p = item.second;
                 const double ret = p.startEquity > 0.0
