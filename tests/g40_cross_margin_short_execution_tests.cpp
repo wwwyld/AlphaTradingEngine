@@ -132,6 +132,23 @@ int main() {
         return 9;
     }
 
+    G40CrossMarginConfig riskCappedConfig = cfg;
+    riskCappedConfig.maxStopRiskFraction = 0.01;
+    const auto riskCapped = engine.run(
+        trades, marks, {order}, regimes, {}, riskCappedConfig);
+    if (!riskCapped.valid || riskCapped.trades.size() != 1 ||
+        riskCapped.trades[0].stopRiskUsdt > 100.0 + 1e-6 ||
+        !(riskCapped.trades[0].actualGrossLeverage < 5.0)) {
+        std::cerr << "G40 stop-risk cap must limit stop exposure while retaining 5x as a ceiling\\n";
+        return 10;
+    }
+    G40CrossMarginConfig invalidRiskCap = cfg;
+    invalidRiskCap.maxStopRiskFraction = 1.01;
+    if (engine.run(trades, marks, {order}, regimes, {}, invalidRiskCap).valid) {
+        std::cerr << "G40 must reject stop-risk caps above 100%\\n";
+        return 11;
+    }
+
     auto misalignedMarks = marks;
     misalignedMarks.candles[1].openTimeMs += 1;
     if (engine.run(trades, misalignedMarks, {order}, regimes, {}, cfg).valid) {
