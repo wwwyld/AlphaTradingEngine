@@ -256,3 +256,12 @@
 - Rebuilds all timeframe states from raw 1m close using EMA10/EMA30, then repeats the same forward comparison of lag history, six-bar state counts, and ordered sequence.
 - Main result: the Round-31 counts6 compression does not robustly transfer. It worsens 2025 LogLoss and has near-zero average non-overlap improvement in 2026 despite a better full-year score. Full six-lag history also fails the 2026 phase checks.
 - Interpretation: memory-feature value depends on both market period and state-definition parameters. No universal compressed state has been established.
+
+
+## 2026-12-24 — Round 33: paired EMA state-definition comparison
+
+- Report: [Paired EMA state-definition comparison](./2026-12-24-paired-state-definition-test-33.md)
+- Reproduction script: [paired_state_definition33.py](../../../tools/research/paired_state_definition33.py)
+- Rebuilds EMA20/EMA50 and EMA10/EMA30 states from raw 1m bars, aligns both definitions to the exact same 6,271 anchor timestamps, and compares target/state agreement plus forward memory models.
+- Main result: future 24h target labels agree only 79.22% across the two EMA definitions; daily current-state agreement falls to 67.58% in 2026. EMA20/50 counts6 improves all six 2026 non-overlap phases, while EMA10/30 counts6 has near-zero average phase improvement and full six-lag history degrades all six phases.
+- Interpretation: path-memory and compression findings are materially state-definition-dependent. Do not claim a universal recursive state representation or minimal sufficient state.
