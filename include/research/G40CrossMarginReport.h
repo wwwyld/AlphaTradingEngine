@@ -20,10 +20,13 @@ class G40CrossMarginReport {
 public:
     static bool write(const std::string& directory,
                       const market::KlineSeries& bars,
+                      const market::KlineSeries& markBars,
                       const G40CrossMarginBacktestResult& result,
                       std::string* error = nullptr) {
         if (!result.valid || !result.execution.valid ||
-            bars.candles.size() != result.execution.minutes.size()) {
+            bars.candles.size() != result.execution.minutes.size() ||
+            markBars.candles.size() != bars.candles.size() ||
+            markBars.symbol != bars.symbol || markBars.interval != "1m") {
             setError(error, "invalid_g40_report_input");
             return false;
         }
@@ -36,12 +39,13 @@ public:
         };
         std::ofstream trades(path("G40_trades.csv"));
         std::ofstream minute(path("G40_margin_minutes.csv"));
+        std::ofstream priceBars(path("G40_price_bars_1m.csv"));
         std::ofstream periods(path("G40_monthly_breakdown.csv"));
         std::ofstream quarters(path("G40_quarterly_breakdown.csv"));
         std::ofstream years(path("G40_yearly_breakdown.csv"));
         std::ofstream daily(path("G40_daily_equity.csv"));
         std::ofstream summary(path("G40_summary.txt"));
-        if (!trades || !minute || !periods || !quarters || !years || !daily || !summary) {
+        if (!trades || !minute || !priceBars || !periods || !quarters || !years || !daily || !summary) {
             setError(error, "cannot_open_g40_report_output");
             return false;
         }
@@ -65,14 +69,33 @@ public:
         }
         minute << "timestamp_ms,mark_price,wallet_balance,margin_balance,maintenance_margin,available_balance,margin_ratio,liquidation_price,in_position,liquidation_triggered\n";
         minute << std::setprecision(15);
+        priceBars << "timestamp_ms,trade_open,trade_high,trade_low,trade_close,mark_open,mark_high,mark_low,mark_close,equity,liquidation_price,in_position,liquidation_triggered\n";
+        priceBars << std::setprecision(15);
         daily << "date,timestamp_ms,mark_price,wallet_balance,equity,maintenance_margin,available_balance,margin_ratio,liquidation_price,in_position\n";
         daily << std::setprecision(15);
-        for (const auto& m : result.execution.minutes)
+        for (std::size_t i = 0; i < result.execution.minutes.size(); ++i) {
+            const auto& m = result.execution.minutes[i];
+            const auto& trade = bars.candles[i];
+            const auto& mark = markBars.candles[i];
+            if (trade.openTimeMs != mark.openTimeMs ||
+                trade.closeTimeMs != mark.closeTimeMs ||
+                m.timestampMs != trade.closeTimeMs) {
+                setError(error, "g40_price_bar_timeline_mismatch");
+                return false;
+            }
             minute << m.timestampMs << ',' << m.markPrice << ',' << m.walletBalance << ','
                    << m.marginBalance << ',' << m.maintenanceMargin << ','
                    << m.availableBalance << ',' << m.marginRatio << ','
                    << m.liquidationPrice << ',' << (m.inPosition ? 1 : 0) << ','
                    << (m.liquidationTriggered ? 1 : 0) << '\n';
+            const double equity = m.inPosition ? m.marginBalance : m.walletBalance;
+            priceBars << trade.openTimeMs << ',' << trade.open << ',' << trade.high << ','
+                      << trade.low << ',' << trade.close << ',' << mark.open << ','
+                      << mark.high << ',' << mark.low << ',' << mark.close << ','
+                      << equity << ',' << m.liquidationPrice << ','
+                      << (m.inPosition ? 1 : 0) << ','
+                      << (m.liquidationTriggered ? 1 : 0) << '\n';
+        }
 
         struct Period {
             std::size_t trades = 0, wins = 0, liquidations = 0;
@@ -216,7 +239,7 @@ public:
                 << "fees_usdt=" << result.execution.totalFees << '\n'
                 << "funding_usdt=" << result.execution.totalFunding << '\n'
                 << "liquidation_fees_usdt=" << result.execution.totalLiquidationFees << '\n';
-        if (!trades || !minute || !periods || !quarters || !years || !daily || !summary) {
+        if (!trades || !minute || !priceBars || !periods || !quarters || !years || !daily || !summary) {
             setError(error, "failed_writing_g40_reports"); return false;
         }
         if (error) error->clear();
