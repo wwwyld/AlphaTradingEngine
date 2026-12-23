@@ -159,3 +159,5 @@
 - Audits whether Round-20 transfer asymmetry is sensitive to event-duration/exposure weighting. Daily-row weighting estimates per-at-risk-day hazard; equal-event summaries answer a different event-level question.
 - Code review finding: Round-20 calibration offsets are row-weighted; event-cluster bootstrap preserves dependence but does not change that estimand. The 100-replicate diagnostic bootstrap is too small for fine-grained uncertainty claims.
 - No new numeric transfer result is claimed until the exact generated Round-09 panel is rerun through the audit. The result is therefore a methodological correction, not a new market statistic.
+
+- Provenance correction: the raw G40 artifact was re-downloaded and inspected; it does not contain the generated Round-09 `control_sample09_panel.csv`. The exact control sampling script is also absent from the branch. Round-21 is therefore a code/estimand audit only; it does not claim a numeric re-run. A fresh control draw must be labelled a new replication, not an exact reproduction.
