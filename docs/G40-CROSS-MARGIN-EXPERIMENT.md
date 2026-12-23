@@ -141,3 +141,5 @@ Source: [Binance public-data issue #483](https://github.com/binance/binance-publ
 ## Execution run
 
 The 36-month G40 workflow is being executed against the committed local trade, mark-price, funding, and dated margin-tier inputs. Results are accepted only when the workflow completes and the report artifacts are inspected.
+
+The gap-manifest CSV header parser strips the CR from Windows-style CRLF rows before comparing the schema.
