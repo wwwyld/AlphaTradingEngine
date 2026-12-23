@@ -161,3 +161,16 @@ The evidence points to two separate defects in the Strategy001 portfolio swap:
 2. Its long holding periods occupy the shared Trend slot and suppress a large number of otherwise profitable G9 short entries.
 
 Therefore, do not try to fix G29 only by adding trailing take-profit. The next experiment should first diagnose the 28 long entries' pre-entry regime/impulse quality, then test a portfolio rule that does not let a weak long signal block an eligible short. Keep the original G9 baseline and G29 unchanged as controls.
+
+
+## G34: causal 4h range-entry gate (single structural hypothesis)
+
+The G29 diagnostics classify the last completed 4h regime using only data available before the 5m signal:
+- Up impulse: 24h return >= +2% and 24h path efficiency >= 0.42.
+- Down impulse: 24h return <= -2% and efficiency >= 0.42.
+- Range: absolute 24h return <= 0.75% and efficiency <= 0.32.
+- Otherwise: transition.
+
+G34 keeps the official Strategy001 EMA/Heikin-Ashi entry and all G29 exit rules unchanged, but rejects new long entries only when the last completed 4h regime is `range`. The 4h bars are reconstructed from complete UTC-aligned 5m bars; incomplete 4h groups are ignored. A signal is evaluated against the latest 4h candle whose close is no later than the completed 5m signal close, so the filter does not use an unfinished 4h candle.
+
+This is a one-rule structural test motivated by the G29 ledger: the range bucket contained 51 long trades and -637.07 USDT net, while transition and down-impulse buckets were positive. Up-impulse was also negative and will remain untouched in G34 so the range hypothesis is isolated. G34 is an experiment, not an accepted strategy; compare it with G29 on identical 30 OOS folds and inspect freed short opportunities as well as the long sleeve.
