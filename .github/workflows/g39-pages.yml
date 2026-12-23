@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - ".github/workflows/g39-pages.yml"
+      - "g39-replay.html"
   workflow_dispatch:
 
 permissions:
@@ -25,6 +26,9 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout replay interface
+        uses: actions/checkout@v4
+
       - name: Download verified G39 three-year backtest artifact
         env:
           GH_TOKEN: ${{ github.token }}
@@ -43,6 +47,7 @@ jobs:
           set -euo pipefail
           mkdir -p public/g39
           cp /tmp/g39-artifact/reports/G39_replay.html public/g39/index.html
+          cp g39-replay.html public/g39/index.html
           cp /tmp/g39-artifact/reports/G39_15m.csv public/g39/
           cp /tmp/g39-artifact/reports/G39_swing_grid_schedule.csv public/g39/
           cp /tmp/g39-artifact/reports/G39_g9_shorts_swing_structure_dynamic_grid_trades.csv public/g39/
