@@ -17,6 +17,7 @@ namespace research {
 struct SharedRegimeGridPortfolioBacktestConfig {
     RegimeStrategyBacktestConfig strategy;
     SharedPortfolioExecutionConfig execution;
+    Strategy001LongPortfolioConfig strategy001;
     DynamicRangeBoundsConfig bounds;
     RangeGridPlanConfig grid;
     // Estimated cumulative funding drag over a grid level's planned holding
@@ -174,7 +175,8 @@ public:
         }
         const auto strategy001 = buildStrategy001LongPortfolioEvents(
             minuteBars, mapped, config.execution.initialEquity,
-            config.execution.maxRiskFraction, config.execution.slippageBps);
+            config.execution.maxRiskFraction, config.execution.slippageBps,
+            config.strategy001);
         if (!strategy001.valid) {
             failed.error = strategy001.error;
             return failed;
