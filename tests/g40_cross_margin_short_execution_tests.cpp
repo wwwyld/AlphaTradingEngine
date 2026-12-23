@@ -99,7 +99,8 @@ int main() {
     const auto dated = engine.run(
         datedTrades, datedMarks, {order}, regimes, {}, datedConfig);
     if (!dated.valid || dated.acceptedEntries != 1 ||
-        dated.trades.size() != 1) {
+        dated.trades.size() != 1 || dated.minutes.size() != 3 ||
+        !(dated.minutes[0].liquidationPrice > dated.minutes[1].liquidationPrice)) {
         std::cerr << "effective-dated margin tiers must replay across schedule changes: "
                   << dated.error << "\n";
         return 6;
