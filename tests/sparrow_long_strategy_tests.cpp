@@ -1,6 +1,8 @@
 #include "research/SparrowLongStrategy.h"
 
+#include <algorithm>
 #include <cassert>
+#include <cstdint>
 #include <cmath>
 #include <iostream>
 
