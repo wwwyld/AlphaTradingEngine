@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build a strict continuous 1m Binance USD-M BTCUSDT mark-price cache.
+"""Build a timeline-aligned 1m Binance USD-M BTCUSDT mark-price cache.
 
-Canonical monthly archives are preferred. If an archive has an isolated missing
-minute, the missing interval is repaired from Binance's public markPriceKlines
-endpoint and every returned timestamp is checked. The backtest itself remains
-fully offline and consumes only the generated local cache.
+Canonical monthly archives are preferred. Missing official rows are never
+interpolated: a non-price placeholder preserves the cache timeline and a gap
+manifest lets G40 reject any position exposed during those minutes. The
+backtest itself remains fully offline and consumes only the generated cache.
 """
 import csv
 import datetime
