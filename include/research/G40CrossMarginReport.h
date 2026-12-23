@@ -38,6 +38,7 @@ public:
             return (std::filesystem::path(directory) / name).string();
         };
         std::ofstream trades(path("G40_trades.csv"));
+        std::ofstream signals(path("G40_signals_15m.csv"));
         std::ofstream minute(path("G40_margin_minutes.csv"));
         std::ofstream priceBars(path("G40_price_bars_1m.csv"));
         std::ofstream periods(path("G40_monthly_breakdown.csv"));
@@ -45,12 +46,24 @@ public:
         std::ofstream years(path("G40_yearly_breakdown.csv"));
         std::ofstream daily(path("G40_daily_equity.csv"));
         std::ofstream summary(path("G40_summary.txt"));
-        if (!trades || !minute || !priceBars || !periods || !quarters || !years || !daily || !summary) {
+        if (!trades || !signals || !minute || !priceBars || !periods || !quarters || !years || !daily || !summary) {
             setError(error, "cannot_open_g40_report_output");
             return false;
         }
         trades << "order_id,entry_time_ms,exit_time_ms,entry_bar,exit_bar,quantity,target_notional,approved_notional,entry_price,exit_price,stop_price,stop_risk_usdt,entry_slippage_usdt,exit_slippage_usdt,total_slippage_usdt,initial_margin,actual_gross_leverage,liquidation_price_at_entry,gross_pnl,entry_fee,exit_fee,liquidation_fee,funding,net_pnl,exit_reason\n";
         trades << std::setprecision(15);
+        signals << "signal_close_time_ms,signal_close,stop_price,target_price,risk_multiplier,strategy_atr,h1_fast_ema,h1_slow_ema,h4_fast_ema,h4_slow_ema,h1_bearish,h4_bearish,breakout_distance_atr,stop_distance_atr\\n";
+        signals << std::setprecision(15);
+        for (const auto& s : result.shortSignalDiagnostics) {
+            signals << s.signalCloseTimeMs << ',' << s.signalClose << ','
+                    << s.stopPrice << ',' << s.targetPrice << ','
+                    << s.riskMultiplier << ',' << s.strategyAtr << ','
+                    << s.h1FastEma << ',' << s.h1SlowEma << ','
+                    << s.h4FastEma << ',' << s.h4SlowEma << ','
+                    << (s.h1FastEma < s.h1SlowEma ? 1 : 0) << ','
+                    << (s.h4FastEma < s.h4SlowEma ? 1 : 0) << ','
+                    << s.breakoutDistanceAtr << ',' << s.stopDistanceAtr << '\\n';
+        }
         for (const auto& t : result.execution.trades) {
             if (t.entryBar >= bars.candles.size() || t.exitBar >= bars.candles.size()) {
                 setError(error, "g40_trade_bar_out_of_range"); return false;
@@ -244,7 +257,7 @@ public:
                 << "fees_usdt=" << result.execution.totalFees << '\n'
                 << "funding_usdt=" << result.execution.totalFunding << '\n'
                 << "liquidation_fees_usdt=" << result.execution.totalLiquidationFees << '\n';
-        if (!trades || !minute || !priceBars || !periods || !quarters || !years || !daily || !summary) {
+        if (!trades || !signals || !minute || !priceBars || !periods || !quarters || !years || !daily || !summary) {
             setError(error, "failed_writing_g40_reports"); return false;
         }
         if (error) error->clear();
