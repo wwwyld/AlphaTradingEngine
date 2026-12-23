@@ -104,6 +104,7 @@ The evidence so far:
 - Tightening the stoploss to 5% is harmful in both tested ROI settings. It increases long stoploss counts and worsens net return.
 - G30 is the best of these four configurations so far, not a profitable strategy. Its short/grid trade counts are still suppressed by long-position occupancy.
 - The next bounded follow-up is G33: ROI 5%/4%/3%/3%, stoploss 10%, to test whether a 3% terminal ROI can close the remaining expectancy gap. This is another diagnostic comparison, not a claim of optimization.
+G33's implementation and artifact checks are wired into the full three-year workflow; CI/backtest verification is pending.
 
 
 ## Execution-model limitation
