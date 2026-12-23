@@ -26,6 +26,8 @@ struct SharedPortfolioEntryOrder {
     double limitPrice = 0.0;
     double stopPrice = 0.0;
     double targetPrice = 0.0;
+    // False keeps stopPrice as a sizing/diagnostic reference only; no stop is executed.
+    bool protectiveStopEnabled = true;
     // Grid orders are automatically cancelled when the closed regime is not Range.
     bool rangeOnly = false;
     std::size_t expiryBar = std::numeric_limits<std::size_t>::max();
@@ -40,6 +42,13 @@ struct SharedPortfolioFundingPoint {
     std::int64_t timestampMs = 0;
     double markPrice = 0.0;
     double fundingRate = 0.0;
+};
+
+struct SharedPortfolioStrategyExitEvent {
+    std::size_t executionBar = 0;
+    SharedPortfolioSleeve sleeve = SharedPortfolioSleeve::Trend;
+    SharedPortfolioSide side = SharedPortfolioSide::Long;
+    std::string reason = "strategy_exit";
 };
 
 struct SharedPortfolioExecutionConfig {
@@ -120,7 +129,8 @@ public:
         const std::vector<SharedPortfolioEntryOrder>& orders,
         const std::vector<SharedPortfolioRegimePoint>& regimes,
         const std::vector<SharedPortfolioFundingPoint>& funding = {},
-        SharedPortfolioExecutionConfig config = {}) const {
+        SharedPortfolioExecutionConfig config = {},
+        const std::vector<SharedPortfolioStrategyExitEvent>& strategyExits = {}) const {
         SharedPortfolioExecutionResult out;
         out.initialEquity = config.initialEquity;
         out.finalEquity = config.initialEquity;
@@ -211,6 +221,15 @@ public:
                 if (orders[j].orderId == o.orderId)
                     return fail("duplicate_shared_order_id");
         }
+        for (std::size_t i = 0; i < strategyExits.size(); ++i) {
+            const auto& event = strategyExits[i];
+            if (event.executionBar >= n || event.reason.empty() ||
+                event.sleeve != SharedPortfolioSleeve::Trend ||
+                (event.side != SharedPortfolioSide::Long &&
+                 event.side != SharedPortfolioSide::Short) ||
+                (i && event.executionBar < strategyExits[i - 1].executionBar))
+                return fail("invalid_or_unsorted_strategy_exit_events");
+        }
         for (std::size_t i = 0; i < regimes.size(); ++i) {
             const auto regime = regimes[i].regime;
             if (regimes[i].executionBar >= n ||
@@ -250,6 +269,7 @@ public:
             double emergencyStop = 0.0;
             double activeStop = 0.0;
             std::size_t stopActivationBar = 0;
+            bool protectiveStopEnabled = true;
         };
         struct Pending { SharedPortfolioEntryOrder order; bool active = true; };
         std::vector<Position> positions;
@@ -259,6 +279,7 @@ public:
         SharedPortfolioLedger ledger;
         const double slip = config.slippageBps / 10000.0;
         std::size_t orderCursor = 0, regimeCursor = 0, fundingCursor = 0;
+        std::size_t strategyExitCursor = 0;
         market::Regime currentRegime = market::Regime::Unknown;
         double peakEquity = config.initialEquity;
 
@@ -427,6 +448,20 @@ public:
                 }
             }
 
+            // Strategy exits are explicit causal events and execute at this 1m open.
+            while (strategyExitCursor < strategyExits.size() &&
+                   strategyExits[strategyExitCursor].executionBar == barIndex) {
+                const auto& event = strategyExits[strategyExitCursor++];
+                for (auto& p : positions) {
+                    if (p.account.quantity <= 0.0 ||
+                        p.account.sleeve != event.sleeve ||
+                        p.account.side != event.side) continue;
+                    if (!closePosition(p, barIndex, bar.open,
+                                       event.reason.c_str(), false))
+                        return fail("shared_ledger_append_failed");
+                }
+            }
+
             // Existing inventory exits before any new entry on this minute.
             for (auto& p : positions) if (p.account.quantity > 0.0) {
                 const bool isLong = p.account.side == SharedPortfolioSide::Long;
@@ -455,7 +490,8 @@ public:
                         : config.trendTrailingDistanceR);
                 bool trailingStopActive = false;
                 double trailingStop = p.stop;
-                if (p.account.sleeve == SharedPortfolioSleeve::Trend &&
+                if (p.protectiveStopEnabled &&
+                    p.account.sleeve == SharedPortfolioSleeve::Trend &&
                     trailingActivationR > 0.0 &&
                     initialStopDistance > 0.0 &&
                     priorMfePrice >= trailingActivationR * initialStopDistance) {
@@ -466,9 +502,9 @@ public:
                         : p.entryPrice - priorMfePrice + lockDistance;
                 }
 
-                const bool originalStopActive =
-                    p.account.sleeve != SharedPortfolioSleeve::Trend ||
-                    barIndex >= p.stopActivationBar;
+                const bool originalStopActive = p.protectiveStopEnabled &&
+                    (p.account.sleeve != SharedPortfolioSleeve::Trend ||
+                    barIndex >= p.stopActivationBar);
                 const bool emergencyStopActive =
                     p.account.sleeve == SharedPortfolioSleeve::Trend &&
                     !originalStopActive && p.emergencyStop > 0.0;
@@ -479,8 +515,8 @@ public:
                     activeStop = isLong ? std::max(activeStop, trailingStop)
                                         : std::min(activeStop, trailingStop);
                 p.activeStop = activeStop;
-                const bool stopActive = originalStopActive || emergencyStopActive ||
-                    trailingStopActive;
+                const bool stopActive = p.protectiveStopEnabled &&
+                    (originalStopActive || emergencyStopActive || trailingStopActive);
                 const bool stopHit = stopActive && (isLong
                     ? (bar.open <= activeStop || bar.low <= activeStop)
                     : (bar.open >= activeStop || bar.high >= activeStop));
@@ -610,6 +646,7 @@ public:
                 p.entryRegime = currentRegime;
                 p.entryPrice = fill; p.stop = o.stopPrice; p.target = o.targetPrice;
                 p.activeStop = o.stopPrice;
+                p.protectiveStopEnabled = o.protectiveStopEnabled;
                 p.initialRiskUsdt = assessment.approvedQuantity * riskPerUnit;
                 p.stopActivationBar = barIndex +
                     (o.sleeve == SharedPortfolioSleeve::Trend
@@ -641,9 +678,11 @@ public:
                 opened.maxFavorablePrice = direction > 0.0
                     ? std::max(0.0, bar.high - opened.entryPrice)
                     : std::max(0.0, opened.entryPrice - bar.low);
-                const bool sameBarOriginalStop = barIndex >= opened.stopActivationBar &&
+                const bool sameBarOriginalStop = opened.protectiveStopEnabled &&
+                    barIndex >= opened.stopActivationBar &&
                     (direction > 0.0 ? bar.low <= opened.stop : bar.high >= opened.stop);
-                const bool sameBarEmergencyStop = barIndex < opened.stopActivationBar &&
+                const bool sameBarEmergencyStop = opened.protectiveStopEnabled &&
+                    barIndex < opened.stopActivationBar &&
                     opened.emergencyStop > 0.0 &&
                     (direction > 0.0 ? bar.low <= opened.emergencyStop
                                      : bar.high >= opened.emergencyStop);
