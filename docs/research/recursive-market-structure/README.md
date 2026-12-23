@@ -79,3 +79,6 @@
 
 
 - [ATR距离严格时间隔离与概率校准检验 11](./2026-12-24-strict-time-purge-calibration-test-11.md)（复算脚本：[strict_time_calibration11.py](../../../tools/research/strict_time_calibration11.py)；输入为第09轮生成的1m价格数据与事件面板）：三个带30天purge的90天时间外窗口共45个测试事件；ATR距离模型合并逐日条件风险AUC 0.913，百分比距离0.661，事件簇bootstrap差值95%区间[0.153,0.353]。整体平均预测与实际比例接近，但分窗口存在低估/高估，尚不能把输出当作稳定绝对概率；transition仅5个事件。
+
+
+- [ATR距离匹配对照与增量价值检验 12](./2026-12-24-atr-distance-matched-incremental-test-12.md)（复算脚本：[atr_match_incremental12.py](../../../tools/research/atr_match_incremental12.py)）：在匹配原始距离、事件年龄、方向、来源与前一根已完成日线阶段后，严格匹配共同支持不足；加入ATR距离未稳定提升三个时间外窗口的AUC（宏平均0.9046 vs 0.9089），但Brier/LogLoss略有改善。结论是ATR边际风险刻度有用，其独立排序增量尚未得到支持。
