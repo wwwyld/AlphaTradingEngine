@@ -508,7 +508,8 @@ class OfflineBtcusdtBacktestRunner {
 
 public:
     static int run(std::int64_t startMs, std::int64_t requestedEndMs,
-                   const std::string& directory, bool sharedTournamentOnly = false) {
+                   const std::string& directory, bool sharedTournamentOnly = false,
+                   bool g35ForwardHoldout = false) {
         const auto path = [&](const char* name) {
             return (std::filesystem::path(directory) / name).string();
         };
@@ -696,6 +697,28 @@ public:
             tournamentConfig.trainBars = 6U * 30U * 96U;
             tournamentConfig.testBars = 30U * 96U;
             tournamentConfig.maxFolds = 30;
+            if (g35ForwardHoldout) {
+                constexpr std::int64_t holdoutStartMs = 1794700800000LL; // 2026-11-15 00:00 UTC
+                const auto holdout = std::lower_bound(
+                    m15.candles.begin(), m15.candles.end(), holdoutStartMs,
+                    [](const market::Candle& candle, std::int64_t time) {
+                        return candle.openTimeMs < time;
+                    });
+                if (holdout == m15.candles.end() || holdout->openTimeMs != holdoutStartMs) {
+                    std::cerr << "[FAIL] untouched G35 holdout start is not aligned to a closed 15m candle\\n";
+                    return 31;
+                }
+                tournamentConfig.oosStartIndexOverride = static_cast<std::size_t>(
+                    std::distance(m15.candles.begin(), holdout));
+                if (tournamentConfig.oosStartIndexOverride < tournamentConfig.trainBars ||
+                    tournamentConfig.oosStartIndexOverride >= m15.candles.size()) {
+                    std::cerr << "[FAIL] untouched G35 holdout does not follow the frozen training window\\n";
+                    return 31;
+                }
+                tournamentConfig.testBars = m15.candles.size() -
+                    tournamentConfig.oosStartIndexOverride;
+                tournamentConfig.maxFolds = 1;
+            }
             tournamentConfig.base.execution.initialEquity = 10000.0;
             tournamentConfig.base.execution.maxRiskFraction = 0.01;
             tournamentConfig.base.execution.maxGrossLeverage = 1.0;
@@ -711,11 +734,8 @@ public:
                 return 30;
             }
 
-            const auto oosStartIndex = tournamentConfig.trainBars;
-            const auto oosEndIndex = oosStartIndex +
-                tournament.folds * tournamentConfig.testBars;
-            const auto oosStartTime = m15.candles[oosStartIndex].openTimeMs;
-            const auto oosEndTime = m15.candles[oosEndIndex - 1].closeTimeMs;
+            const auto oosStartTime = tournament.oosStartTimeMs;
+            const auto oosEndTime = tournament.oosEndTimeMs;
             market::KlineSeries minuteOos{m1.symbol, m1.interval, {}};
             const auto minuteBegin = std::lower_bound(
                 m1.candles.begin(), m1.candles.end(), oosStartTime,
