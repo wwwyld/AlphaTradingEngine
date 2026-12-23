@@ -100,6 +100,7 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup breakoutShortTrail2RLock1R;
     SharedRegimeGridTournamentGroup breakoutBothTrail2RLock1R;
     SharedRegimeGridTournamentGroup breakoutBothTrail3RLock15R;
+    SharedRegimeGridTournamentGroup sparrowLongSwap;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -159,7 +160,8 @@ class SharedRegimeGridTournamentBacktest {
         std::size_t trainBars,
         std::size_t testBars,
         std::size_t folds,
-        SharedRegimeGridPortfolioBacktestConfig config) {
+        SharedRegimeGridPortfolioBacktestConfig config,
+        bool useSparrowLongSwap = false) {
         SharedRegimeGridTournamentGroup out;
         out.name = name;
         out.initialEquity = config.execution.initialEquity;
@@ -171,9 +173,13 @@ class SharedRegimeGridTournamentBacktest {
             return out;
         }
 
-        const auto replay = SharedRegimeGridPortfolioBacktest{}.runPrepared(
-            minuteOos, m15, h1, generated.regimes, generated.trendSignals,
-            fundingOos, config);
+        const auto replay = useSparrowLongSwap
+            ? SharedRegimeGridPortfolioBacktest{}.runSparrowLongSwap(
+                minuteOos, m15, h1, generated.regimes, generated.trendSignals,
+                fundingOos, config)
+            : SharedRegimeGridPortfolioBacktest{}.runPrepared(
+                minuteOos, m15, h1, generated.regimes, generated.trendSignals,
+                fundingOos, config);
         if (!replay.valid) {
             out.error = replay.error;
             return out;
@@ -765,6 +771,14 @@ public:
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             bothTrail3R);
 
+        // Only the long engine changes here. Original short signals, grid
+        // schedule, shared capital, costs, funding and OOS folds stay fixed.
+        out.sparrowLongSwap = runGroup(
+            "G28_sparrow_long_original_short_original_grid", minuteOos,
+            m15Prefix, h1Prefix, fundingOos, g1Signals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            executionConfig, true);
+
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
@@ -785,7 +799,8 @@ public:
             !out.breakoutLongTrail2RLock1R.valid ||
             !out.breakoutShortTrail2RLock1R.valid ||
             !out.breakoutBothTrail2RLock1R.valid ||
-            !out.breakoutBothTrail3RLock15R.valid) {
+            !out.breakoutBothTrail3RLock15R.valid ||
+            !out.sparrowLongSwap.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -839,6 +854,8 @@ public:
                 out.error += ";G26=" + out.breakoutBothTrail2RLock1R.error;
             if (!out.breakoutBothTrail3RLock15R.valid)
                 out.error += ";G27=" + out.breakoutBothTrail3RLock15R.error;
+            if (!out.sparrowLongSwap.valid)
+                out.error += ";G28=" + out.sparrowLongSwap.error;
             return out;
         }
 
