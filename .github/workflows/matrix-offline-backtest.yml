@@ -84,7 +84,9 @@ jobs:
             G31_strategy001_roi1_stop5 \
             G32_strategy001_roi2_stop5 \
             G33_strategy001_roi3_stop10 \
-            G34_strategy001_reject_4h_range_entries; do
+            G34_strategy001_reject_4h_range_entries \
+            G35_g9_breakout_short_only_original_grid \
+            G36_strategy001_reject_4h_range_and_up_impulse; do
             grep -q "^${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
             test -s "$CACHE_DIR/${group}_trades.csv"
             test -s "$CACHE_DIR/${group}_folds.csv"
