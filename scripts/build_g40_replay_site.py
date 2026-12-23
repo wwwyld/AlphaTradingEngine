@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Assemble a compact browser-based G40 multi-timeframe replay."""
-import argparse, csv, json, os
+import argparse, csv, json, math, os
 from datetime import datetime, timedelta, timezone
 
 def rows(path):
@@ -20,6 +20,13 @@ def summary(path):
 def dump(path, value):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(value, f, ensure_ascii=False, separators=(",", ":"))
+
+def number(value, default=0.0):
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        return default
+    return parsed if math.isfinite(parsed) else default
 
 def build_market(source, data_dir):
     os.makedirs(data_dir, exist_ok=True)
@@ -70,14 +77,14 @@ def make_scenario(src, target, label, gate):
             "h4Fast":float(s.get("h4_fast_ema") or 0),"h4Slow":float(s.get("h4_slow_ema") or 0),
             "breakoutAtr":float(s.get("breakout_distance_atr") or 0),
             "stopAtr":float(s.get("stop_distance_atr") or 0),
-            "weekly4Pct":float(s.get("weekly_momentum_4w_pct") or 0),
-            "weekly12Pct":float(s.get("weekly_momentum_12w_pct") or 0)
+            "weekly4Pct":number(s.get("weekly_momentum_4w_pct")),
+            "weekly12Pct":number(s.get("weekly_momentum_12w_pct"))
         })
     out_signals=[{
         "time":(int(s["signal_close_time_ms"])+1)//1000,"close":float(s["signal_close"]),
         "gatePassed":int(float(s.get("weekly_gate_passed",1))),
-        "weekly4Pct":float(s.get("weekly_momentum_4w_pct") or 0),
-        "weekly12Pct":float(s.get("weekly_momentum_12w_pct") or 0)
+        "weekly4Pct":number(s.get("weekly_momentum_4w_pct")),
+        "weekly12Pct":number(s.get("weekly_momentum_12w_pct"))
     } for s in signals]
     equity=[{"time":int(r["timestamp_ms"])//1000,"equity":float(r["equity"])}
             for r in rows(os.path.join(src,"G40_daily_equity.csv"))]
