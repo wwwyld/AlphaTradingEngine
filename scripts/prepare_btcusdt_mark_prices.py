@@ -120,16 +120,15 @@ def fetch_gap(start_ms, end_ms):
                 raise SystemExit(f"Invalid Binance repair candle at {ts}")
             by_time[ts] = [ts, close_time] + values + [0.0]
 
-    if sorted(by_time) != expected:
-        raise SystemExit(
-            f"Repair sources did not fill exact gap {start_ms}..{end_ms}: "
-            f"expected {len(expected)}, received {len(by_time)}")
-    print(f"repaired_mark_price_minutes={len(expected)} "
-          f"source=daily_archive_or_Binance_API from={start_ms} to={end_ms}")
-    return [by_time[ts] for ts in expected]
+    missing = [ts for ts in expected if ts not in by_time]
+    print(f"mark_price_gap_source_rows={len(by_time)} "
+          f"unpublished_minutes={len(missing)}")
+    return by_time, expected
 
 rows = 0
 first = last = None
+last_close = None
+gap_repairs = []
 with open(OUT, "w", newline="") as out:
     out.write("ALPHA_KLINES_V1\nBTCUSDT,1m\n")
     writer = csv.writer(out)
@@ -154,16 +153,40 @@ with open(OUT, "w", newline="") as out:
                     if last is not None and ts - last != 60000:
                         if ts < last:
                             raise SystemExit(f"Unordered mark-price archive at {ts}")
-                        gap = fetch_gap(last + 60000, ts - 60000)
-                        for repaired in gap:
-                            writer.writerow([repaired[0], repaired[1]] +
-                                            [format(v, ".15g") for v in repaired[2:6]] +
-                                            ["0"])
-                            rows += 1
+                        gap_rows, expected = fetch_gap(last + 60000, ts - 60000)
+                        cursor = 0
+                        while cursor < len(expected):
+                            missing_ts = expected[cursor]
+                            if missing_ts in gap_rows:
+                                repaired = gap_rows[missing_ts]
+                                writer.writerow([repaired[0], repaired[1]] +
+                                                [format(v, ".15g") for v in repaired[2:6]] +
+                                                ["0"])
+                                last_close = repaired[5]
+                                rows += 1
+                                cursor += 1
+                                continue
+                            run_start = cursor
+                            while cursor < len(expected) and expected[cursor] not in gap_rows:
+                                cursor += 1
+                            next_open = (gap_rows[expected[cursor]][2]
+                                         if cursor < len(expected) else values[0])
+                            tolerance = max(1e-8, abs(last_close or 0.0) * 1e-12)
+                            if last_close is None or abs(last_close - next_open) > tolerance:
+                                raise SystemExit(
+                                    f"Cannot safely fill unpublished mark-price minutes "
+                                    f"{expected[run_start]}..{expected[cursor - 1]}: "
+                                    f"previous close {last_close}, next open {next_open}")
+                            for synthetic_ts in expected[run_start:cursor]:
+                                synthetic = [synthetic_ts, synthetic_ts + 59999,
+                                             last_close, last_close, last_close, last_close]
+                                writer.writerow(synthetic + ["0"])
+                                gap_repairs.append((synthetic_ts, last_close))
+                                rows += 1
                     writer.writerow([ts, close_time] +
                                     [format(v, ".15g") for v in values] + ["0"])
                     first = ts if first is None else first
-                    last, rows = ts, rows + 1
+                    last, last_close, rows = ts, values[3], rows + 1
 
 if rows < 1_500_000:
     raise SystemExit(f"Insufficient mark-price rows: {rows}")
@@ -171,3 +194,12 @@ print(f"mark_price_rows={rows}")
 print(f"first_open_time_ms={first}")
 print(f"last_open_time_ms={last}")
 print(f"output={OUT}")
+
+with open(OUT.replace(".csv", "_gap_repairs.csv"), "w", newline="") as manifest:
+    writer = csv.writer(manifest)
+    writer.writerow(["timestamp_ms", "method", "carried_forward_mark_price"])
+    for timestamp_ms, mark_price in gap_repairs:
+        writer.writerow([timestamp_ms, "flat_carry_forward_verified_by_equal_neighbors",
+                         format(mark_price, ".15g")])
+print(f"synthetic_mark_price_minutes={len(gap_repairs)}")
+print(f"gap_repair_manifest={OUT.replace('.csv', '_gap_repairs.csv')}")
