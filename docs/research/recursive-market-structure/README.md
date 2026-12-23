@@ -91,3 +91,12 @@
 - Tests the two-dimensional interaction between percentage distance to the fixed parent boundary and 4h Wilder ATR%.
 - Uses the round-09 H2/control event panel, lagged prior-completed-day regime, event-cluster bootstrap intervals, and chronological 30-day-purged OOT folds.
 - Main result: distance remains the dominant response dimension; ATR refinement is non-monotonic and no stable OOT interaction is established.
+
+
+## Round 14 — Distance gradient by regime, direction, and event age
+
+- Report: [2026-12-24 distance-gradient regime/direction/age test 14](./2026-12-24-distance-gradient-regime-direction-age-test-14.md)
+- Reproduction script: [stratified_distance14.py](../../../tools/research/stratified_distance14.py)
+- Tests whether the round-13 distance gradient survives lagged bull/bear/transition regime, event momentum direction, and event age.
+- Uses event-cluster bootstrap intervals and the same chronological 30-day-purged OOT folds.
+- Main result: distance gradient persists across strata; no interaction improves macro AUC consistently. Regime interaction slightly improves calibration metrics but is not stable enough to claim portable incremental ranking value.
