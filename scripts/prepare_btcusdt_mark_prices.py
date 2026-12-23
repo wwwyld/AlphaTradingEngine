@@ -98,12 +98,15 @@ def fetch_gap(start_ms, end_ms):
             for attempt in range(2):
                 try:
                     with urllib.request.urlopen(request, timeout=20) as response:
-                        payload = json.loads(response.read().decode("utf-8"))
-                    break
+                        candidate_payload = json.loads(response.read().decode("utf-8"))
+                    if candidate_payload:
+                        payload = candidate_payload
+                        break
+                    last_error = ValueError(f"{host} returned no mark-price rows")
                 except Exception as exc:
                     last_error = exc
                     time.sleep(0.5 + attempt)
-            if payload is not None:
+            if payload:
                 break
         if payload is None:
             raise SystemExit(
