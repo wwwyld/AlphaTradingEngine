@@ -82,7 +82,8 @@ jobs:
             G29_strategy001_full_rules_original_short_original_grid \
             G30_strategy001_roi2_stop10 \
             G31_strategy001_roi1_stop5 \
-            G32_strategy001_roi2_stop5; do
+            G32_strategy001_roi2_stop5 \
+            G33_strategy001_roi3_stop10; do
             grep -q "^${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
             test -s "$CACHE_DIR/${group}_trades.csv"
             test -s "$CACHE_DIR/${group}_folds.csv"
@@ -116,5 +117,7 @@ jobs:
             data/historical/binance_um/BTCUSDT/G31_strategy001_roi1_stop5_folds.csv
             data/historical/binance_um/BTCUSDT/G32_strategy001_roi2_stop5_trades.csv
             data/historical/binance_um/BTCUSDT/G32_strategy001_roi2_stop5_folds.csv
+            data/historical/binance_um/BTCUSDT/G33_strategy001_roi3_stop10_trades.csv
+            data/historical/binance_um/BTCUSDT/G33_strategy001_roi3_stop10_folds.csv
           if-no-files-found: warn
           retention-days: 30
