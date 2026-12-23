@@ -111,6 +111,7 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup strategy001Roi3Stop10;
     SharedRegimeGridTournamentGroup strategy001Reject4hRange;
     SharedRegimeGridTournamentGroup breakoutShortOnly;
+    SharedRegimeGridTournamentGroup breakoutShortOnlyCostStress15x;
     SharedRegimeGridTournamentGroup strategy001RejectRangeAndUpImpulse;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
@@ -857,6 +858,18 @@ public:
             breakoutShortOnlySignals, m15Prefix.candles,
             config.trainBars, config.testBars, folds, executionConfig);
 
+        // G37 is a cost-robustness stress test, not a parameter optimization:
+        // freeze G35 signals/grid/position logic and increase both taker fees
+        // and execution slippage by 50%.
+        auto shortOnlyCostStress15x = executionConfig;
+        shortOnlyCostStress15x.takerFeeRate *= 1.5;
+        shortOnlyCostStress15x.slippageBps *= 1.5;
+        out.breakoutShortOnlyCostStress15x = runGroup(
+            "G37_g35_short_only_cost_stress_1p5x",
+            minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos,
+            breakoutShortOnlySignals, m15Prefix.candles,
+            config.trainBars, config.testBars, folds, shortOnlyCostStress15x);
+
         // G36 tests whether the additional up-impulse filter prevents late
         // momentum-chasing entries after the range-only gate is applied.
         auto strategy001NoRangeOrUpImpulse = executionConfig;
@@ -894,6 +907,7 @@ public:
             !out.strategy001Roi2Stop5.valid || !out.strategy001Roi3Stop10.valid ||
             !out.strategy001Reject4hRange.valid ||
             !out.breakoutShortOnly.valid ||
+            !out.breakoutShortOnlyCostStress15x.valid ||
             !out.strategy001RejectRangeAndUpImpulse.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
@@ -960,6 +974,14 @@ public:
                 out.error += ";G32=" + out.strategy001Roi2Stop5.error;
             if (!out.strategy001Roi3Stop10.valid)
                 out.error += ";G33=" + out.strategy001Roi3Stop10.error;
+            if (!out.strategy001Reject4hRange.valid)
+                out.error += ";G34=" + out.strategy001Reject4hRange.error;
+            if (!out.breakoutShortOnly.valid)
+                out.error += ";G35=" + out.breakoutShortOnly.error;
+            if (!out.strategy001RejectRangeAndUpImpulse.valid)
+                out.error += ";G36=" + out.strategy001RejectRangeAndUpImpulse.error;
+            if (!out.breakoutShortOnlyCostStress15x.valid)
+                out.error += ";G37=" + out.breakoutShortOnlyCostStress15x.error;
             return out;
         }
 
