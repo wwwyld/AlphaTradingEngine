@@ -235,7 +235,8 @@ jobs:
       - name: Run weekly 12-week bearish macro-gate ablations
         run: |
           set -euo pipefail
-          mkdir -p reports/g40-weekly12-full5x reports/g40-weekly12-risk-0p5pct
+          mkdir -p reports/g40-weekly12-full5x reports/g40-weekly12-risk-0p5pct \
+            reports/g40-weekly12-risk-1pct reports/g40-weekly12-risk-2pct
           ./build/binance_trader --g40-cross-margin --g40-weekly12-gate \
             --g40-report-dir=reports/g40-weekly12-full5x \
             --start-ms=1701388800000 \
@@ -249,6 +250,20 @@ jobs:
             --end-ms=1796083199999 \
             --cache-dir=data/historical/binance_um/BTCUSDT \
             2>&1 | tee reports/g40-weekly12-risk-0p5pct/G40_run.log
+          ./build/binance_trader --g40-cross-margin --g40-weekly12-gate \
+            --g40-risk-fraction=0.01 \
+            --g40-report-dir=reports/g40-weekly12-risk-1pct \
+            --start-ms=1701388800000 \
+            --end-ms=1796083199999 \
+            --cache-dir=data/historical/binance_um/BTCUSDT \
+            2>&1 | tee reports/g40-weekly12-risk-1pct/G40_run.log
+          ./build/binance_trader --g40-cross-margin --g40-weekly12-gate \
+            --g40-risk-fraction=0.02 \
+            --g40-report-dir=reports/g40-weekly12-risk-2pct \
+            --start-ms=1701388800000 \
+            --end-ms=1796083199999 \
+            --cache-dir=data/historical/binance_um/BTCUSDT \
+            2>&1 | tee reports/g40-weekly12-risk-2pct/G40_run.log
       - name: Upload weekly macro-gate ablation summaries
         if: always()
         uses: actions/upload-artifact@v4
