@@ -159,11 +159,12 @@ public:
             std::cerr << "[G40 FAIL] report export: " << error << '\n';
             return 7;
         }
+        std::error_code copyError;
         std::filesystem::copy_file(
             path("BTCUSDT_markPrice_1m_gap_repairs.csv"),
             std::filesystem::path(reportDirectory) / "G40_mark_price_gap_repairs.csv",
-            std::filesystem::copy_options::overwrite_existing, ec);
-        if (ec) return fail("cannot copy G40 mark-price repair manifest", 7);
+            std::filesystem::copy_options::overwrite_existing, copyError);
+        if (copyError) return fail("cannot copy G40 mark-price repair manifest", 7);
         std::cout << "[G40 COMPLETE] synthetic mark-price minutes: "
                   << result.syntheticMarkPriceMinutes
                   << " | G9 short signals: " << result.sourceG9ShortSignals
