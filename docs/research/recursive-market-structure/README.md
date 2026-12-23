@@ -229,3 +229,12 @@
 - Reproduction script: [state_dynamics_decomposition29.py](../../../tools/research/state_dynamics_decomposition29.py)
 - Main finding: previous 4h state / transition information improves forward LogLoss in both years and in 6/6 non-overlap phases in 2025, 5/6 in 2026. Current-state duration alone does not improve LogLoss; adding duration to previous state does not provide reliable extra value.
 - Interpretation: the current evidence favors state "came-from" information over simple dwell time. This remains a state-classification association, not proof of Markov dynamics, causal propagation, or trading edge.
+
+
+## 2026-12-24 — Round 30: 4h state-history depth
+
+- Report: [4h state-history depth test](./2026-12-24-state-history-depth-test-30.md)
+- Reproduction script: [state_history_depth30.py](../../../tools/research/state_history_depth30.py)
+- Tests 1–6 completed 4h state lags, sparse lag combinations, and ordered joint-history categories under the same 2025/2026 forward-year splits as Rounds 27–29.
+- Main result: 2–3 prior bars improve 2025 forward LogLoss most consistently; 2026 continues to benefit through six lags. In 24h-spaced phase checks, lag-2 improves all six 2025 phases and five of six 2026 phases; lag-6 is unstable in 2025 but improves five of six 2026 phases.
+- Interpretation: useful memory depth appears regime/year-dependent; no fixed minimal sufficient state has been established. This is future-state classification, not a price-direction or trading-edge result.
