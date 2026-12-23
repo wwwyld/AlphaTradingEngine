@@ -87,7 +87,7 @@
 ## Round 13 — Distance × volatility response surface
 
 - Report: [2026-12-24 distance-volatility response surface test 13](./2026-12-24-distance-volatility-response-surface-test-13.md)
-- Reproduction script: [response_surface13.py](../../../../tools/research/response_surface13.py)
+- Reproduction script: [response_surface13.py](../../../tools/research/response_surface13.py)
 - Tests the two-dimensional interaction between percentage distance to the fixed parent boundary and 4h Wilder ATR%.
 - Uses the round-09 H2/control event panel, lagged prior-completed-day regime, event-cluster bootstrap intervals, and chronological 30-day-purged OOT folds.
 - Main result: distance remains the dominant response dimension; ATR refinement is non-monotonic and no stable OOT interaction is established.
