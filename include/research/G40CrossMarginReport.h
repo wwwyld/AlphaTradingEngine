@@ -52,7 +52,7 @@ public:
         }
         trades << "order_id,entry_time_ms,exit_time_ms,entry_bar,exit_bar,quantity,target_notional,approved_notional,entry_price,exit_price,stop_price,stop_risk_usdt,entry_slippage_usdt,exit_slippage_usdt,total_slippage_usdt,initial_margin,actual_gross_leverage,liquidation_price_at_entry,gross_pnl,entry_fee,exit_fee,liquidation_fee,funding,net_pnl,exit_reason\n";
         trades << std::setprecision(15);
-        signals << "signal_close_time_ms,signal_close,stop_price,target_price,risk_multiplier,strategy_atr,h1_fast_ema,h1_slow_ema,h4_fast_ema,h4_slow_ema,h1_bearish,h4_bearish,breakout_distance_atr,stop_distance_atr\n";
+        signals << "signal_close_time_ms,signal_close,stop_price,target_price,risk_multiplier,strategy_atr,h1_fast_ema,h1_slow_ema,h4_fast_ema,h4_slow_ema,h1_bearish,h4_bearish,breakout_distance_atr,stop_distance_atr,weekly_momentum_12w_pct\n";
         signals << std::setprecision(15);
         for (const auto& s : result.shortSignalDiagnostics) {
             signals << s.signalCloseTimeMs << ',' << s.signalClose << ','
@@ -62,7 +62,8 @@ public:
                     << s.h4FastEma << ',' << s.h4SlowEma << ','
                     << (s.h1FastEma < s.h1SlowEma ? 1 : 0) << ','
                     << (s.h4FastEma < s.h4SlowEma ? 1 : 0) << ','
-                    << s.breakoutDistanceAtr << ',' << s.stopDistanceAtr << '\n';
+                    << s.breakoutDistanceAtr << ',' << s.stopDistanceAtr << ','
+                    << s.weeklyMomentum12 * 100.0 << '\n';
         }
         for (const auto& t : result.execution.trades) {
             if (t.entryBar >= bars.candles.size() || t.exitBar >= bars.candles.size()) {
@@ -239,6 +240,8 @@ public:
         summary << std::setprecision(15)
                 << "initial_wallet_usdt=" << result.execution.initialWalletBalance << '\n'
                 << "max_stop_risk_fraction=" << result.execution.maxStopRiskFraction << '\n'
+                << "weekly_12w_bearish_gate_enabled=" << (result.weekly12GateEnabled ? 1 : 0) << '\n'
+                << "macro_gate_rejected_signals=" << result.macroGateRejectedSignals << '\n'
                 << "final_wallet_usdt=" << result.execution.finalWalletBalance << '\n'
                 << "net_pnl_usdt=" << result.execution.finalWalletBalance -
                     result.execution.initialWalletBalance << '\n'
