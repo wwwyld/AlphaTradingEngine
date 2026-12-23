@@ -232,7 +232,7 @@ public:
                 if (hasPosition && f.timestampMs >=
                     tradeBars.candles[position.trade.entryBar].openTimeMs) {
                     // Positive funding is paid by longs and received by shorts.
-                    const double payment = -position.trade.quantity *
+                    const double payment = position.trade.quantity *
                         f.markPrice * f.fundingRate;
                     wallet += payment;
                     position.funding += payment;
