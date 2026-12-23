@@ -9,7 +9,7 @@ import csv, glob, os, sys
 from collections import defaultdict
 
 ROOT = "data/historical/binance_um/BTCUSDT"
-TRADES = ["G9_matrix_breakout_only_trades.csv", "G26_breakout_both_trail_2R_lock_1R_trades.csv"]
+TRADES = ["G9_matrix_breakout_only_trades.csv", "G11_long_pullback_short_breakout_trades.csv", "G12_long_breakout_short_pullback_trades.csv", "G18_long_breakout_retest_short_breakout_trades.csv", "G26_breakout_both_trail_2R_lock_1R_trades.csv"]
 OUT = "reports/entry_regime_diagnostics.csv"
 SUMMARY = "reports/entry_regime_summary.csv"
 
