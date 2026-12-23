@@ -234,16 +234,12 @@ public:
                 return config.liquidationFeeRate;
             return config.tierSchedules[position.marginScheduleIndex].liquidationFeeRate;
         };
-        const auto liquidationPriceWithCloseCosts = [&](double balance,
+        const auto liquidationPriceForTiers = [&](double balance,
                 double quantity, double entry,
-                const std::vector<CrossMarginBracket>& brackets,
-                double liquidationFeeRate) {
+                const std::vector<CrossMarginBracket>& brackets) {
             for (const auto& tier : brackets) {
-                const double closeCostRate = slip +
-                    (1.0 + slip) *
-                    (config.takerFeeRate + liquidationFeeRate);
                 const double denominator = quantity *
-                    (1.0 + tier.maintenanceMarginRate + closeCostRate);
+                    (1.0 + tier.maintenanceMarginRate);
                 const double candidate = (balance + quantity * entry +
                     tier.maintenanceAmount) / denominator;
                 const double notional = quantity * candidate;
@@ -264,15 +260,11 @@ public:
                 position.trade.entryPrice, mark, config.targetLeverage, true});
             auto snapshot = evaluateSingleShortCrossMargin(account, *activeBrackets);
             if (!snapshot.valid) return snapshot;
-            const double activeLiquidationFee = activeLiquidationFeeForPosition();
-            snapshot.liquidationPrice = liquidationPriceWithCloseCosts(
+            snapshot.liquidationPrice = liquidationPriceForTiers(
                 wallet, position.trade.quantity, position.trade.entryPrice,
-                *activeBrackets, activeLiquidationFee);
-            const double closeCosts = snapshot.grossNotional *
-                (slip + (1.0 + slip) *
-                 (config.takerFeeRate + activeLiquidationFee));
+                *activeBrackets);
             snapshot.liquidationTriggered =
-                snapshot.marginBalance <= snapshot.maintenanceMargin + closeCosts;
+                snapshot.marginBalance <= snapshot.maintenanceMargin;
             snapshot.valid = snapshot.liquidationPrice > 0.0 &&
                 std::isfinite(snapshot.liquidationPrice);
             return snapshot;
@@ -288,14 +280,18 @@ public:
                 position.trade.quantity * (exit - rawPrice);
             position.trade.totalSlippageUsdt =
                 position.trade.entrySlippageUsdt + position.trade.exitSlippageUsdt;
-            const double liqFee = liquidated
-                ? notional * activeLiquidationFeeForPosition() : 0.0;
             const double gross = position.trade.quantity *
                 (position.trade.entryPrice - exit);
-            wallet += gross - exitFee - liqFee;
-            if (wallet <= 0.0) {
+            const double walletBeforeClearance = wallet + gross - exitFee;
+            // Binance's insurance-clearance fee is deducted from remaining
+            // available assets; bankrupt positions do not pay this fee.
+            const double liqFee = liquidated
+                ? std::min(notional * activeLiquidationFeeForPosition(),
+                           std::max(0.0, walletBeforeClearance)) : 0.0;
+            wallet = walletBeforeClearance - liqFee;
+            if (wallet < 0.0) {
                 out.bankrupt = true;
-                out.bankruptcyDeficit += std::max(0.0, -wallet);
+                out.bankruptcyDeficit += -wallet;
                 wallet = 0.0;
             }
             position.trade.exitBar = bar;
@@ -417,9 +413,8 @@ public:
                     if (!activeBrackets)
                         return fail("g40_no_margin_tiers_at_entry");
                     position.trade.liquidationPriceAtEntry =
-                        liquidationPriceWithCloseCosts(wallet, sized.quantity, fill,
-                            *activeBrackets,
-                            liquidationFeeRateAt(trade.openTimeMs));
+                        liquidationPriceForTiers(wallet, sized.quantity, fill,
+                                                 *activeBrackets);
                     if (!(position.trade.liquidationPriceAtEntry > fill))
                         return fail("g40_entry_has_no_valid_liquidation_price");
                     out.totalFees += sized.entryFee;
@@ -512,7 +507,7 @@ public:
                 (peakEquity - wallet) / peakEquity);
         out.finalWalletBalance = wallet;
         out.valid = std::isfinite(wallet) && wallet >= 0.0 &&
-            (wallet > 0.0 || out.bankrupt) && std::isfinite(out.maxDrawdown);
+            std::isfinite(out.maxDrawdown);
         if (!out.valid) out.error = "g40_non_finite_result";
         return out;
     }
