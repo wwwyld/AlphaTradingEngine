@@ -94,9 +94,13 @@ The margin file must use this exact header:
 notional_floor,notional_cap,maintenance_margin_rate,maintenance_amount,liquidation_fee_rate
 ```
 
-It must contain a complete contiguous tier schedule from notional zero to the unbounded final tier. The liquidation fee rate must be consistent across rows. The runner intentionally stops if this file is absent or invalid; it will not invent exchange maintenance tiers.
+Each row belongs to a dated schedule. Use this exact header:
+```csv
+effective_from_ms,notional_floor,notional_cap,maintenance_margin_rate,maintenance_amount,liquidation_fee_rate
+```
+For each effective timestamp, include a complete contiguous tier schedule from notional zero to the unbounded final tier. The liquidation fee rate must be consistent across rows in that schedule. Effective timestamps must be strictly increasing between schedules, and the first schedule must be effective on or before the backtest start. The runner intentionally stops if this file is absent or invalid; it will not invent exchange maintenance tiers.
 
-Important limitation: this first runner accepts one explicit tier schedule for the whole backtest. It does not yet claim to reproduce historical changes to Binance's risk brackets. For an exchange-faithful three-year result, the tier file must be built from dated historical bracket snapshots and the runner must switch schedules by effective timestamp. Until then, any result using a single schedule is a clearly labelled fixed-tier scenario, not exact historical exchange liquidation replay.
+The runner now switches maintenance tiers and liquidation-fee rates by each row group's effective timestamp. Historical fidelity still depends on supplying authentic dated Binance BTCUSDT bracket snapshots for the entire window. A single schedule can be supplied as a scenario, but it must be labelled a fixed-tier sensitivity run, not exact historical exchange liquidation replay.
 
 The runner preserves M15/H1/H4 warmup history, but executes only the requested 1m trade/mark window. Signals from before the requested start are prevented from opening a new position. Outputs are written to `reports/g40/`:
 
