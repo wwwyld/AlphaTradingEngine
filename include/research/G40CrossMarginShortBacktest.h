@@ -46,9 +46,13 @@ public:
             return failed;
         }
         std::vector<SharedPortfolioFundingPoint> funding;
+        const auto executionStart = tradeBars.candles.empty()
+            ? std::int64_t{0} : tradeBars.candles.front().openTimeMs;
         funding.reserve(fundingEvents.size());
-        for (const auto& event : fundingEvents)
-            funding.push_back({event.timestampMs, event.markPrice, event.fundingRate});
+        for (const auto& event : fundingEvents) {
+            if (event.timestampMs >= executionStart)
+                funding.push_back({event.timestampMs, event.markPrice, event.fundingRate});
+        }
         return run(tradeBars, markBars, m15, generated.regimes,
                    generated.trendSignals, funding, config);
     }
