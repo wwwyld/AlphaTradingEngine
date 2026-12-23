@@ -118,7 +118,7 @@ int main() {
     const auto exposedGap = engine.run(
         trades, marks, {order}, regimes, {}, cfg, oneMissingMarkMinute);
     if (exposedGap.valid ||
-        exposedGap.error != "g40_missing_mark_price_while_position_open") {
+        exposedGap.error.find("g40_missing_mark_price_while_position_open_at_") != 0) {
         std::cerr << "G40 must refuse an open position across unavailable mark data\\n";
         return 8;
     }
@@ -127,7 +127,7 @@ int main() {
     const auto entryGap = engine.run(
         trades, marks, {gapEntryOrder}, regimes, {}, cfg, oneMissingMarkMinute);
     if (entryGap.valid ||
-        entryGap.error != "g40_entry_on_unavailable_mark_price_minute") {
+        entryGap.error.find("g40_entry_on_unavailable_mark_price_minute_at_") != 0) {
         std::cerr << "G40 must refuse entries on unavailable mark minutes\\n";
         return 9;
     }
