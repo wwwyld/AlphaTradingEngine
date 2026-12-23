@@ -70,6 +70,8 @@ struct G40CrossMarginResult {
     std::size_t acceptedEntries = 0;
     std::size_t rejectedEntries = 0;
     std::size_t liquidationCount = 0;
+    bool bankrupt = false;
+    double bankruptcyDeficit = 0.0;
     std::vector<G40CrossMarginTrade> trades;
     std::vector<G40CrossMarginMinute> minutes;
 };
@@ -205,6 +207,11 @@ public:
             const double gross = position.trade.quantity *
                 (position.trade.entryPrice - exit);
             wallet += gross - exitFee - liqFee;
+            if (wallet <= 0.0) {
+                out.bankrupt = true;
+                out.bankruptcyDeficit += std::max(0.0, -wallet);
+                wallet = 0.0;
+            }
             position.trade.exitBar = bar;
             position.trade.exitPrice = exit;
             position.trade.grossPnl = gross;
@@ -219,7 +226,7 @@ public:
             if (liquidated) ++out.liquidationCount;
             out.trades.push_back(position.trade);
             hasPosition = false;
-            return std::isfinite(wallet) && wallet > 0.0;
+            return std::isfinite(wallet) && wallet >= 0.0;
         };
 
         for (std::size_t bar = 0; bar < n; ++bar) {
@@ -383,8 +390,8 @@ public:
             !closeAt(n - 1, tradeBars.candles.back().close, "end_of_data", false))
             return fail("g40_wallet_depleted_at_end_of_data");
         out.finalWalletBalance = wallet;
-        out.valid = std::isfinite(wallet) && wallet > 0.0 &&
-            std::isfinite(out.maxDrawdown);
+        out.valid = std::isfinite(wallet) && wallet >= 0.0 &&
+            (wallet > 0.0 || out.bankrupt) && std::isfinite(out.maxDrawdown);
         if (!out.valid) out.error = "g40_non_finite_result";
         return out;
     }
