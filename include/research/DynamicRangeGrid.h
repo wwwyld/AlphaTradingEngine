@@ -251,4 +251,131 @@ inline RangeGridPlan buildRangeGridPlan(
     return plan;
 }
 
+
+// Causal swing-structure estimator used by G39. A pivot is only admitted after
+// two bars have closed to its right; nearby confirmed pivots are clustered by
+// an ATR-scaled tolerance. The nearest valid support below and resistance
+// above the current close must each have at least two independent pivot hits.
+struct SwingStructureBoundsConfig {
+    std::size_t lookbackBars = 48;
+    std::size_t atrPeriod = 14;
+    std::size_t confirmationBars = 2;
+    std::size_t minimumTouches = 2;
+    double clusterToleranceAtr = 0.45;
+    double minimumHeightAtr = 2.0;
+};
+
+class SwingStructureBoundsEstimator {
+public:
+    explicit SwingStructureBoundsEstimator(SwingStructureBoundsConfig config = {})
+        : config_(config) {}
+
+    DynamicRangeBounds estimate(const market::KlineSeries& series,
+                                std::size_t lastClosedBar) const {
+        DynamicRangeBounds out;
+        if (config_.lookbackBars < 8 || config_.atrPeriod == 0 ||
+            config_.confirmationBars == 0 || config_.minimumTouches < 2 ||
+            !std::isfinite(config_.clusterToleranceAtr) ||
+            config_.clusterToleranceAtr <= 0.0 ||
+            lastClosedBar >= series.candles.size() ||
+            lastClosedBar + 1 < config_.lookbackBars ||
+            lastClosedBar + 1 < config_.atrPeriod + 1) return out;
+
+        const std::size_t first = lastClosedBar + 1 - config_.lookbackBars;
+        const std::size_t atrFirst = lastClosedBar + 1 - config_.atrPeriod;
+        double trSum = 0.0;
+        for (std::size_t i = atrFirst; i <= lastClosedBar; ++i) {
+            const auto& c = series.candles[i];
+            const auto& p = series.candles[i - 1];
+            if (!validCandle(c) || !std::isfinite(p.close) || p.close <= 0.0)
+                return out;
+            trSum += std::max({c.high - c.low, std::abs(c.high - p.close),
+                               std::abs(c.low - p.close)});
+        }
+        const double atr = trSum / static_cast<double>(config_.atrPeriod);
+        if (!std::isfinite(atr) || atr <= 0.0) return out;
+
+        struct Cluster { double sum = 0.0; std::size_t hits = 0; std::size_t last = 0; };
+        std::vector<Cluster> lows, highs;
+        const std::size_t confirm = config_.confirmationBars;
+        if (lastClosedBar < first + 2 * confirm) return out;
+        const double tolerance = atr * config_.clusterToleranceAtr;
+        for (std::size_t k = first + confirm; k + confirm <= lastClosedBar; ++k) {
+            bool pivotLow = true, pivotHigh = true;
+            for (std::size_t d = 1; d <= confirm; ++d) {
+                const auto& left = series.candles[k - d];
+                const auto& right = series.candles[k + d];
+                if (!validCandle(left) || !validCandle(right)) return out;
+                if (series.candles[k].low > left.low ||
+                    series.candles[k].low > right.low) pivotLow = false;
+                if (series.candles[k].high < left.high ||
+                    series.candles[k].high < right.high) pivotHigh = false;
+            }
+            auto add = [&](std::vector<Cluster>& clusters, double value) {
+                auto it = std::find_if(clusters.begin(), clusters.end(),
+                    [&](const Cluster& c) {
+                        return std::abs(c.sum / static_cast<double>(c.hits) - value)
+                            <= tolerance;
+                    });
+                if (it == clusters.end()) clusters.push_back({value, 1, k});
+                else { it->sum += value; ++it->hits; it->last = k; }
+            };
+            if (pivotLow) add(lows, series.candles[k].low);
+            if (pivotHigh) add(highs, series.candles[k].high);
+        }
+
+        const double price = series.candles[lastClosedBar].close;
+        auto select = [&](const std::vector<Cluster>& clusters, bool support,
+                          double& level, std::size_t& hits) {
+            bool found = false;
+            double bestScore = -std::numeric_limits<double>::infinity();
+            for (const auto& c : clusters) {
+                const double value = c.sum / static_cast<double>(c.hits);
+                if (c.hits < config_.minimumTouches ||
+                    (support ? value >= price : value <= price)) continue;
+                const double distanceAtr = std::abs(price - value) / atr;
+                // Reward repeated independent reactions, prefer nearby zones,
+                // and mildly prefer more recently confirmed structure.
+                const double recency = static_cast<double>(c.last - first) /
+                    static_cast<double>(std::max<std::size_t>(1, lastClosedBar - first));
+                const double score = static_cast<double>(c.hits) * 2.0 -
+                    distanceAtr + recency * 0.25;
+                if (!found || score > bestScore) {
+                    found = true; bestScore = score; level = value; hits = c.hits;
+                }
+            }
+            return found;
+        };
+        std::size_t supportHits = 0, resistanceHits = 0;
+        double support = 0.0, resistance = 0.0;
+        if (!select(lows, true, support, supportHits) ||
+            !select(highs, false, resistance, resistanceHits) ||
+            resistance <= support) return out;
+
+        out.support = support;
+        out.resistance = resistance;
+        out.height = resistance - support;
+        out.atr = atr;
+        out.heightAtr = out.height / atr;
+        out.firstBar = first;
+        out.lastBar = lastClosedBar;
+        out.valid = std::isfinite(out.heightAtr);
+        return out;
+    }
+
+    bool heightEligible(const DynamicRangeBounds& bounds) const {
+        return bounds.valid && bounds.height > 0.0 && bounds.atr > 0.0 &&
+            std::isfinite(bounds.heightAtr) &&
+            bounds.heightAtr >= config_.minimumHeightAtr;
+    }
+
+private:
+    static bool validCandle(const market::Candle& c) {
+        return std::isfinite(c.high) && std::isfinite(c.low) &&
+            std::isfinite(c.close) && c.high >= c.low &&
+            c.low > 0.0 && c.close > 0.0;
+    }
+    SwingStructureBoundsConfig config_;
+};
+
 } // namespace research
