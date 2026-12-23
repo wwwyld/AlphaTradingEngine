@@ -108,6 +108,7 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup strategy001Roi3Stop10;
     SharedRegimeGridTournamentGroup strategy001Reject4hRange;
     SharedRegimeGridTournamentGroup breakoutShortOnly;
+    SharedRegimeGridTournamentGroup strategy001RejectRangeAndUpImpulse;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -831,6 +832,17 @@ public:
             breakoutShortOnlySignals, m15Prefix.candles,
             config.trainBars, config.testBars, folds, executionConfig);
 
+        // G36 tests whether the additional up-impulse filter prevents late
+        // momentum-chasing entries after the range-only gate is applied.
+        auto strategy001NoRangeOrUpImpulse = executionConfig;
+        strategy001NoRangeOrUpImpulse.strategy001RejectFourHourRangeEntries = true;
+        strategy001NoRangeOrUpImpulse.strategy001RejectFourHourUpImpulseEntries = true;
+        out.strategy001RejectRangeAndUpImpulse = runGroup(
+            "G36_strategy001_reject_4h_range_and_up_impulse",
+            minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            strategy001NoRangeOrUpImpulse, false, true);
+
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
@@ -856,7 +868,8 @@ public:
             !out.strategy001Roi2Stop10.valid || !out.strategy001Roi1Stop5.valid ||
             !out.strategy001Roi2Stop5.valid || !out.strategy001Roi3Stop10.valid ||
             !out.strategy001Reject4hRange.valid ||
-            !out.breakoutShortOnly.valid) {
+            !out.breakoutShortOnly.valid ||
+            !out.strategy001RejectRangeAndUpImpulse.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
