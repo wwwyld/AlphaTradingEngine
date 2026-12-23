@@ -32,7 +32,7 @@ jobs:
       - name: Analyze Strategy001 stop paths and shared-slot opportunity cost
         run: |
           mkdir -p reports
-          test -s reports/G9_matrix_breakout_only_trades.csv
+          test -s data/historical/binance_um/BTCUSDT/G9_matrix_breakout_only_trades.csv
           test -s data/historical/binance_um/BTCUSDT/G29_strategy001_full_rules_original_short_original_grid_trades.csv
           python3 scripts/analyze_strategy001_failure_modes.py
           test -s reports/g29_stop_loss_path_diagnostics.csv
