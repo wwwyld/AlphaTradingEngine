@@ -232,6 +232,40 @@ jobs:
             reports/g40-risk-*/G40_yearly_breakdown.csv
           if-no-files-found: warn
           retention-days: 30
+      - name: Run weekly 12-week bearish macro-gate ablations
+        run: |
+          set -euo pipefail
+          mkdir -p reports/g40-weekly12-full5x reports/g40-weekly12-risk-0p5pct
+          ./build/binance_trader --g40-cross-margin --g40-weekly12-gate \
+            --g40-report-dir=reports/g40-weekly12-full5x \
+            --start-ms=1701388800000 \
+            --end-ms=1796083199999 \
+            --cache-dir=data/historical/binance_um/BTCUSDT \
+            2>&1 | tee reports/g40-weekly12-full5x/G40_run.log
+          ./build/binance_trader --g40-cross-margin --g40-weekly12-gate \
+            --g40-risk-fraction=0.005 \
+            --g40-report-dir=reports/g40-weekly12-risk-0p5pct \
+            --start-ms=1701388800000 \
+            --end-ms=1796083199999 \
+            --cache-dir=data/historical/binance_um/BTCUSDT \
+            2>&1 | tee reports/g40-weekly12-risk-0p5pct/G40_run.log
+      - name: Upload weekly macro-gate ablation summaries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: g40-weekly12-macro-gate-36-months
+          path: |
+            reports/g40-weekly12-*/G40_run.log
+            reports/g40-weekly12-*/G40_summary.txt
+            reports/g40-weekly12-*/G40_signals_15m.csv
+            reports/g40-weekly12-*/G40_trades.csv
+            reports/g40-weekly12-*/G40_daily_equity.csv
+            reports/g40-weekly12-*/G40_monthly_breakdown.csv
+            reports/g40-weekly12-*/G40_quarterly_breakdown.csv
+            reports/g40-weekly12-*/G40_yearly_breakdown.csv
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Upload G40 reports
         if: always()
         uses: actions/upload-artifact@v4
