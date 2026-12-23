@@ -21,6 +21,8 @@ struct SharedRegimeGridPortfolioBacktestConfig {
     bool strategy001RejectFourHourRangeEntries = false;
     bool strategy001RejectFourHourUpImpulseEntries = false;
     DynamicRangeBoundsConfig bounds;
+    bool useSwingStructureBounds = false;
+    SwingStructureBoundsConfig swingBounds;
     RangeGridPlanConfig grid;
     // Estimated cumulative funding drag over a grid level's planned holding
     // period. Actual historical funding is still settled by the shared engine.
@@ -247,11 +249,15 @@ public:
         costs.fundingCostRate = config.estimatedGridFundingCostRate;
 
         std::vector<RangeGridScheduledPlan> schedule;
-        DynamicRangeBoundsEstimator boundsEstimator(config.bounds);
-        if (!buildRangeGridPlanSchedule(
-                minuteBars, h1, timeline, boundsEstimator,
-                config.grid, costs, schedule, &error))
-            return fail(error.c_str());
+        if (config.useSwingStructureBounds) {
+            SwingStructureBoundsEstimator boundsEstimator(config.swingBounds);
+            if (!buildRangeGridPlanSchedule(minuteBars, h1, timeline, boundsEstimator,
+                    config.grid, costs, schedule, &error)) return fail(error.c_str());
+        } else {
+            DynamicRangeBoundsEstimator boundsEstimator(config.bounds);
+            if (!buildRangeGridPlanSchedule(minuteBars, h1, timeline, boundsEstimator,
+                    config.grid, costs, schedule, &error)) return fail(error.c_str());
+        }
 
         out.gridPlanRevisions = schedule.size();
         for (const auto& revision : schedule) {
