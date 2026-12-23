@@ -186,6 +186,31 @@ This is a one-rule structural test motivated by the G29 ledger:
 The range bucket's 11 stopouts lost -984.74 USDT, partly offset by 40 ROI winners (+347.67 USDT). The up-impulse bucket is also negative: its 10 stopouts lost -875.51 USDT against 71 ROI winners (+620.42 USDT). Transition and down-impulse buckets were positive. G34 deliberately rejects only range entries; up-impulse remains untouched so the range hypothesis is isolated. This is an experiment, not an accepted strategy; compare it with G29 on identical 30 OOS folds and inspect freed short opportunities as well as the long sleeve.
 
 
+### G34 completed three-year result
+
+G34 completed the same full 1m-history, 30-fold OOS run (2024-05-29 through 2026-11-14):
+- Final equity: 9,365.48 USDT; net return: -6.35%; max drawdown: 18.78%; PF: 0.9035; win rate: 63.33%; 409 trades; 16/30 positive folds.
+- Versus G29, final equity improves by 197.49 USDT, max drawdown falls by 3.65 percentage points, and PF improves by 0.0479. It still loses money and is not accepted.
+
+The improvement is not from repairing the Strategy001 long sleeve:
+- G34 long: 241 trades, -522.45 USDT, 27 stoploss exits totaling -2,517.89 USDT.
+- G29 long: 250 trades, -527.09 USDT, 28 stoploss exits totaling -2,492.64 USDT.
+- G34 original short: 75 trades, -97.72 USDT, versus G29's 62 trades and -298.55 USDT.
+- G34 grid: 93 trades, -14.35 USDT, versus G29's 63 trades and -6.37 USDT.
+
+Thus the portfolio improvement is almost entirely a +200.84 USDT change in the short sleeve, partly offset by a -7.99 USDT grid deterioration. The long sleeve barely changes and its stoploss burden remains.
+
+Short execution is path-dependent. G34 opened 40 shorts absent from G9 (+1,017.96 USDT), but all 40 arrived while G9 already had an active short position. G34's 35 exact-time matched G9 shorts lost -1,115.68 USDT. Meanwhile, 208 G9 short entries were absent from G34; 183 arrived during an active G34 long and 25 during an active G34 short. Their G9 baseline PnL was +2,265.51 USDT. These are shadow opportunities, not guaranteed fills, but they show that a single shared Trend slot remains a major source of path dependence.
+
+The 526 G9 grid entries absent from G34 all occurred while a G34 Trend position was active; their G9 baseline PnL was only -19.68 USDT. Grid opportunity cost is secondary to trend-slot contention.
+
+Fold consistency remains weak:
+- 2024: -630.34 USDT across 8 folds, 3 positive.
+- 2025: -731.94 USDT across 12 folds, 5 positive.
+- 2026: +727.75 USDT across 10 folds, 8 positive.
+
+G34 improves G29 in 2024/2025 but gives back part of that improvement in 2026. It is a useful structural diagnostic, not a profitable strategy.
+
 ## G35: exact G9 short-only control
 
 G6 is not an exact control for G29/G34 because it removes longs from the G1 matrix signal stream, not from G9's breakout-only stream. G35 therefore copies the exact G9 `breakoutSignals`, clears only the Uptrend/long entries, and retains the original breakout short signals, dynamic grid, shared capital, costs, risk limits and 30 OOS folds. G35 provides the fair control for deciding whether any Strategy001 long sleeve adds value over the same short/grid system.
