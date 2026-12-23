@@ -83,18 +83,28 @@ In the corrected G29 ledger, long trades are:
 
 This is the central weakness: after 60 minutes the source strategy accepts only 1% ROI, while the stoploss remains -10%. A high win rate is not enough when the average loss is about ten times the average win. Longer-held long positions also block short and grid opportunities in the shared account.
 
-## Next controlled exit ablation
+## Controlled exit ablation results
 
-Because G29's long side has an 88.8% win rate but still negative PF, the next experiment changes only its exit asymmetry. Entry EMA/Heikin-Ashi conditions, original G9 short signal stream, grid, 1% risk budget, 1x leverage, fees, slippage, funding and OOS folds stay fixed.
+Because G29's long side has a high win rate but negative PF, the next experiment changed only its exit asymmetry. Entry EMA/Heikin-Ashi conditions, original G9 short signal stream, grid, 1% risk budget, 1x leverage, fees, slippage, funding and OOS folds stayed fixed.
 
-- G29 control: ROI 5%/4%/3%/1%, stoploss 10%.
-- G30: ROI 5%/4%/3%/2%, stoploss 10%.
-- G31: ROI 5%/4%/3%/1%, stoploss 5%.
-- G32: ROI 5%/4%/3%/2%, stoploss 5%.
+| Group | Terminal ROI after 60m | Stoploss | Final equity | Net return | Max DD | PF | Win rate | Positive folds |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| G29 control | 1% | 10% | 9,167.99 | -8.32% | 22.43% | 0.856 | 69.07% | 13/30 |
+| G30 | 2% | 10% | **9,583.38** | **-4.17%** | **16.06%** | **0.915** | 60.80% | **15/30** |
+| G31 | 1% | 5% | 8,495.24 | -15.05% | 26.95% | 0.879 | 58.61% | 12/30 |
+| G32 | 2% | 5% | 8,763.10 | -12.37% | 25.14% | 0.898 | 48.34% | 12/30 |
 
-This is a predeclared 2x2 ablation, not an optimization claim. The G30-G32 implementation and ledger export are now wired into the full three-year workflow; pending CI/backtest verification.
+Sleeve net PnL:
+- G30: Strategy001 long -432.09 USDT; original shorts +16.78; grid -1.30.
+- G31: Strategy001 long -1,259.26; original shorts -238.65; grid -6.86.
+- G32: Strategy001 long -1,157.34; original shorts -69.80; grid -9.76.
 
- Compare PF, net return, max drawdown, positive folds, average win/loss, holding time, and the short/grid trades displaced by longer long holds. A better win rate alone is not an acceptance criterion.
+The evidence so far:
+- Raising the terminal ROI from 1% to 2% with a 10% stoploss materially improves the portfolio and reduces drawdown, but G30 still loses money and PF remains below 1.
+- Tightening the stoploss to 5% is harmful in both tested ROI settings. It increases long stoploss counts and worsens net return.
+- G30 is the best of these four configurations so far, not a profitable strategy. Its short/grid trade counts are still suppressed by long-position occupancy.
+- The next bounded follow-up is G33: ROI 5%/4%/3%/3%, stoploss 10%, to test whether a 3% terminal ROI can close the remaining expectancy gap. This is another diagnostic comparison, not a claim of optimization.
+
 
 ## Execution-model limitation
 The official Strategy001 source configures limit entry and exit orders. G29 currently uses the already-established perpetual-market adaptation: market fills at the next executable 1m open with taker fees and configured slippage. The exact original limit price, time-in-force, expiry and non-guaranteed fill rules have not been established. Therefore G29 is a full-signal/ROI/stoploss port with an explicit market execution adaptation, not an exact reproduction of Freqtrade's limit-order fill model.
