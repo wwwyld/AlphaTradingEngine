@@ -2,6 +2,7 @@
 
 #include "market/Candle.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -107,9 +108,11 @@ private:
 // ROI, stoploss, and exit_profit_only are applied by the portfolio executor.
 class Strategy001LongStrategy {
 public:
-    std::vector<SparrowLongEvent> generate(const market::KlineSeries& m5) const {
+    std::vector<SparrowLongEvent> generate(
+        const market::KlineSeries& m5, bool rejectFourHourRangeEntries = false) const {
         std::vector<SparrowLongEvent> events;
         if (!m5.isValid() || m5.interval != "5m") return events;
+        const auto fourHourRegimes = calculateFourHourRegimes(m5);
 
         constexpr std::size_t entryFastPeriod = 20;
         constexpr std::size_t entrySlowPeriod = 50;
@@ -134,7 +137,10 @@ public:
                                     ema20[i] > ema50[i];
             const bool greenAboveEma20 = heikin[i].close > ema20[i] &&
                                          heikin[i].open < heikin[i].close;
-            if (entryCross && greenAboveEma20) {
+            const bool isRejectedRange = rejectFourHourRangeEntries &&
+                i < fourHourRegimes.size() &&
+                fourHourRegimes[i] == FourHourRegime::Range;
+            if (entryCross && greenAboveEma20 && !isRejectedRange) {
                 events.push_back({SparrowLongEventType::EnterLong, i,
                     bar.closeTimeMs, bar.close, ema20[i], ema50[i], ema100[i]});
             }
@@ -152,6 +158,84 @@ public:
     }
 
 private:
+    enum class FourHourRegime { Unknown, UpImpulse, DownImpulse, Range, Transition };
+
+    struct FourHourCandle {
+        std::int64_t openTimeMs = 0;
+        std::int64_t closeTimeMs = 0;
+        double open = 0.0;
+        double high = 0.0;
+        double low = 0.0;
+        double close = 0.0;
+    };
+
+    static std::vector<FourHourRegime> calculateFourHourRegimes(
+        const market::KlineSeries& m5) {
+        constexpr std::int64_t fourHoursMs = 4LL * 60LL * 60LL * 1000LL;
+        constexpr std::int64_t fiveMinutesMs = 5LL * 60LL * 1000LL;
+        constexpr std::size_t barsPerFourHours = 48;
+        std::vector<FourHourCandle> four;
+        std::size_t i = 0;
+        while (i + barsPerFourHours <= m5.candles.size()) {
+            const auto bucket = m5.candles[i].openTimeMs / fourHoursMs;
+            const auto expectedOpen = bucket * fourHoursMs;
+            bool complete = m5.candles[i].openTimeMs == expectedOpen;
+            for (std::size_t j = 0; complete && j < barsPerFourHours; ++j) {
+                const auto& candle = m5.candles[i + j];
+                complete = candle.openTimeMs == expectedOpen +
+                        static_cast<std::int64_t>(j) * fiveMinutesMs &&
+                    candle.closeTimeMs == candle.openTimeMs + fiveMinutesMs - 1;
+            }
+            if (!complete) {
+                ++i;
+                continue;
+            }
+            FourHourCandle bar;
+            bar.openTimeMs = expectedOpen;
+            bar.closeTimeMs = expectedOpen + fourHoursMs - 1;
+            bar.open = m5.candles[i].open;
+            bar.high = m5.candles[i].high;
+            bar.low = m5.candles[i].low;
+            bar.close = m5.candles[i + barsPerFourHours - 1].close;
+            for (std::size_t j = 0; j < barsPerFourHours; ++j) {
+                bar.high = std::max(bar.high, m5.candles[i + j].high);
+                bar.low = std::min(bar.low, m5.candles[i + j].low);
+            }
+            four.push_back(bar);
+            i += barsPerFourHours;
+        }
+
+        std::vector<FourHourRegime> regimes(m5.candles.size(), FourHourRegime::Unknown);
+        for (std::size_t k = 0; k < m5.candles.size(); ++k) {
+            const auto it = std::upper_bound(four.begin(), four.end(),
+                m5.candles[k].closeTimeMs,
+                [](std::int64_t time, const FourHourCandle& bar) {
+                    return time < bar.closeTimeMs;
+                });
+            if (it == four.begin()) continue;
+            const auto index = static_cast<std::size_t>(it - four.begin() - 1);
+            if (index < 18) continue;
+
+            const double close = four[index].close;
+            const double close24 = four[index - 6].close;
+            const double ret24 = close / close24 - 1.0;
+            double path = 0.0;
+            for (std::size_t j = index - 5; j <= index; ++j)
+                path += std::abs(four[j].close / four[j - 1].close - 1.0);
+            const double efficiency = std::abs(ret24) / (path > 0.0 ? path : 1e-12);
+
+            if (ret24 >= 0.02 && efficiency >= 0.42)
+                regimes[k] = FourHourRegime::UpImpulse;
+            else if (ret24 <= -0.02 && efficiency >= 0.42)
+                regimes[k] = FourHourRegime::DownImpulse;
+            else if (std::abs(ret24) <= 0.0075 && efficiency <= 0.32)
+                regimes[k] = FourHourRegime::Range;
+            else
+                regimes[k] = FourHourRegime::Transition;
+        }
+        return regimes;
+    }
+
     struct HeikinAshiCandle {
         double open = 0.0;
         double close = 0.0;
