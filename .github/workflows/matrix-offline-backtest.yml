@@ -103,5 +103,7 @@ jobs:
             data/historical/binance_um/BTCUSDT/G9_matrix_breakout_only_folds.csv
             data/historical/binance_um/BTCUSDT/G28_sparrow_long_original_short_original_grid_trades.csv
             data/historical/binance_um/BTCUSDT/G28_sparrow_long_original_short_original_grid_folds.csv
+            data/historical/binance_um/BTCUSDT/G29_strategy001_full_rules_original_short_original_grid_trades.csv
+            data/historical/binance_um/BTCUSDT/G29_strategy001_full_rules_original_short_original_grid_folds.csv
           if-no-files-found: warn
           retention-days: 30
