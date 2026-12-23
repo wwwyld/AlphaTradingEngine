@@ -62,6 +62,19 @@ int main() {
         return 5;
     }
 
+    const std::vector<CrossMarginBracket> tierBoundary{
+        {0.0, 500000.0, 0.004, 0.0},
+        {500000.0, 5000000.0, 0.005, 500.0},
+        {5000000.0, 0.0, 0.01, 25500.0}
+    };
+    const double tieredLiq = crossShortLiquidationPrice(
+        1000000.0, 5.0, 100000.0, tierBoundary);
+    if (!(tieredLiq > 0.0) || tieredLiq * 5.0 < 500000.0 ||
+        tieredLiq * 5.0 >= 5000000.0) {
+        std::cerr << "liquidation solver must select the matching notional tier\\n";
+        return 8;
+    }
+
     auto broken = tiers;
     broken[0].maintenanceMarginRate = 0.0;
     if (validCrossMarginBrackets(broken)) return 6;
