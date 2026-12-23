@@ -214,13 +214,6 @@ public:
             return index == std::numeric_limits<std::size_t>::max()
                 ? nullptr : &config.tierSchedules[index].brackets;
         };
-        const auto liquidationFeeRateAt = [&](std::int64_t timestampMs) {
-            if (config.tierSchedules.empty()) return config.liquidationFeeRate;
-            const auto index = scheduleIndexAt(timestampMs);
-            return index == std::numeric_limits<std::size_t>::max()
-                ? config.liquidationFeeRate
-                : config.tierSchedules[index].liquidationFeeRate;
-        };
         const auto activeBracketsForPosition = [&]()
                 -> const std::vector<CrossMarginBracket>* {
             if (config.tierSchedules.empty()) return &config.brackets;
@@ -249,8 +242,7 @@ public:
             }
             return -1.0;
         };
-        const auto snapshotAt = [&](double mark, std::int64_t timestampMs)
-                -> CrossMarginSnapshot {
+        const auto snapshotAt = [&](double mark) -> CrossMarginSnapshot {
             if (!hasPosition) return CrossMarginSnapshot{};
             const auto* activeBrackets = activeBracketsForPosition();
             if (!activeBrackets) return CrossMarginSnapshot{};
@@ -339,14 +331,14 @@ public:
             }
 
             if (hasPosition) {
-                auto s = snapshotAt(mark.open, trade.openTimeMs);
+                auto s = snapshotAt(mark.open);
                 if (!s.valid) return fail("g40_invalid_cross_margin_open_snapshot");
                 if (s.liquidationTriggered || mark.open >= s.liquidationPrice) {
                     if (!closeAt(bar, std::max(mark.open, s.liquidationPrice),
                                  "cross_margin_liquidation", true))
                         return fail("g40_wallet_depleted_on_liquidation");
                 } else {
-                    s = snapshotAt(mark.high, trade.openTimeMs);
+                    s = snapshotAt(mark.high);
                     if (!s.valid) return fail("g40_invalid_cross_margin_high_snapshot");
                     if (mark.high >= s.liquidationPrice) {
                         if (!closeAt(bar, s.liquidationPrice,
@@ -466,7 +458,7 @@ public:
             minute.walletBalance = wallet;
             minute.inPosition = hasPosition;
             if (hasPosition) {
-                const auto s = snapshotAt(mark.close, trade.openTimeMs);
+                const auto s = snapshotAt(mark.close);
                 if (!s.valid) return fail("g40_invalid_minute_snapshot");
                 minute.marginBalance = s.marginBalance;
                 minute.maintenanceMargin = s.maintenanceMargin;
