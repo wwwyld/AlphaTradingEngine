@@ -180,3 +180,12 @@
 - 93 eligible H2 events; 93 controls in canonical seed 240624. Distance-to-parent-boundary hazard gradient appears in both cohorts.
 - 20 deterministic control seeds and 2,000 stratified event-cluster bootstrap replicates were run. Seeds are sensitivity draws from one candidate universe, not independent replications.
 - Critical limitation: nearest control/H2 start gap is 4 hours; a strict 31-day H2 purge leaves zero candidates in every year × direction stratum. Cohort differences cannot establish H2 incremental value.
+
+
+## Round 24 — non-overlap control feasibility
+
+- Report: [2026-12-24 control purge feasibility 24](./2026-12-24-control-purge-feasibility-test-24.md)
+- Script: [control_purge_feasibility24.py](../../../tools/research/control_purge_feasibility24.py)
+- Candidate controls after H2 start exclusion: 5,966 at 0d; 5,065 at 1d; 2,919 at 3d; 573 at 7d; 74 at 14d; 4 at 21d; 0 at 30d.
+- With 7-day spacing among controls, 20-seed draws selected 93/93 controls under a 3d H2 purge, but only 19–22 under 7d, 3–4 under 14d, and 0 under 30d.
+- Conclusion: a strict 30-day non-overlap H2/control comparison is infeasible under the current event strata and candidate definition. Next validation should focus on forward-time H2-only risk calibration rather than weakening the purge.
