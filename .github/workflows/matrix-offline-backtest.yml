@@ -85,6 +85,13 @@ jobs:
             cp "$CACHE_DIR/${group}_folds.csv" reports/
           done
 
+      - name: Analyze causal entry regimes and post-entry paths
+        run: |
+          set -euo pipefail
+          python3 scripts/analyze_entry_regimes.py
+          test -s reports/entry_regime_diagnostics.csv
+          test -s reports/entry_regime_summary.csv
+
       - name: Upload matrix backtest report
         if: always()
         uses: actions/upload-artifact@v4
