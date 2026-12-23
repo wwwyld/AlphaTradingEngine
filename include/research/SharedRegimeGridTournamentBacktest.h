@@ -232,6 +232,11 @@ class SharedRegimeGridTournamentBacktest {
         }
         const std::size_t firstOosIndex = static_cast<std::size_t>(
             std::distance(m15Candles.begin(), firstOos));
+        if (firstOosIndex < trainBars ||
+            firstOosIndex + folds * testBars > m15Candles.size()) {
+            out.error = "oos_fold_window_overlaps_training_or_exceeds_history";
+            return out;
+        }
         for (std::size_t i = 0; i < folds; ++i) {
             const std::size_t first = firstOosIndex + i * testBars;
             const std::size_t last = first + testBars;
