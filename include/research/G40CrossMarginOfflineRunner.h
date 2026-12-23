@@ -139,8 +139,10 @@ public:
 
         std::vector<std::int64_t> unavailableMarkOpenTimes;
         std::ifstream gapInput(path("BTCUSDT_markPrice_1m_gaps.csv"));
-        if (!gapInput || !std::getline(gapInput, line) ||
-            line != "timestamp_ms,method")
+        if (!gapInput || !std::getline(gapInput, line))
+            return fail("mark-price gap manifest missing or malformed", 5);
+        stripCr(line);
+        if (line != "timestamp_ms,method")
             return fail("mark-price gap manifest missing or malformed", 5);
         while (std::getline(gapInput, line)) {
             stripCr(line);
