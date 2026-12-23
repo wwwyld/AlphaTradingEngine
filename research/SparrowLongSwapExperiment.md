@@ -154,6 +154,8 @@ G9 executed 619 grid trades and G29 executed 63. The 556 G9 grid trades without 
 
 ### Conclusion
 
+Portfolio net improvement versus G9 decomposes as: trend-long sleeve +2,223.51 USDT (G9 -2,750.60 to G29 -527.09); original-short sleeve -1,410.31 USDT (G9 +1,111.76 to G29 -298.55); grid sleeve +28.37 USDT (G9 -34.74 to G29 -6.37). Net improvement is +841.57 USDT. The swap reduces long losses, but most of that benefit is surrendered through lost/different short execution.
+
 The evidence points to two separate defects in the Strategy001 portfolio swap:
 1. Its 28 long stopouts contribute -2,492.64 USDT and almost never show meaningful MFE before stopping.
 2. Its long holding periods occupy the shared Trend slot and suppress a large number of otherwise profitable G9 short entries.
