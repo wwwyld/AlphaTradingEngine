@@ -194,6 +194,7 @@ int main(int argc, char** argv)
     bool diagnose = false;
     bool historicalBacktest = false;
     bool sharedTournamentOnly = false;
+    bool g35ForwardHoldout = false;
     std::int64_t startTimeMs = -1;
     std::int64_t endTimeMs = 0;
 
@@ -204,6 +205,11 @@ int main(int argc, char** argv)
         else if (arg == "--shared-portfolio-tournament") {
             historicalBacktest = true;
             sharedTournamentOnly = true;
+        }
+        else if (arg == "--g35-forward-holdout") {
+            historicalBacktest = true;
+            sharedTournamentOnly = true;
+            g35ForwardHoldout = true;
         }
         else if (arg.rfind("--start-ms=", 0) == 0) {
             if (!parseInt64Arg(arg.substr(11), startTimeMs)) {
@@ -239,12 +245,13 @@ int main(int argc, char** argv)
 
     if (historicalBacktest) {
         if (startTimeMs <= 0) {
-            std::cerr << "usage: binance_trader (--backtest-btcusdt|--shared-portfolio-tournament) --start-ms=UNIX_MS "
+            std::cerr << "usage: binance_trader (--backtest-btcusdt|--shared-portfolio-tournament|--g35-forward-holdout) --start-ms=UNIX_MS "
                       << "[--end-ms=UNIX_MS] [--cache-dir=PATH]\n";
             return 2;
         }
         return research::OfflineBtcusdtBacktestRunner::run(
-            startTimeMs, endTimeMs, cacheDirectory, sharedTournamentOnly);
+            startTimeMs, endTimeMs, cacheDirectory, sharedTournamentOnly,
+            g35ForwardHoldout);
     }
 
     if (diagnose) {
