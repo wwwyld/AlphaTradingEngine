@@ -41,6 +41,39 @@ int main() {
         assert(std::isfinite(event.ema50));
         assert(std::isfinite(event.ema100));
     }
-    std::cout << "sparrow_long_signal_tests_passed events=" << events.size() << "\n";
+    market::KlineSeries minute{"BTCUSDT", "1m", {}};
+    for (std::size_t i = 0; i < 20; ++i) {
+        const double px = 100.0 + static_cast<double>(i) * 0.1;
+        minute.candles.push_back({
+            static_cast<std::int64_t>(i) * 60000,
+            static_cast<std::int64_t>(i + 1) * 60000 - 1,
+            px, px + 0.2, px - 0.2, px + 0.05, 1.0
+        });
+    }
+    market::KlineSeries aggregated;
+    std::string aggregationError;
+    assert(research::aggregateClosedMinuteBarsToFiveMinutes(
+        minute, aggregated, &aggregationError));
+    assert(aggregated.candles.size() == 4);
+    assert(aggregated.candles[0].openTimeMs == 0);
+    assert(aggregated.candles[0].closeTimeMs == 299999);
+    assert(std::abs(aggregated.candles[0].volume - 5.0) < 1e-9);
+
+    std::vector<research::SparrowLongEvent> manualSignals{
+        {research::SparrowLongEventType::EnterLong, 0, 299999, 100.4, 100.1, 100.0, 99.0},
+        {research::SparrowLongEventType::ExitLong, 1, 599999, 100.9, 100.2, 100.1, 100.3}
+    };
+    std::vector<research::SparrowLongExecutionEvent> mapped;
+    assert(research::mapSparrowEventsToNextMinuteOpen(
+        manualSignals, minute, mapped, &aggregationError));
+    assert(mapped.size() == 2);
+    assert(mapped[0].executionBar1m == 5);
+    assert(mapped[0].executionOpenTimeMs == 300000);
+    assert(mapped[0].executionOpenTimeMs > mapped[0].signalCloseTimeMs);
+    assert(mapped[1].executionBar1m == 10);
+    assert(mapped[1].executionOpenTimeMs == 600000);
+
+    std::cout << "sparrow_long_signal_tests_passed events=" << events.size()
+              << " mapped=" << mapped.size() << "\\n";
     return 0;
 }
