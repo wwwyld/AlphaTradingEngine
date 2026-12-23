@@ -142,3 +142,11 @@
 - Reproduction: [calibration_sensitivity19.py](../../../tools/research/calibration_sensitivity19.py)
 - Compares 2-, 3-, and 5-band distance corrections with k=10/20/40 shrinkage.
 - Main result: coarse distance-conditional calibration improves forward-year LogLoss without relying on five bins; no single binning or k is universally best, and 2026 Brier intervals still include zero.
+
+
+## Round 20 — H2/control calibration transfer
+
+- Report: [H2-control calibration transfer test 20](./2026-12-24-h2-control-calibration-transfer-test-20.md)
+- Reproduction: [cohort_transfer20.py](../../../tools/research/cohort_transfer20.py)
+- Learns the three-band distance correction from pooled, H2-only, or control-only prior-year OOF predictions, then tests on pooled and separate forward-year cohorts.
+- Main result: H2-derived calibration transfers to ordinary controls in both years; control-derived calibration is less reliable when transferred to H2 in 2026. Pooled calibration remains the safer baseline.
