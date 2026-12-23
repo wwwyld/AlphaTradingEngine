@@ -113,6 +113,7 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup breakoutShortOnly;
     SharedRegimeGridTournamentGroup breakoutShortOnlyCostStress15x;
     SharedRegimeGridTournamentGroup strategy001RejectRangeAndUpImpulse;
+    SharedRegimeGridTournamentGroup remainingRegimeLong;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
     std::size_t trainingGridTrades = 0;
@@ -175,7 +176,8 @@ class SharedRegimeGridTournamentBacktest {
         std::size_t folds,
         SharedRegimeGridPortfolioBacktestConfig config,
         bool useSparrowLongSwap = false,
-        bool useStrategy001LongSwap = false) {
+        bool useStrategy001LongSwap = false,
+        bool useUnknownRegimeLong = false) {
         SharedRegimeGridTournamentGroup out;
         out.name = name;
         out.initialEquity = config.execution.initialEquity;
@@ -197,7 +199,9 @@ class SharedRegimeGridTournamentBacktest {
                     generated.trendSignals, fundingOos, config)
                 : SharedRegimeGridPortfolioBacktest{}.runPrepared(
                     minuteOos, m15, h1, generated.regimes, generated.trendSignals,
-                    fundingOos, config));
+                    fundingOos, config, {}, {},
+                    useUnknownRegimeLong ? generated.unknownLongSignals
+                                         : std::vector<BacktestSignal>{}));
         if (!replay.valid) {
             out.error = replay.error;
             return out;
@@ -881,6 +885,15 @@ public:
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             strategy001NoRangeOrUpImpulse, false, true);
 
+        // G38 keeps G9's original downtrend shorts and range grid untouched.
+        // It adds only baseline trend-Long candidates during Unknown/residual
+        // regime bars; all fills still share the same 1m account and risk cap.
+        out.remainingRegimeLong = runGroup(
+            "G38_remaining_regime_long_original_short_original_grid",
+            minuteOos, minuteBars, m15Prefix, h1Prefix, fundingOos, breakoutSignals,
+            m15Prefix.candles, config.trainBars, config.testBars, folds,
+            executionConfig, false, false, true);
+
         if (!out.g0.valid || !out.g1.valid || !out.g2.valid ||
             !out.matrixGridTuned.valid || !out.sentimentGridTuned.valid ||
             !out.noLongEntries.valid || !out.noShortEntries.valid ||
@@ -908,7 +921,8 @@ public:
             !out.strategy001Reject4hRange.valid ||
             !out.breakoutShortOnly.valid ||
             !out.breakoutShortOnlyCostStress15x.valid ||
-            !out.strategy001RejectRangeAndUpImpulse.valid) {
+            !out.strategy001RejectRangeAndUpImpulse.valid ||
+            !out.remainingRegimeLong.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
             if (!out.g0.valid) out.error += ";G0=" + out.g0.error;
@@ -982,6 +996,8 @@ public:
                 out.error += ";G36=" + out.strategy001RejectRangeAndUpImpulse.error;
             if (!out.breakoutShortOnlyCostStress15x.valid)
                 out.error += ";G37=" + out.breakoutShortOnlyCostStress15x.error;
+            if (!out.remainingRegimeLong.valid)
+                out.error += ";G38=" + out.remainingRegimeLong.error;
             return out;
         }
 
