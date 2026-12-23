@@ -205,3 +205,10 @@
 - Script: [recursive_state_transition26.py](../../../tools/research/recursive_state_transition26.py)
 - Main finding: 15m→1h shows a short-horizon conditional transition difference under both EMA20/50 and EMA10/30 definitions. 1h→4h evidence is weaker. 4h→1d is parameter-sensitive and reverses under EMA10/30. No universal scale-invariant propagation rule is established.
 - Method: parent state is sampled only from a parent candle completed strictly before the child signal; stable child-state controls are thinned by 7-day blocks and compared within year/direction/parent-pre-state strata. This is predictive association, not causal inference or a trading signal.
+
+
+## 2026-12-24 — Round 27: joint multi-timeframe state and path memory
+
+- Report: [Joint state and path-memory forward validation](./2026-12-24-joint-state-path-validation-test-27.md)
+- Reproduction script: [joint_state_path_validation27.py](../../../tools/research/joint_state_path_validation27.py)
+- Result: adding all timeframe states and one-bar path memory reduced forward LogLoss in both 2025 and 2026; classification metrics were mixed. This is preliminary evidence for path dependence, not proof of a Markov model, Bellman optimality, causality, or trading edge.
