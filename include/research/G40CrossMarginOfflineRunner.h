@@ -135,7 +135,10 @@ public:
                   << " | mark minutes: " << mark.candles.size()
                   << " | M15 warmup bars: " << m15.candles.size() << '\n'
                   << "[G40] initial wallet: " << config.initialWalletBalance
-                  << " USDT | target leverage: " << config.targetLeverage << "x\n"
+                  << " USDT | target leverage ceiling: " << config.targetLeverage << "x"
+                  << " | stop-risk cap: " << config.maxStopRiskFraction * 100.0 << "%"
+                  << " | weekly-12w bearish gate: "
+                  << (config.requireWeekly12MomentumBearish ? "on" : "off") << '\n'
                   << "[G40] dated margin schedules loaded: " << config.tierSchedules.size()
                   << " | first effective ms: " << config.tierSchedules.front().effectiveFromMs
                   << " | first liquidation fee rate: "
