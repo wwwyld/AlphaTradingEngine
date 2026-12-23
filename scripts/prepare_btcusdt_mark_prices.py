@@ -108,12 +108,13 @@ def fetch_gap(start_ms, end_ms):
                     time.sleep(0.5 + attempt)
             if payload:
                 break
-        if payload is None:
+        if payload is None and daily_errors:
             raise SystemExit(
-                f"Unable to repair mark-price gap from daily archives or Binance API: "
-                f"{daily_errors}; last API error: {last_error}")
-        print(f"mark_gap_api_payload_rows={len(payload)}")
-        for row in payload:
+                f"Unable to repair mark-price gap: daily archives failed "
+                f"({daily_errors}); last API error: {last_error}")
+        if payload is not None:
+            print(f"mark_gap_api_payload_rows={len(payload)}")
+        for row in (payload or []):
             if len(row) < 7:
                 raise SystemExit("Malformed Binance markPriceKlines response")
             ts = int(row[0])
