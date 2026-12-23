@@ -163,6 +163,8 @@ public:
                 << "rejected_entries=" << result.execution.rejectedEntries << '\n'
                 << "closed_trades=" << result.execution.trades.size() << '\n'
                 << "liquidations=" << result.execution.liquidationCount << '\n'
+                << "bankrupt=" << (result.execution.bankrupt ? 1 : 0) << '\n'
+                << "bankruptcy_deficit_usdt=" << result.execution.bankruptcyDeficit << '\n'
                 << "fees_usdt=" << result.execution.totalFees << '\n'
                 << "funding_usdt=" << result.execution.totalFunding << '\n'
                 << "liquidation_fees_usdt=" << result.execution.totalLiquidationFees << '\n';
