@@ -41,9 +41,9 @@ if not archives:
 def fetch_gap(start_ms, end_ms):
     """Repair a bounded gap from daily archives, then alternate public API hosts."""
     expected = list(range(start_ms, end_ms + 1, 60000))
-    if not expected or expected[-1] != end_ms or len(expected) > 1000:
+    if not expected or expected[-1] != end_ms or len(expected) > 1440:
         raise SystemExit(
-            f"Mark-price archive gap too large or misaligned: {start_ms}..{end_ms}")
+            f"Mark-price archive gap too large or misaligned (maximum one UTC day): {start_ms}..{end_ms}")
 
     by_time = {}
     day_starts = sorted({ts - ts % 86400000 for ts in expected})
