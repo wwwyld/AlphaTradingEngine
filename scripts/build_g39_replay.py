@@ -30,12 +30,12 @@ body{margin:0;background:#0b1220;color:#e8eef8;font:14px system-ui,"Microsoft Ya
 </style><main><h2>G39 · 动态支撑—压力网格三年回放</h2><div class="muted" id="status">加载回放文件…</div><div class="grid"><section class="box"><button id="prev">上一根</button> <button id="play">播放</button> <button id="next">下一根</button> <button id="all">全局15m</button> <span id="mode" class="muted">15m全局</span><canvas id="cv" width="1100" height="500"></canvas><input id="seek" type="range" min="0" max="1" value="1"><p id="info" class="muted"></p></section><aside class="box"><b>动态网格交易</b><div id="trades" class="list"></div></aside></div></main>
 <script>
 var bars=[],levels=[],trades=[],mins=[],sel=null,view=[],at=0,timer=null;
-function rows(s){return s.trim().split(/\r?\n/).slice(2).map(x=>x.split(","))}
+function rows(s,skip){return s.trim().split(/\r?\n/).slice(skip).map(x=>x.split(","))}
 function load(){Promise.all(["G39_15m.csv","G39_swing_grid_schedule.csv","G39_g9_shorts_swing_structure_dynamic_grid_trades.csv","G39_trade_minutes.csv"].map(x=>fetch(x).then(r=>r.text()))).then(function(a){
-bars=rows(a[0]).map(x=>({t:+x[0],o:+x[2],h:+x[3],l:+x[4],c:+x[5]}));
-levels=rows(a[1]).map(x=>({t:+x[1],active:x[3]==="1",valid:x[4]==="1",s:+x[5],r:+x[6]}));
-trades=rows(a[2]).filter(x=>x[3]==="dynamic_grid").map(x=>({id:+x[1],side:x[4],et:+x[6],xt:+x[7],ep:+x[9],xp:+x[10],p:+x[14],reason:x[25]}));
-mins=rows(a[3]).map(x=>({id:+x[0],t:+x[1],o:+x[2],h:+x[3],l:+x[4],c:+x[5]}));
+bars=rows(a[0],2).map(x=>({t:+x[0],o:+x[2],h:+x[3],l:+x[4],c:+x[5]}));
+levels=rows(a[1],1).map(x=>({t:+x[1],active:x[3]==="1",valid:x[4]==="1",s:+x[5],r:+x[6]}));
+trades=rows(a[2],1).filter(x=>x[3]==="dynamic_grid").map(x=>({id:+x[1],side:x[4],et:+x[6],xt:+x[7],ep:+x[9],xp:+x[10],p:+x[14],reason:x[25]}));
+mins=rows(a[3],1).map(x=>({id:+x[0],t:+x[1],o:+x[2],h:+x[3],l:+x[4],c:+x[5]}));
 document.getElementById("status").textContent="已加载 "+bars.length+" 根15m K线；"+trades.length+" 笔网格交易；"+mins.length+" 条逐笔1m回放K线";
 document.getElementById("trades").innerHTML=trades.map(function(t,i){return '<div class="item" data-i="'+i+'"><b>'+(t.side==="long"?"▲支撑多":"▼压力空")+' #'+t.id+'</b><br>'+new Date(t.et).toISOString().slice(0,16)+' → '+new Date(t.xt).toISOString().slice(0,16)+'<br><span class="'+(t.p>=0?"good":"bad")+'">净盈亏 '+t.p.toFixed(2)+' USDT</span></div>'}).join("");
 Array.from(document.querySelectorAll(".item")).forEach(function(e){e.onclick=function(){choose(+e.dataset.i)}});view=bars;at=bars.length-1;draw();
