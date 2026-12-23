@@ -133,6 +133,8 @@ jobs:
             data/historical/binance_um/BTCUSDT/G34_strategy001_reject_4h_range_entries_folds.csv
             data/historical/binance_um/BTCUSDT/G35_g9_breakout_short_only_original_grid_trades.csv
             data/historical/binance_um/BTCUSDT/G35_g9_breakout_short_only_original_grid_folds.csv
+            data/historical/binance_um/BTCUSDT/G36_strategy001_reject_4h_range_and_up_impulse_trades.csv
+            data/historical/binance_um/BTCUSDT/G36_strategy001_reject_4h_range_and_up_impulse_folds.csv
             data/historical/binance_um/BTCUSDT/G34_strategy001_reject_4h_range_entries_trades.csv
             data/historical/binance_um/BTCUSDT/G34_strategy001_reject_4h_range_entries_folds.csv
           if-no-files-found: warn
