@@ -210,6 +210,7 @@ int main(int argc, char** argv)
     bool g40CrossMargin = false;
     double g40StopRiskFraction = 0.0;
     bool g40Weekly12Gate = false;
+    bool g40Weekly4And12Gate = false;
     std::string g40ReportDirectory = "reports/g40";
     std::int64_t startTimeMs = -1;
     std::int64_t endTimeMs = 0;
@@ -233,6 +234,8 @@ int main(int argc, char** argv)
         }
         else if (arg == "--g40-weekly12-gate") {
             g40Weekly12Gate = true;
+        } else if (arg == "--g40-weekly4-12-gate") {
+            g40Weekly4And12Gate = true;
         } else if (arg.rfind("--g40-risk-fraction=", 0) == 0) {
             if (!parseDoubleArg(arg.substr(20), g40StopRiskFraction) ||
                 g40StopRiskFraction < 0.0 || g40StopRiskFraction > 1.0) {
@@ -286,7 +289,8 @@ int main(int argc, char** argv)
         if (g40CrossMargin)
             return research::G40CrossMarginOfflineRunner::run(
                 startTimeMs, endTimeMs, cacheDirectory,
-                g40ReportDirectory, g40StopRiskFraction, g40Weekly12Gate);
+                g40ReportDirectory, g40StopRiskFraction,
+                g40Weekly12Gate, g40Weekly4And12Gate);
         return research::OfflineBtcusdtBacktestRunner::run(
             startTimeMs, endTimeMs, cacheDirectory, sharedTournamentOnly,
             g35ForwardHoldout);
