@@ -225,6 +225,7 @@ jobs:
           path: |
             reports/g40-risk-*/G40_run.log
             reports/g40-risk-*/G40_summary.txt
+            reports/g40-risk-*/G40_signals_15m.csv
             reports/g40-risk-*/G40_trades.csv
             reports/g40-risk-*/G40_daily_equity.csv
             reports/g40-risk-*/G40_monthly_breakdown.csv
