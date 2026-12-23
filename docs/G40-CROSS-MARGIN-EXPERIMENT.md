@@ -60,7 +60,7 @@ The dedicated execution path now exists in:
 
 `G40CrossMarginShortBacktest::runG9` generates the same decision-matrix, breakout-only trend stream used by G9's `BreakoutOnly` experiment, then retains only Downtrend short signals. It passes an empty long stream and an empty grid schedule into the existing strategy adapter. The execution engine independently rejects any non-Trend or non-Short order.
 
-The minute engine validates exact trade/mark candle timestamp alignment, sizes each entry from the current wallet balance at the configured leverage while reserving entry commission, settles short funding with the correct sign, and records per-minute cross-margin snapshots. It checks mark-price liquidation before traded-price stop/target handling. The liquidation trigger price includes configured taker fee, liquidation fee, and liquidation execution slippage so the simulated close does not spend collateral that the trigger equation failed to reserve.
+The minute engine validates exact trade/mark candle timestamp alignment, sizes each entry from the current wallet balance at the configured leverage while reserving entry commission, settles short funding with the correct sign, and records per-minute cross-margin snapshots. It checks mark-price liquidation before traded-price stop/target handling. The liquidation trigger is based on mark-price equity versus maintenance margin using the official tier formula. Execution slippage, taker commission, and the insurance-clearance fee are applied after the trigger; the clearance fee is capped by remaining assets and is not charged on a bankrupt position.
 
 This is an execution primitive and G9 signal adapter with a dedicated offline CLI and CSV report exporter. The full three-year run remains gated on authentic dated margin-tier snapshots and a successful end-to-end CI run; do not quote G40 profitability before those gates pass.
 
@@ -89,9 +89,27 @@ The margin file must use this exact header:
 effective_from_ms,affects_existing_positions,notional_floor,notional_cap,maintenance_margin_rate,maintenance_amount,liquidation_fee_rate
 ```
 
-Each effective timestamp starts one complete contiguous tier schedule from notional zero to the unbounded final tier. Set affects_existing_positions to 1 only when the official Binance notice says already-open positions are affected; otherwise use 0. Rows belonging to the same effective timestamp must share that flag and liquidation fee rate. Effective timestamps must be strictly increasing, and the first schedule must be effective on or before the backtest start. The runner intentionally stops if this file is absent or invalid; it will not invent exchange maintenance tiers.
+Each effective timestamp starts one complete contiguous tier schedule from notional zero through the final published notional cap. The engine does not extrapolate beyond that cap and fails closed if exposure exceeds the published range. Set affects_existing_positions to 1 only when the official Binance notice says already-open positions are affected; otherwise use 0. Rows belonging to the same effective timestamp must share that flag and liquidation fee rate. Effective timestamps must be strictly increasing, and the first schedule must be effective on or before the backtest start. The runner intentionally stops if this file is absent or invalid; it will not invent exchange maintenance tiers.
 
-The runner switches maintenance tiers and liquidation-fee rates by effective timestamp. Historical fidelity depends on authentic dated Binance BTCUSDT bracket snapshots for the full window. A single schedule may be used for a sensitivity scenario, but it must be labelled a fixed-tier scenario rather than exact historical exchange liquidation replay.
+The committed tier file contains four dated BTCUSDT schedule snapshots reconstructed from Binance announcements:
+- 2023-12-01: the "previous" table published in the 2023-12-24 update notice, used as the opening-window schedule because the archive starts before that update.
+- 2023-12-24 09:35 UTC: updated tier schedule; existing positions were not affected.
+- 2024-05-28 10:30 UTC: updated tier schedule; existing positions were not affected.
+- 2025-06-17 06:30 UTC: updated tier schedule; existing positions were affected.
+
+The 2025-08-19 BTCUSDT notice changed the maximum leverage of the first tier but did not change the maintenance rates or notional boundaries relevant to this 5x experiment. The 2026 BTCUSDT announcements reviewed did not show another BTCUSDT maintenance-tier change within the tested window.
+
+The maintenance amounts in the CSV are derived from continuity between adjacent tier formulas because the announcements publish the rates and boundaries, while Binance's liquidation FAQ defines maintenance margin as notional × rate − maintenance amount. They are not copied as raw values from the announcement tables. The liquidation-clearance rate is set to 1.25% across all four periods using the currently published BTCUSDT trading-parameters value; this is an explicit fixed historical assumption, not proof that the fee rate was 1.25% throughout all three years. The 0.05% taker fee and 2 bps slippage are also fixed scenario assumptions.
+
+Binance's announcements distinguish whether existing positions are affected by a tier update. The engine now honors that flag: non-retroactive changes apply only to new entries; retroactive changes also update the open position's tier schedule. The result is an announcement-backed tier replay with a fixed liquidation-clearance-fee assumption, not a claim of perfect reconstruction of every account-specific historical fee condition.
+
+Sources:
+- [Binance 2024-01-02 announcement (includes the 2023-12-24 BTCUSDT update)](https://www.binance.com/en/support/announcement/detail/d75c5ca94f704e96a6a4e55ffddfd65d)
+- [Binance 2024-05-28 BTCUSDT tier update](https://www.binance.com/en/support/announcement/detail/aa735cd2d8bd4e7bb092179cf086e486)
+- [Binance 2025-06-17 BTCUSDT tier update](https://www.binance.com/en/support/announcement/detail/e778988edec446038ad536bcb0c8d460)
+- [Binance USDⓈ-M liquidation formula and maintenance-margin definition](https://www.binance.com/en/support/faq/detail/b3c689c1f50a44cabb3a84e663b81d93)
+- [Binance current BTCUSDT liquidation-clearance fee parameter](https://www.binance.com/en/futures/trading-parameters/perpetual/)
+
 
 The runner preserves M15/H1/H4 warmup history, but executes only the requested 1m trade/mark window. Signals from before the requested start are prevented from opening a new position. Outputs are written to `reports/g40/`:
 
@@ -102,7 +120,7 @@ The runner preserves M15/H1/H4 warmup history, but executes only the requested 1
 - `G40_quarterly_breakdown.csv`
 - `G40_yearly_breakdown.csv`
 
-The report includes daily marked equity, minute-level margin state, and yearly/quarterly/monthly performance tables. The browser K-line replay publisher remains follow-up work.
+The report includes daily marked equity, minute-level margin state, yearly/quarterly/monthly performance tables, stop-risk and slippage fields in the trade ledger. The browser K-line replay publisher remains follow-up work.
 
 
 The mark-price preparation step also checks for isolated gaps inside Binance monthly archives. A gap of up to 1,000 missing minutes is repaired from Binance's public Futures mark-price kline endpoint, with every returned timestamp and OHLC row validated. The historical backtest remains offline; only cache preparation requires network access for such repairs. Large gaps or incomplete API responses still fail closed.
