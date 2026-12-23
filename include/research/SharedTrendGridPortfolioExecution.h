@@ -26,13 +26,13 @@ struct SharedPortfolioEntryOrder {
     double limitPrice = 0.0;
     double stopPrice = 0.0;
     double targetPrice = 0.0;
+    // Grid orders are automatically cancelled when the closed regime is not Range.
+    bool rangeOnly = false;
+    std::size_t expiryBar = std::numeric_limits<std::size_t>::max();
     // False keeps stopPrice as a sizing/diagnostic reference only; no stop is executed.
     bool protectiveStopEnabled = true;
     // Sparrow positions exit on their own event stream, not regime handoff.
     bool closeOnRegimeChange = true;
-    // Grid orders are automatically cancelled when the closed regime is not Range.
-    bool rangeOnly = false;
-    std::size_t expiryBar = std::numeric_limits<std::size_t>::max();
 };
 
 struct SharedPortfolioRegimePoint {
