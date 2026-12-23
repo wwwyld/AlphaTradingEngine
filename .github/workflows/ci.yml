@@ -281,6 +281,46 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      - name: Run joint weekly 4-week and 12-week bearish gate ablations
+        run: |
+          set -euo pipefail
+          mkdir -p reports/g40-weekly4-12-full5x reports/g40-weekly4-12-risk-0p5pct \
+            reports/g40-weekly4-12-risk-1pct reports/g40-weekly4-12-risk-2pct
+          ./build/binance_trader --g40-cross-margin --g40-weekly4-12-gate \
+            --g40-report-dir=reports/g40-weekly4-12-full5x \
+            --start-ms=1701388800000 \
+            --end-ms=1796083199999 \
+            --cache-dir=data/historical/binance_um/BTCUSDT \
+            2>&1 | tee reports/g40-weekly4-12-full5x/G40_run.log
+          for spec in "0.005:0p5pct" "0.01:1pct" "0.02:2pct"; do
+            fraction="${spec%%:*}"
+            label="${spec##*:}"
+            report_dir="reports/g40-weekly4-12-risk-${label}"
+            mkdir -p "${report_dir}"
+            ./build/binance_trader --g40-cross-margin --g40-weekly4-12-gate \
+              --g40-risk-fraction="${fraction}" \
+              --g40-report-dir="${report_dir}" \
+              --start-ms=1701388800000 \
+              --end-ms=1796083199999 \
+              --cache-dir=data/historical/binance_um/BTCUSDT \
+              2>&1 | tee "${report_dir}/G40_run.log"
+          done
+      - name: Upload joint weekly 4w+12w gate summaries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: g40-weekly4-12-macro-gate-36-months
+          path: |
+            reports/g40-weekly4-12-*/G40_run.log
+            reports/g40-weekly4-12-*/G40_summary.txt
+            reports/g40-weekly4-12-*/G40_signals_15m.csv
+            reports/g40-weekly4-12-*/G40_trades.csv
+            reports/g40-weekly4-12-*/G40_daily_equity.csv
+            reports/g40-weekly4-12-*/G40_monthly_breakdown.csv
+            reports/g40-weekly4-12-*/G40_quarterly_breakdown.csv
+            reports/g40-weekly4-12-*/G40_yearly_breakdown.csv
+          if-no-files-found: warn
+          retention-days: 30
       - name: Upload G40 reports
         if: always()
         uses: actions/upload-artifact@v4
