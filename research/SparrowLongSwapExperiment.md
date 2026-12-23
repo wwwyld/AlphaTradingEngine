@@ -184,3 +184,8 @@ This is a one-rule structural test motivated by the G29 ledger:
 | Up impulse | 82 | 10 | -253.05 USDT |
 
 The range bucket's 11 stopouts lost -984.74 USDT, partly offset by 40 ROI winners (+347.67 USDT). The up-impulse bucket is also negative: its 10 stopouts lost -875.51 USDT against 71 ROI winners (+620.42 USDT). Transition and down-impulse buckets were positive. G34 deliberately rejects only range entries; up-impulse remains untouched so the range hypothesis is isolated. This is an experiment, not an accepted strategy; compare it with G29 on identical 30 OOS folds and inspect freed short opportunities as well as the long sleeve.
+
+
+## G35: exact G9 short-only control
+
+G6 is not an exact control for G29/G34 because it removes longs from the G1 matrix signal stream, not from G9's breakout-only stream. G35 therefore copies the exact G9 `breakoutSignals`, clears only the Uptrend/long entries, and retains the original breakout short signals, dynamic grid, shared capital, costs, risk limits and 30 OOS folds. G35 provides the fair control for deciding whether any Strategy001 long sleeve adds value over the same short/grid system.
