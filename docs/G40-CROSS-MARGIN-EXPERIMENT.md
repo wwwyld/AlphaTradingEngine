@@ -1,0 +1,55 @@
+# G40: G9 short-only with 5x cross margin
+
+## Frozen experiment definition
+
+- Base strategy: the original G9 confirmed trend-breakout short signal stream.
+- Direction: short only. Long signals are removed.
+- Grid: disabled. No grid orders or range mean-reversion orders are admitted.
+- Other strategy sleeves: disabled.
+- Starting wallet balance: 10,000 USDT.
+- Margin mode: cross.
+- Requested leverage: 5x.
+- Target notional: current marked account equity multiplied by 5.
+- Position overlap: prohibited; the inherited G9 trend sleeve is single-position.
+- Execution: existing 1m execution path, with Binance USD-M mark-price 1m OHLC for margin/liquidation checks.
+- Costs: existing taker fee and slippage assumptions plus historical funding events.
+- Research only: no live order path.
+
+## Data window
+
+The repository contains 36 monthly BTCUSDT mark-price 1m archives from 2023-12 through 2026-11. The canonical three-year test window is therefore 2023-12-01 through 2026-11-30 UTC. Ordinary trade-price 1m archives extend farther into December 2026, but mark-price archives currently stop at November; those extra trade-price days must not be appended to a mark-price-based liquidation test.
+
+The mark-price preparation script must fail closed on gaps and must produce the same native cache format as the existing KlineCsvCache reader. A full G40 run must assert exact timestamp alignment between trade and mark-price series.
+
+## Cross-margin accounting
+
+For the current G9 single-position short-only experiment, wallet balance is shared collateral:
+
+- Margin balance = wallet balance + short unrealized PnL.
+- Initial margin = position notional / 5.
+- Maintenance margin = notional × tier maintenance rate − tier maintenance amount.
+- Liquidation is triggered when margin balance falls to or below maintenance margin, using mark price rather than last-trade price.
+- Funding and commissions change wallet balance and therefore move the liquidation threshold.
+- The liquidation price must be solved against the maintenance tier containing the resulting notional, not blindly against the tier at entry.
+
+The new model intentionally requires an explicit bracket schedule. It has no silent default MMR. Historical bracket snapshots are not currently stored in the repository; any chosen schedule must be named and versioned as an assumption, and a conservative MMR stress run must accompany the base run. Binance documents tiered maintenance margin and the formula above; current bracket data is not proof of the historical schedule for every date in this three-year sample.
+
+## 5x sizing and fees
+
+The sizing helper targets wallet equity × 5, then reserves the opening taker fee before approving quantity. With 10,000 USDT, 5x and a 0.05% opening fee, the maximum affordable notional is approximately 49,875.31 USDT (about 4.9875x wallet equity). The contract's initial-margin leverage remains 5x; account notional/equity is slightly below 5x because the opening fee is paid from the same wallet. Both values must be reported separately.
+
+The old 1% stop-risk cap must not silently resize G40 back toward 1x. G40 reports stop risk as a diagnostic and applies the cross-margin/available-collateral gate instead. The stop-risk amount and the liquidation boundary are separate risk measures.
+
+## Required acceptance output
+
+- Full three-year run with strict trade/mark timestamp alignment.
+- Trade ledger with requested and filled notional, quantity, actual account leverage, initial margin, stop risk, fees, slippage, funding, liquidation price and exit reason.
+- Count and timestamps of liquidations.
+- Daily equity and margin-balance path; annual, quarterly and monthly summaries.
+- Comparison against the frozen 1x G39/G35 short baseline on the same dates and signals.
+- K-line replay with entry, stop, target, mark-price liquidation boundary and liquidation events.
+- No profitability claim until build, unit tests, data continuity, and the full run all pass.
+
+## Implementation status
+
+The independent branch currently contains the cross-margin math module, fee-aware 5x sizing, unit tests, and a strict mark-price cache preparation script. The existing shared execution loop has not yet been wired to the mark-price series or liquidation events, so this is not yet a runnable G40 backtest.
