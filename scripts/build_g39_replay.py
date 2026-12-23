@@ -50,4 +50,4 @@ function move(n){at=Math.max(0,Math.min(view.length-1,at+n));draw()}
 document.getElementById("prev").onclick=function(){move(-1)};document.getElementById("next").onclick=function(){move(1)};document.getElementById("seek").oninput=function(e){at=+e.target.value;draw()};document.getElementById("all").onclick=function(){sel=null;view=bars;at=bars.length-1;document.getElementById("mode").textContent="15m全局";draw()};document.getElementById("play").onclick=function(){if(timer){clearInterval(timer);timer=null;this.textContent="播放"}else{var b=this;this.textContent="暂停";timer=setInterval(function(){if(at>=view.length-1){clearInterval(timer);timer=null;b.textContent="播放"}else move(1)},90)}};load();
 </script></body></html>'''
 with open(R+"/G39_replay.html","w",encoding="utf-8") as f:f.write(page)
-print("G39 replay ready",len(trades),"trades")
+print("G39 replay ready",len(tr),"trades")
