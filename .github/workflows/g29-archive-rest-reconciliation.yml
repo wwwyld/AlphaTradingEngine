@@ -1,0 +1,30 @@
+name: G29 archive to REST reconciliation
+
+on:
+  push:
+    branches: [ feat/g29-crowd-structure-overlay ]
+    paths:
+      - 'tools/research/g29_archive_rest_reconciliation.py'
+      - '.github/workflows/g29-archive-rest-reconciliation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  archive-rest-reconciliation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compare recent daily Metrics archives with official REST
+        run: python tools/research/g29_archive_rest_reconciliation.py
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: g29-archive-rest-reconciliation-${{ github.run_id }}
+          path: /tmp/g29-archive-rest-audit/archive-rest-audit.json
+          if-no-files-found: error
+          retention-days: 30
