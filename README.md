@@ -205,3 +205,12 @@ ctest --test-dir build --output-on-failure
 - 报告：`docs/research/recursive-market-structure/2026-12-24-metrics-archive-republication-temporal-contract-correction-test-56.md`
 - 脚本：`tools/research/metrics_archive_revision_seam_audit53.py`、`tools/research/metrics_archive_http_provenance54.py`、`tools/research/monthly_metrics_archive_republication55.py`
 - Workflows：`round53-archive-revision-audit.yml`、`round54-http-provenance.yml`、`round55-monthly-republication.yml`
+
+
+## Round 57 — OI估值时间与Mark Price K线独立交叉核验
+- 对当前Metrics五日期对象（6/24、6/25、11/15、11/16、9/28），用sum_open_interest_value/sum_open_interest反推估值价格，与官方5m markPriceKlines比较。
+- 287个可比样本/日。五天的隐含价格均与标签T时刻的前一根K线收盘价高度一致；11/15、11/16、9/28每一天287/287在1bp以内。与T+5分钟对应K线收盘价的误差明显更大。
+- 这支持当前版本OI字段在create_time=T时的估值时点是T；但不是REST直接核验，也不证明API可用时间，更不能外推至旧归档版本或其他五个指标。
+- 报告：`docs/research/recursive-market-structure/2026-12-24-metrics-open-interest-markprice-timestamp-test-57.md`
+- 脚本：`tools/research/oi_valuation_vs_markprice_alignment57.py`
+- Workflow：`.github/workflows/round57-oi-markprice-alignment.yml`
