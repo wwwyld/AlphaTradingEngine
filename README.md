@@ -135,3 +135,12 @@ ctest --test-dir build --output-on-failure
 - 报告：`docs/research/recursive-market-structure/2026-12-24-alignment-residual-diagnostics-test-46.md`
 - 脚本：`tools/research/alignment_residual_diagnostics46.py`
 - Workflow：`.github/workflows/round46-alignment-residuals.yml`
+
+
+## Round 47 — K线base/quote成交量口径比较
+- 六个跨年日期均按-5分钟窗口对齐，每天287个有效配对点。
+- 对比K线base volume与quote volume的taker buy/sell ratio；两者MAE几乎一致，2025-09与2026-03的偏差没有消失。
+- 因此异常不是简单的base/quote成交量口径选择造成；下一步应检查Metrics字段定义、聚合方式和逐行残差结构。
+- 报告：`docs/research/recursive-market-structure/2026-12-24-base-quote-taker-ratio-test-47.md`
+- 脚本：`tools/research/compare_base_quote_taker_ratio47.py`
+- Workflow：`.github/workflows/round47-base-quote-ratio.yml`
