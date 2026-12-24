@@ -17,15 +17,15 @@ int main() {
             s.candles.push_back(c);
         }
     };
-    fill(m15, 400, 15LL * 60LL * 1000LL);
-    fill(h1, 120, 60LL * 60LL * 1000LL);
-    fill(h4, 120, 4LL * 60LL * 60LL * 1000LL);
+    fill(m15, 7680, 15LL * 60LL * 1000LL);
+    fill(h1, 1920, 60LL * 60LL * 1000LL);
+    fill(h4, 480, 4LL * 60LL * 60LL * 1000LL);
     fill(d1, 100, 24LL * 60LL * 60LL * 1000LL);
 
     research::RecursiveStateFeatureEncoder encoder;
-    const auto cutoff = h4.candles[80].closeTimeMs;
+    const auto cutoff = h4.candles[300].closeTimeMs;
     if (!encoder.fit(m15, h1, h4, d1, cutoff)) return 1;
-    const auto frame = encoder.encode(h4.candles[100].closeTimeMs);
+    const auto frame = encoder.encode(h4.candles[400].closeTimeMs);
     if (!frame.valid || frame.history4h.size() != 12) return 2;
     if (frame.state4h != research::RecursiveRegime::Up ||
         frame.state1d != research::RecursiveRegime::Up) return 3;
