@@ -152,3 +152,10 @@ OOS AUC was only 0.625 for the position/account gap, 0.626 for composite G, and 
 
 
 Round77 matched-sample caveat: of 1,337 pairs, 672 were range→up, 663 range→down, only 2 up→range, and 0 down→range. The strict same-day stable-control rule left trend-to-range transitions almost entirely unmatched. Thus the reported OOS AUCs mainly describe range-breakout windows, not all three-state transitions. Do not generalize the weak signal to trend exhaustion or all state changes.
+
+
+## Round 78 — high-sensitivity threshold sweep
+
+A 2024-fitted threshold sweep targeted 60%, 70%, 80%, and 90% training sensitivity, then tested the frozen thresholds on 2025–2026. The best balanced accuracy for position/account gap was only 59.2% (at 80% target sensitivity); sensitivity reached 72.0% but specificity fell to 46.3%. Across position/account gap, composite G, and cohort-disagreement norm, no tested operating point exceeded 59.2% balanced accuracy. Raising sensitivity mainly increased false positives.
+
+**Decision reaffirmed:** no standalone G29 transition-risk gate and no strategy integration. Full report: `docs/research/crowd-structure/round78-operating-points.md`; workflow [51619786823](https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51619786823), artifact 17780989232.
