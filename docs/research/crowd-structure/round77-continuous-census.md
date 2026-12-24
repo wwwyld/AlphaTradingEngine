@@ -64,6 +64,27 @@ The top AUC is only 0.627. The position/account gap threshold misses about 70% o
 
 The full continuous sample removes much of the apparent strength observed in the 72-date selected sample (Round76 position/account gap AUC 0.690). The selected-date result was optimistic and does not generalize at the same strength.
 
+
+## Transition-type coverage caveat
+
+The 1,337 matched pairs are not evenly distributed across all possible state transitions:
+- Range → up: 672
+- Range → down: 663
+- Up → range: 2
+- Down → range: 0
+
+Therefore this matched analysis is effectively a **range-breakout study**, not a balanced study of every transition among uptrend, downtrend, and range. Trend-to-range events were overwhelmingly unmatched under the strict same-day stable-control requirement. This is a major selection limitation.
+
+Exploratory 2025–2026 split by the two well-represented transition types, using the overall 2024-frozen thresholds:
+
+| Feature | Range → down AUC / BAcc | Range → up AUC / BAcc |
+|---|---:|---:|
+| Position/account gap | 0.633 / 56.9% | 0.618 / 57.8% |
+| Composite G | 0.631 / 57.3% | 0.620 / 58.0% |
+| Cohort-disagreement norm | 0.646 / 59.3% | 0.607 / 57.0% |
+
+These splits are descriptive and not separately powered. They do not show a strong, stable transition-specific advantage.
+
 ## Interpretation and decision
 
 1. There is a weak but measurable archive-sample association between crowd-ratio path variation and selected transition windows (AUC around 0.625–0.627).
