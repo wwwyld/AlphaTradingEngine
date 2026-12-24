@@ -2,7 +2,8 @@
 
 Date: 2026-12-24
 Script: `tools/research/ratio_gap_risk_context75.py`
-Workflow: [51617544080](https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51617544080) (reproduction pending at report creation)
+Workflow: [51617544080](https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51617544080) — completed successfully.
+Artifact: `g29-round73-pretransition-placebo-51617544080` (ID 17781391276), containing the Round 73/74/75 JSON results.
 
 ## Question
 
@@ -26,7 +27,7 @@ This is a risk-context discrimination experiment, not a live alert test or tradi
 | Feature | Frozen 2024 threshold | 2025-2026 AUC | AUC date-bootstrap 95% CI | Balanced accuracy | Balanced accuracy 95% CI |
 |---|---:|---:|---:|---:|---:|
 | Absolute path | 0.012417 | 0.670 | [0.562, 0.776] | 64.3% | [55.7%, 72.7%] |
-| Absolute net change | 0.006415 | 0.580 | [0.458, 0.688] | 51.8% | [41.8%, 61.7%] |
+| Absolute net change | 0.006415 | 0.580 | [0.467, 0.691] | 51.8% | [42.1%, 61.6%] |
 
 Absolute path results by year, using the same frozen 2024 threshold:
 
@@ -35,7 +36,7 @@ Absolute path results by year, using the same frozen 2024 threshold:
 | 2025 | 26 | 0.599 | 55.8% |
 | 2026 | 30 | 0.701 | 71.7% |
 
-Year-specific point estimates are shown above; each year contains only 26 or 30 matched pairs, so the estimates remain noisy.
+Year-specific path results with date-bootstrap 95% intervals: 2025 AUC 0.599 [0.434, 0.743], balanced accuracy 55.8% [41.7%, 68.5%]; 2026 AUC 0.701 [0.555, 0.846], balanced accuracy 71.7% [62.0%, 81.5%]. Each year contains only 26 or 30 matched pairs, so estimates remain noisy.
 
 ## Interpretation
 
@@ -50,6 +51,6 @@ Year-specific point estimates are shown above; each year contains only 26 or 30 
 
 Keep G29 disabled. The only candidate worth carrying forward is absolute path variation as a possible non-directional risk-context feature. Before any C-group strategy integration, require a broader continuous sample, year-rolling validation, a fresh event definition, PIT availability evidence, and an ablation against G28 alone.
 
-## Reproduction status
+## Reproduction confirmation
 
-The GitHub Actions workflow reruns Round 73, then Round 74 and this Round 75 script, and uploads the raw selected-date archives plus all JSON results. Replace the preliminary label and add the artifact ID after that workflow completes successfully.
+GitHub Actions run 51617544080 completed successfully: Round 73 archive download/checksum validation passed, Round 73 and Round 74 completed, Round 75 completed, and the artifact was uploaded. The JSON output reproduces the values above. The workflow success validates script execution and archive checksums; it does not certify the Metrics field mapping or earliest historical availability.
