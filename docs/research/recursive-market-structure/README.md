@@ -399,3 +399,10 @@
 - Report: [36-month monthly-sampled long/short ratio disagreement 64](./2026-12-24-monthly-long-short-ratio-disagreement-test-64.md)
 - Script: [long_short_monthly_audit64.py](../../../tools/research/long_short_monthly_audit64.py)
 - One checksum-verified day (the 15th) per month across 2024–2026: 36 dates, 10,363 valid joint rows. Absolute-side disagreement appeared in 26.95% of sampled rows; the most common pattern was global account S / top-trader account S / top-trader position L (18.28%). Daily first-difference correlations showed account-count measures co-moving (median 0.945), while position-ratio changes had weak and unstable relationships with account ratios. Fixed-date, non-random sample; candidate field mappings and time semantics remain uncertified.
+
+
+## Round 65 — Seeded random-day monthly replication
+
+- Report: [Random-day monthly long/short ratio replication 65](./2026-12-24-random-monthly-long-short-ratio-replication-test-65.md)
+- Script: [long_short_random_monthly_audit65.py](../../../tools/research/long_short_random_monthly_audit65.py)
+- A seeded alternative date (seed 20261224) was sampled in each of the same 36 months. All 36 Metrics/Kline pairs passed publisher SHA256 and yielded 10,368 valid joint rows. Absolute-side disagreement was 28.17%, close to Round 64's 26.95%; S/S/L remained 17.51% vs 18.28%. This supports robustness to fixed day-of-month selection, while year-level composition remains heterogeneous. Candidate field mappings and time semantics remain uncertified.
