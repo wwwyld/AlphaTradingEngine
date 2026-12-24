@@ -1,0 +1,77 @@
+name: Round 43 Binance archive sample retry
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/recursive-market-structure
+    paths:
+      - .github/workflows/round41-binance-sample.yml
+
+permissions:
+  contents: read
+
+jobs:
+  download-and-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+      - name: Download small official BTCUSDT samples and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/round43-data
+          base="https://data.binance.vision/data/futures/um"
+          dates=("2026-06-24" "2026-06-25" "2026-06-26" "2026-11-15" "2026-11-16" "2026-11-17")
+          : > /tmp/round43-data/download-ledger.tsv
+          for day in "${dates[@]}"; do
+            for family in metrics klines; do
+              if [[ "$family" == "metrics" ]]; then
+                rel="daily/metrics/BTCUSDT/BTCUSDT-metrics-${day}.zip"
+              else
+                rel="daily/klines/BTCUSDT/5m/BTCUSDT-5m-${day}.zip"
+              fi
+              name="${rel##*/}"
+              url="${base}/${rel}"
+              code=$(curl -sS -L --retry 2 --connect-timeout 20 --max-time 120 -w '%{http_code}' -o "/tmp/round43-data/$name" "$url" || true)
+              if [[ "$code" != "200" ]]; then
+                echo "DOWNLOAD_FAILED $code $url" | tee -a /tmp/round43-data/download-ledger.tsv
+                rm -f "/tmp/round43-data/$name"
+                continue
+              fi
+              sum_code=$(curl -sS -L --retry 2 --connect-timeout 20 --max-time 60 -w '%{http_code}' -o "/tmp/round43-data/$name.CHECKSUM" "$url.CHECKSUM" || true)
+              if [[ "$sum_code" != "200" ]]; then
+                echo "CHECKSUM_MISSING $sum_code $url.CHECKSUM" | tee -a /tmp/round43-data/download-ledger.tsv
+                exit 2
+              fi
+              (cd /tmp/round43-data && sha256sum -c "$name.CHECKSUM")
+              echo "OK $code $(stat -c%s "/tmp/round43-data/$name") $url" | tee -a /tmp/round43-data/download-ledger.tsv
+            done
+          done
+          funding_rel="monthly/fundingRate/BTCUSDT/BTCUSDT-fundingRate-2026-01.zip"
+          funding_url="${base}/${funding_rel}"
+          funding_name="${funding_rel##*/}"
+          code=$(curl -sS -L --retry 2 --connect-timeout 20 --max-time 180 -w '%{http_code}' -o "/tmp/round43-data/$funding_name" "$funding_url" || true)
+          if [[ "$code" != "200" ]]; then
+            echo "FUNDING_DOWNLOAD_FAILED $code $funding_url" | tee -a /tmp/round43-data/download-ledger.tsv
+          else
+            sum_code=$(curl -sS -L --retry 2 --connect-timeout 20 --max-time 60 -w '%{http_code}' -o "/tmp/round43-data/$funding_name.CHECKSUM" "$funding_url.CHECKSUM" || true)
+            if [[ "$sum_code" != "200" ]]; then
+              echo "FUNDING_CHECKSUM_MISSING $sum_code $funding_url.CHECKSUM" | tee -a /tmp/round43-data/download-ledger.tsv
+              exit 3
+            fi
+            (cd /tmp/round43-data && sha256sum -c "$funding_name.CHECKSUM")
+            echo "OK $code $(stat -c%s "/tmp/round43-data/$funding_name") $funding_url" | tee -a /tmp/round43-data/download-ledger.tsv
+          fi
+      - name: Audit schemas, timestamps and checksums
+        run: |
+          python tools/research/remote_binance_sample_audit41.py --data-dir /tmp/round43-data --output /tmp/round43-data/audit.json
+      - name: Upload immutable sample evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: round43-binance-btcusdt-samples-${{ github.run_id }}
+          path: /tmp/round43-data/
+          if-no-files-found: error
+          retention-days: 30
