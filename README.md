@@ -163,3 +163,13 @@ ctest --test-dir build --output-on-failure
 - 报告：`docs/research/recursive-market-structure/2026-12-24-june-metrics-aggtrades-crosscheck-test-49.md`
 - 脚本：`tools/research/june_transition_metrics_aggtrades49.py`
 - Workflow：`.github/workflows/round49-june-aggtrades-audit.yml`
+
+
+## Round 50 — 按文件检测Metrics五分钟窗口标签
+- 13个跨年/边界日期样本，每天Metrics 288行、时间戳唯一、无重复、无非5分钟网格值；13天aggTrades均重建出288个五分钟桶。
+- 每个Metrics文件与aggTrades独立重建比率比较-10/-5/0/+5/+10分钟偏移，13/13个文件最佳匹配均为-5分钟，相关系数0.998837–0.999960。
+- 当前校验下载对象未复现Issue #491报告的2026年6月/11月时间规则变化。可能是历史归档对象后来被替换，但缺少历史checksum，不能定论。
+- 工程决策：禁止硬编码日期规则；保留原始create_time和checksum，入库时按文件独立检测，模糊文件隔离，不改写原始时间戳。
+- 报告：`docs/research/recursive-market-structure/2026-12-24-per-file-metrics-time-detector-test-50.md`
+- 脚本：`tools/research/per_file_metrics_time_detector50.py`
+- Workflow：`.github/workflows/round50-per-file-time-detector.yml`
