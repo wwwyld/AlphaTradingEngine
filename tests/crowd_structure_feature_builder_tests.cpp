@@ -13,8 +13,8 @@ int main() {
 
     std::vector<CrowdStructureObservation> rows;
     const auto add = [&](CrowdMetricKind kind, double ratio, const char* id,
-                         std::int64_t end = periodEnd,
-                         std::int64_t available = availableAt) {
+                         std::int64_t end = 1'000'000,
+                         std::int64_t available = 1'060'000) {
         CrowdStructureObservation row;
         row.symbol = "BTCUSDT";
         row.kind = kind;
