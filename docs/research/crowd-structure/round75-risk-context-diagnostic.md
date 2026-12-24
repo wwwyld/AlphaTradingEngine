@@ -25,8 +25,8 @@ This is a risk-context discrimination experiment, not a live alert test or tradi
 
 | Feature | Frozen 2024 threshold | 2025-2026 AUC | AUC date-bootstrap 95% CI | Balanced accuracy | Balanced accuracy 95% CI |
 |---|---:|---:|---:|---:|---:|
-| Absolute path | 0.012417 | 0.670 | [0.558, 0.775] | 64.3% | [55.5%, 72.6%] |
-| Absolute net change | 0.006415 | 0.580 | [not yet recomputed] | 51.8% | [not yet recomputed] |
+| Absolute path | 0.012417 | 0.670 | [0.562, 0.776] | 64.3% | [55.7%, 72.7%] |
+| Absolute net change | 0.006415 | 0.580 | [0.471, 0.692] | 51.8% | [42.3%, 61.5%] |
 
 Absolute path results by year, using the same frozen 2024 threshold:
 
@@ -35,7 +35,7 @@ Absolute path results by year, using the same frozen 2024 threshold:
 | 2025 | 26 | 0.599 | 55.8% |
 | 2026 | 30 | 0.701 | 71.7% |
 
-The year-specific date-bootstrap intervals are broad: 2025 AUC [0.433, 0.745], balanced accuracy [0.417, 0.680]; 2026 AUC [0.547, 0.843], balanced accuracy [0.625, 0.813].
+Year-specific point estimates are shown above; each year contains only 26 or 30 matched pairs, so the estimates remain noisy.
 
 ## Interpretation
 
