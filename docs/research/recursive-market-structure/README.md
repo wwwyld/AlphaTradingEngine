@@ -450,3 +450,11 @@
 - Adds a second pre-event matching covariate: absolute trailing-1h return, alongside trailing realized volatility. Matching remains same-day, same prior state, without replacement, and with non-overlapping windows.
 - Offline replication on the Round 68 artifact produced 197 matched pairs from 312 confirmed transitions across 62 valid dates. The median daily matched event-control difference was +0.00181 before the transition (bootstrap 95% CI [-0.00123, 0.00416]) and +0.01043 after (95% CI [0.00481, 0.01421]).
 - This is an exploratory local re-analysis pending the GitHub Actions artifact check. It still primarily matches range→directional events; no causal or predictive inference is justified.
+
+
+## Round 71 — Transition-type stratification
+
+- Report: [2026-12-24 transition-type stratified test 71](./2026-12-24-transition-type-stratified-test-71.md)
+- Script: [ratio_gap_transition_type_stratified71.py](../../../tools/research/ratio_gap_transition_type_stratified71.py)
+- Workflow: [round71-transition-type-stratified.yml](../../../.github/workflows/round71-transition-type-stratified.yml)
+- Separates range→up, range→down, up→range, and down→range after Round 70's joint pre-event volatility/absolute-return matching. It reports unmatched events and match coverage, and performs inference across dates rather than treating 5-minute events as independent. Execution is pending artifact verification.
