@@ -21,6 +21,8 @@ on:
       - 'tests/crowd_structure_feature_builder_tests.cpp'
       - 'tests/crowd_structure_risk_overlay_tests.cpp'
       - 'CMakeLists.txt'
+      - 'tools/research/g29_archive_rest_reconciliation.py'
+      - '.github/workflows/g29-archive-rest-reconciliation.yml'
       - '.github/workflows/g29-crowd-structure-ci.yml'
 
 permissions:
