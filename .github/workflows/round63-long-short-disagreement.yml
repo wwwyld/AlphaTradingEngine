@@ -1,0 +1,26 @@
+name: Round 63 long-short ratio disagreement audit
+on:
+  push:
+    branches: [research/recursive-market-structure]
+    paths:
+      - .github/workflows/round63-long-short-disagreement.yml
+      - tools/research/long_short_disagreement63.py
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download checksum-verified official archive samples and analyze
+        run: |
+          set -euo pipefail
+          python tools/research/long_short_disagreement63.py | tee /tmp/round63-console.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: round63-long-short-disagreement-${{ github.run_id }}
+          path: /tmp/round63/
+          retention-days: 30
