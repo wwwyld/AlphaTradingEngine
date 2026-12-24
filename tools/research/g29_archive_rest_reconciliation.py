@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Compare recent Binance Vision Metrics archive ratios with official UM Futures data REST endpoints."""
+"""Compare recent Binance Vision Metrics archive ratios with official UM Futures data REST endpoints.
+
+Round 1 is deliberately limited to two recent dates within the REST endpoint history window.
+"""
 import csv, io, json, math, time, urllib.parse, urllib.request, zipfile, hashlib
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
