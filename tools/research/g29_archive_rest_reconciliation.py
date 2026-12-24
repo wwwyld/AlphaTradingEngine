@@ -3,7 +3,7 @@
 
 Round 1 is deliberately limited to two recent dates within the REST endpoint history window.
 """
-import csv, io, json, math, time, urllib.error, urllib.parse, urllib.request, zipfile, hashlib
+import csv, io, json, math, os, time, urllib.error, urllib.parse, urllib.request, zipfile, hashlib
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -17,16 +17,26 @@ MAP = {
 }
 
 class RestAccessBlocked(RuntimeError):
-    pass
+    def __init__(self, status, detail):
+        super().__init__(detail)
+        self.status = status
 
-def get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "AlphaTradingEngine-G29-PIT-audit/1.0"})
+def get(url, requires_api_key=False):
+    headers = {"User-Agent": "AlphaTradingEngine-G29-PIT-audit/1.0"}
+    if requires_api_key:
+        api_key = os.environ.get("BINANCE_API_KEY", "").strip()
+        if not api_key:
+            raise RestAccessBlocked("missing_api_key", "BINANCE_API_KEY secret is not configured for top-trader REST endpoints")
+        headers["X-MBX-APIKEY"] = api_key
+    req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=45) as r:
             return r.read()
     except urllib.error.HTTPError as exc:
         if exc.code == 451:
-            raise RestAccessBlocked("Official Binance REST returned HTTP 451 from this runner region") from exc
+            raise RestAccessBlocked("blocked_by_region", "Official Binance REST returned HTTP 451 from this runner region") from exc
+        if exc.code in (401, 403):
+            raise RestAccessBlocked("api_key_rejected", f"Official Binance REST rejected top-trader API key (HTTP {exc.code})") from exc
         raise
 
 def ts(value):
@@ -73,15 +83,15 @@ def main():
                                              "startTime": start, "endTime": end, "limit": 500})
             rest_url = f"{REST}/{endpoint}?{params}"
             try:
-                payload = json.loads(get(rest_url))
+                payload = json.loads(get(rest_url, requires_api_key=endpoint != "globalLongShortAccountRatio"))
             except RestAccessBlocked as exc:
                 day_result["metrics"][archive_field] = {
                     "label": label, "endpoint": endpoint,
-                    "status": "blocked_by_region", "detail": str(exc)
+                    "status": exc.status, "detail": str(exc)
                 }
                 day_result["all_three_metrics_pass"] = False
                 out["days"][day] = day_result
-                out["status"] = "blocked_by_region"
+                out["status"] = exc.status
                 out["all_selected_dates_pass"] = False
                 Path("/tmp/g29-archive-rest-audit").mkdir(parents=True, exist_ok=True)
                 Path("/tmp/g29-archive-rest-audit/archive-rest-audit.json").write_text(json.dumps(out, indent=2))
