@@ -14,8 +14,13 @@ def main():
   mp=ROOT/f"BTCUSDT-metrics-{d}.zip"
   kp=ROOT/f"BTCUSDT-5m-{d}.zip"
   mr=rows(mp);kr=rows(kp)
-  mh=mr.pop(0);kh=kr.pop(0)
-  mi={x:i for i,x in enumerate(mh)};ki={x:i for i,x in enumerate(kh)}
+  if mr and "create_time" in mr[0]:
+   mh=mr.pop(0)
+  else:
+   raise RuntimeError("Metrics CSV header missing or unexpected")
+  if kr and ("open_time" in kr[0][0].lower() or "open time" in kr[0][0].lower()):
+   kr.pop(0)
+  mi={x:i for i,x in enumerate(mh)}
   # Binance kline archive schema: open time, OHLC, volume, close time, ...
   bars={int(r[0]):float(r[4]) for r in kr if len(r)>=5}
   samples=[]
