@@ -60,6 +60,14 @@ int main() {
     if (CrowdStructureFeatureBuilder::build(
             rows, "BTCUSDT", decision, 30 * 1000).valid) return 8;
 
+    // A late-published old period is stale even if it just became available.
+    auto delayedOld = rows;
+    delayedOld[0].periodEndTimeMs = periodEnd - 24LL * 60 * 60 * 1000;
+    delayedOld[1].periodEndTimeMs = periodEnd - 24LL * 60 * 60 * 1000;
+    delayedOld[2].periodEndTimeMs = periodEnd - 24LL * 60 * 60 * 1000;
+    if (CrowdStructureFeatureBuilder::build(
+            delayedOld, "BTCUSDT", decision, 5 * 60 * 1000).valid) return 14;
+
     auto invalidRatio = rows;
     invalidRatio[0].ratio = 0.0;
     if (CrowdStructureFeatureBuilder::build(
