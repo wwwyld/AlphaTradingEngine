@@ -85,7 +85,8 @@ int main() {
 
     // Different period ends cannot be combined into one disagreement feature.
     auto asynchronous = rows;
-    asynchronous[2].periodEndTimeMs += 5 * 60 * 1000;
+    asynchronous[2].periodEndTimeMs += 60 * 1000;
+    asynchronous[2].availableAtTimeMs += 60 * 1000;
     if (CrowdStructureFeatureBuilder::build(
             asynchronous, "BTCUSDT", decision, 5 * 60 * 1000).valid) return 12;
 
