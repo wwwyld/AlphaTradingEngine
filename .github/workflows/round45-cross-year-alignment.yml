@@ -1,0 +1,46 @@
+name: Round 45 Cross-year Metrics Kline alignment
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/recursive-market-structure
+    paths:
+      - .github/workflows/round45-cross-year-alignment.yml
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download cross-year official samples
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/round45-data
+          base="https://data.binance.vision/data/futures/um"
+          dates=("2024-03-15" "2024-09-15" "2025-03-15" "2025-09-15" "2026-03-15" "2026-09-15")
+          for day in "${dates[@]}"; do
+            for rel in "daily/metrics/BTCUSDT/BTCUSDT-metrics-${day}.zip" "daily/klines/BTCUSDT/5m/BTCUSDT-5m-${day}.zip"; do
+              name="${rel##*/}"
+              if curl -fsSL --retry 2 "${base}/${rel}" -o "/tmp/round45-data/${name}"; then
+                if curl -fsSL --retry 2 "${base}/${rel}.CHECKSUM" -o "/tmp/round45-data/${name}.CHECKSUM"; then
+                  (cd /tmp/round45-data && sha256sum -c "${name}.CHECKSUM")
+                else
+                  echo "CHECKSUM_MISSING ${name}"
+                  rm -f "/tmp/round45-data/${name}"
+                fi
+              else
+                echo "ARCHIVE_MISSING ${name}"
+                rm -f "/tmp/round45-data/${name}"
+              fi
+            done
+          done
+      - name: Analyze timestamp offsets
+        run: python tools/research/cross_year_metrics_kline_alignment45.py | tee /tmp/round45-data/alignment.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round45-cross-year-alignment-${{ github.run_id }}
+          path: /tmp/round45-data/
+          retention-days: 30
