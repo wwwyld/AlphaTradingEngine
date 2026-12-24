@@ -7,6 +7,9 @@ on:
       - 'include/research/AdaptiveMemoryTransitionModel.h'
       - 'src/research/AdaptiveMemoryTransitionModel.cpp'
       - 'tests/recursive_state_tests.cpp'
+      - 'include/research/RecursiveStateFeatureEncoder.h'
+      - 'src/research/RecursiveStateFeatureEncoder.cpp'
+      - 'tests/recursive_feature_encoder_tests.cpp'
       - 'CMakeLists.txt'
       - '.github/workflows/recursive-state-duel-ci.yml'
   pull_request:
