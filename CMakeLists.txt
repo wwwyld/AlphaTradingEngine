@@ -211,6 +211,7 @@ target_include_directories(recursive_transition_sample_builder_tests PRIVATE inc
 add_test(NAME recursive_transition_sample_builder_tests
   COMMAND recursive_transition_sample_builder_tests)
 
+# G29 PIT feature and risk-overlay contract tests.
 add_executable(crowd_structure_feature_builder_tests
   tests/crowd_structure_feature_builder_tests.cpp
 )
