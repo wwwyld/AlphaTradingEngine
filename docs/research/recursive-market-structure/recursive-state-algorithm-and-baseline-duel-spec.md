@@ -10,7 +10,19 @@ The algorithm is not a replacement for the execution engine, risk manager, or ex
 
 ## 2. Non-negotiable experiment controls
 
-- Preserve the original baseline strategy implementation, G0–G14, configs, ledgers, and historical reports. Do not edit, delete, rename, or silently reconfigure them.
+### Selected baseline candidate: G26 (provisional provenance gate)
+
+G26 is selected as the primary candidate from the G20+ experiment family because the recovered historical summary identifies it as the strongest combined long/short result among G24–G27: simultaneous long and short with the 2R/1R exit configuration; reported ending equity 8,608.35 USDT from 10,000 USDT, max drawdown 34.11%, and profit factor 0.9495. The same summary reports 1,143 trades, 3,961.57 USDT fees, and positive rolling OOS folds in 14/30.
+
+These are historical reported figures, not yet a verified reproducible baseline. The authoritative G26 run artifact, exact source commit, parameter file, data/funding checksums, and complete trade ledger have not yet been pinned in this branch. Therefore:
+- G26 is the **chosen candidate**, but the A/B duel remains blocked until its exact configuration and execution semantics are recovered and replay parity is established.
+- Do not substitute the current default strategy or a different backtest runner and call it G26.
+- If the original artifact cannot be recovered, create a clearly named **G26-reconstruction** with a new run ID and document every inferred parameter; do not overwrite or relabel the historical G26 result.
+- Keep G14's historical short-only +1.97% result as a separate reference, not the primary baseline for this duel.
+- Preserve all G0–G27 experiment definitions and historical outputs unchanged.
+
+
+- Preserve the original baseline strategy implementation, G0–G27, configs, ledgers, and historical reports. Do not edit, delete, rename, or silently reconfigure them.
 - Work on branch `feat/recursive-state-duel`; the research branch and PR #33 remain untouched.
 - Use one shared BTCUSDT 1m execution tape from 2023-12-01 through 2026-11-30 UTC (1,578,240 bars), with identical data and timestamp handling for every arm.
 - Initial equity: 10,000 USDT; risk budget: 1% per trade; maximum gross leverage: 1x; taker fee: 5 bps; slippage: 2 bps; include funding cashflows.
@@ -106,11 +118,13 @@ Do not hardcode labels such as fear, greed, FOMO, or panic from OHLC or ratio ga
 
 ## 4. Strategy duel arms
 
+The primary duel is G26-specific. The wider G0–G27 matrix remains preserved for later cross-baseline replication; do not imply that one G26 result validates the overlay across every group.
+
 | Arm | Signal source | Added model | Purpose |
 |---|---|---|---|
-| A — Frozen baseline | Exact historical baseline | None | Control |
-| B — Recursive state | Same unchanged baseline signal | Multiscale state + adaptive path memory | Test whether path/state information improves decisions |
-| C — Recursive + behavior | Same unchanged baseline signal | B + strictly point-in-time behavioral structure | Test incremental value of crowd/position structure |
+| A — Frozen G26 | Exact historical G26, after provenance/parity gate | None | Control |
+| B — G26 + recursive state | Same unchanged G26 signal | Multiscale state + adaptive path memory | Test whether path/state information improves decisions |
+| C — G26 + recursive + behavior | Same unchanged G26 signal | B + strictly point-in-time behavioral structure | Test incremental value of crowd/position structure |
 
 For the primary full three-year comparison, C is identical to B until the behavior panel passes data gates. The exploratory C matched-date test must report A and B on exactly the same matched timestamps and cannot be compared directly with full-period A/B results.
 
@@ -134,7 +148,7 @@ A strategy cannot pass if improvement comes only from fewer trades, one exceptio
 
 ## 6. Implementation sequence
 
-1. Freeze and checksum the exact baseline artifact/config/ledger.
+1. Recover, freeze, and checksum the exact G26 artifact/config/ledger; if impossible, explicitly create a separately named G26-reconstruction.
 2. Add pure C++17 feature/state structures and unit tests; no execution integration yet.
 3. Add the adaptive-memory transition estimator and prequential calibration tests.
 4. Add a signal-overlay adapter that cannot change side or increase risk.
