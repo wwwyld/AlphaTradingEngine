@@ -159,3 +159,14 @@ Round77 matched-sample caveat: of 1,337 pairs, 672 were range→up, 663 range→
 A 2024-fitted threshold sweep targeted 60%, 70%, 80%, and 90% training sensitivity, then tested the frozen thresholds on 2025–2026. The best balanced accuracy for position/account gap was only 59.2% (at 80% target sensitivity); sensitivity reached 72.0% but specificity fell to 46.3%. Across position/account gap, composite G, and cohort-disagreement norm, no tested operating point exceeded 59.2% balanced accuracy. Raising sensitivity mainly increased false positives.
 
 **Decision reaffirmed:** no standalone G29 transition-risk gate and no strategy integration. Full report: `docs/research/crowd-structure/round78-operating-points.md`; workflow [51619786823](https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51619786823), artifact 17780989232.
+
+
+## Candidate next-step data: taker flow and open interest
+
+Binance's official USDⓈ-M market-data documentation also defines two useful non-ratio fields:
+- `takerlongshortRatio`: taker buy/sell volume ratio with `buyVol` and `sellVol`; its REST `timestamp` is the **start** of the period.
+- `openInterestHist`: `sumOpenInterest` and `sumOpenInterestValue`; its REST `timestamp` is the **end** of the period. Only the latest month is exposed, and periods with no trades can be omitted.
+
+Official source: https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-f-futures/api/rest-api/market-data
+
+These fields could represent aggressive flow and aggregate position build-up, but their timestamp conventions differ. Any future feature pack must model field-specific period boundaries and availability rather than joining all columns on a single `create_time` without proof. No such features have been integrated or tested yet.
