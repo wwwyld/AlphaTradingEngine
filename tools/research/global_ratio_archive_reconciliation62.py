@@ -48,6 +48,25 @@ def main():
         if t is not None and math.isfinite(v):
             archive.append((t, v))
     out["archive_valid_rows"] = len(archive)
+    vals = sorted(v for _, v in archive)
+    times = sorted(t for t, _ in archive)
+    gaps = [b - a for a, b in zip(times, times[1:])]
+    from collections import Counter
+    freq = Counter(times)
+    out["archive_field_diagnostics"] = {
+        "min_ratio": min(vals) if vals else None,
+        "median_ratio": vals[len(vals)//2] if vals else None,
+        "max_ratio": max(vals) if vals else None,
+        "nonpositive_values": sum(v <= 0 for v in vals),
+        "duplicate_timestamps": sum(n - 1 for n in freq.values() if n > 1),
+        "unique_timestamps": len(freq),
+        "interval_5m_count": sum(g == 300000 for g in gaps),
+        "interval_other_count": sum(g != 300000 for g in gaps),
+        "interval_min_ms": min(gaps) if gaps else None,
+        "interval_max_ms": max(gaps) if gaps else None,
+        "implied_long_account_share_min": min(v/(1+v) for v in vals if v > 0) if any(v > 0 for v in vals) else None,
+        "implied_long_account_share_max": max(v/(1+v) for v in vals if v > 0) if any(v > 0 for v in vals) else None
+    }
     if not API_JSON.exists() or API_JSON.stat().st_size == 0:
         out["status"] = "api_unavailable"
         out["decision"] = "No archive-to-REST conclusion; preserve archive-only audit."
