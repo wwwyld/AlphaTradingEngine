@@ -77,3 +77,7 @@ add_executable(recursive_feature_encoder_tests
 )
 target_include_directories(recursive_feature_encoder_tests PRIVATE include)
 add_test(NAME recursive_feature_encoder_tests COMMAND recursive_feature_encoder_tests)
+
+add_executable(daily_candle_aggregator_tests tests/daily_candle_aggregator_tests.cpp)
+target_include_directories(daily_candle_aggregator_tests PRIVATE include)
+add_test(NAME daily_candle_aggregator_tests COMMAND daily_candle_aggregator_tests)
