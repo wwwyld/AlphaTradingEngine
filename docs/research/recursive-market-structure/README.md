@@ -406,3 +406,10 @@
 - Report: [Random-day monthly long/short ratio replication 65](./2026-12-24-random-monthly-long-short-ratio-replication-test-65.md)
 - Script: [long_short_random_monthly_audit65.py](../../../tools/research/long_short_random_monthly_audit65.py)
 - A seeded alternative date (seed 20261224) was sampled in each of the same 36 months. All 36 Metrics/Kline pairs passed publisher SHA256 and yielded 10,368 valid joint rows. Absolute-side disagreement was 28.17%, close to Round 64's 26.95%; S/S/L remained 17.51% vs 18.28%. This supports robustness to fixed day-of-month selection, while year-level composition remains heterogeneous. Candidate field mappings and time semantics remain uncertified.
+
+
+## Round 66 — Account-position gap context audit
+
+- Report: [Account-position gap versus OI, taker flow and price context 66](./2026-12-24-account-position-gap-context-audit-test-66.md)
+- Script: [account_position_gap_context66.py](../../../tools/research/account_position_gap_context66.py)
+- 72 dates (the union of fixed-15th and seeded-random monthly samples), 144 Metrics/Kline ZIP objects; all publisher SHA256 checks passed. Median daily correlations of the account-position log-ratio gap with OI change, taker log ratio, absolute 1h return and 1h realized volatility were respectively 0.013, -0.021, 0.014 and 0.007 at zero offset. Associations remained near zero under ±5m joins. This does not support using the gap as a proxy for immediate OI/flow/volatility pressure. Candidate field mappings and availability-time semantics remain uncertified.
