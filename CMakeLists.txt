@@ -199,3 +199,12 @@ add_test(NAME recursive_feature_encoder_tests COMMAND recursive_feature_encoder_
 add_executable(daily_candle_aggregator_tests tests/daily_candle_aggregator_tests.cpp)
 target_include_directories(daily_candle_aggregator_tests PRIVATE include)
 add_test(NAME daily_candle_aggregator_tests COMMAND daily_candle_aggregator_tests)
+
+add_executable(recursive_transition_sample_builder_tests
+  tests/recursive_transition_sample_builder_tests.cpp
+  src/research/AdaptiveMemoryTransitionModel.cpp
+  src/research/RecursiveStateFeatureEncoder.cpp
+)
+target_include_directories(recursive_transition_sample_builder_tests PRIVATE include)
+add_test(NAME recursive_transition_sample_builder_tests
+  COMMAND recursive_transition_sample_builder_tests)
