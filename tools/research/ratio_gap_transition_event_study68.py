@@ -127,9 +127,9 @@ def main():
  # Aggregate by day: do not pretend every 5m event is independent.
  out["cross_day_summary"]={}
  for off in ["-300000","0","300000"]:
-  for key in ["confirmed_transitions","matched_controls","event_pre_abs_gap_change_mean","control_pre_abs_gap_change_mean","event_post_abs_gap_change_mean","control_post_abs_gap_change_mean"]:
+  for key in ["confirmed_transitions","matched_controls","matched_events","control_reuse_count","control_overlapping_pairs","matched_event_pre_abs_gap_change_mean","matched_control_pre_abs_gap_change_mean","matched_event_post_abs_gap_change_mean","matched_control_post_abs_gap_change_mean","median_matched_rv_distance"]:
    vals=[x["offset_sensitivity"][off][key] for x in out["days"].values() if x["offset_sensitivity"][off][key] is not None]
    out["cross_day_summary"].setdefault(off,{})[key]={"days":len(vals),"median":median(vals) if vals else None,"sum":sum(vals) if vals else 0}
- (ROOT/"round67-results.json").write_text(json.dumps(out,indent=2))
+ (ROOT/"round68-results.json").write_text(json.dumps(out,indent=2))
  print(json.dumps(out,indent=2))
 if __name__=="__main__":main()
