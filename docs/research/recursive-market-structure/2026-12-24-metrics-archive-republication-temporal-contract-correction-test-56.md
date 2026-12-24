@@ -103,3 +103,9 @@ The CSV-to-endpoint mappings are plausible from field names but not yet fully ce
 - Binance has not replied to the public clarification issues #491, #509, #513 or #558 at the time of this audit.
 
 **Conclusion:** the December 2026 re-publication explains why our current archive snapshots disagree with earlier public observations. Historical research must become version-aware and field-aware before these Metrics features can be used in a point-in-time state-transition model.
+
+
+## Later validation added after Round 56
+- Round 57 compared current BTCUSDT OI implied valuation price with mark-price Kline closes for five dates; the close at label T was consistently the better match.
+- Round 58 expanded this to 12 dates across 2023–2026 and 3,444 comparable observations: 3,397 (98.64%) within 1 bp and 3,442 (99.94%) within 5 bp of mark-price close at T. This strongly supports current-version OI valuation time T, but not all six fields or API availability time. See [Round 58](2026-12-24-cross-year-open-interest-markprice-audit-test-58.md).
+- Round 59 tried fapi.binance.com plus fapi1/2/3. The primary host returned 451 restricted-location responses; alternate hosts returned HTTP 202 with empty HTML. No REST data were obtained. See [Round 59](2026-12-24-binance-futures-rest-host-fallback-probe-test-59.md).
