@@ -2,8 +2,8 @@
 
 Date: 2026-12-24
 Script: `tools/research/ratio_gap_component_decomposition76.py`
-Workflow rerun: [51618172015](https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51618172015) (pending at report creation)
-Source artifact for local recomputation: Round73/74/75 archive artifact 17781391276.
+Workflow: [51618172015](https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51618172015) — completed successfully; Round73, Round74, Round75, and Round76 all passed.
+Artifact: `g29-round73-pretransition-placebo-51618172015` (ID 17781670804), containing publisher-checksummed source archives and all four round JSON outputs.
 
 ## Question
 
@@ -57,6 +57,6 @@ The better aggregate scores are driven more by 2026 than 2025. This is a warning
 
 Do not activate G29 or choose long/short using these features. Carry forward the position/account disagreement path as the leading non-directional candidate for a fresh, continuous-sample study. The next acceptance test must use a new event census, rolling year-origin splits, multiple-comparison control, archive/REST reconciliation, historical earliest-availability evidence, and then an ablation against G28. No C-group backtest is authorized yet.
 
-## Reproduction status
+## Reproduction confirmation
 
-The current GitHub Actions workflow reruns Round73, Round74, Round75, and this Round76 script from the publisher-checksummed daily archives. Add the final run conclusion and artifact ID after completion.
+The GitHub Actions run completed successfully. Round73 archive download and publisher-checksum verification passed, then Round73, Round74, Round75, and this Round76 script all completed and their JSON outputs were uploaded. The artifact output reproduces the local component metrics above. This confirms reproducible computation from the downloaded archives; it does not certify archive-to-REST field mapping or earliest historical availability.
