@@ -177,6 +177,8 @@ add_executable(shared_regime_grid_portfolio_backtest_tests
   tests/shared_regime_grid_portfolio_backtest_tests.cpp
   src/research/TrendPullbackBreakoutStrategy.cpp
   src/research/RangeMeanReversionStrategy.cpp
+  src/research/AdaptiveMemoryTransitionModel.cpp
+  src/research/RecursiveStateFeatureEncoder.cpp
 )
 target_include_directories(shared_regime_grid_portfolio_backtest_tests PRIVATE include)
 add_test(NAME shared_regime_grid_portfolio_backtest_tests
