@@ -1,0 +1,42 @@
+name: Round 53 Metrics archive revision and six-field seam audit
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/recursive-market-structure
+    paths:
+      - .github/workflows/round53-archive-revision-audit.yml
+permissions:
+  contents: read
+jobs:
+  forensic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download current archives, checksums and HTTP headers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/round53-data
+          base="https://data.binance.vision/data/futures/um"
+          dates=("2026-06-23" "2026-06-24" "2026-06-25" "2026-06-26" "2026-11-14" "2026-11-15" "2026-11-16" "2026-11-17")
+          for day in "${dates[@]}"; do
+            for kind in metrics aggTrades; do
+              rel="daily/${kind}/BTCUSDT/BTCUSDT-${kind}-${day}.zip"
+              name="${rel##*/}"
+              curl -fsSL --retry 2 -D "/tmp/round53-data/${name}.headers" "${base}/${rel}" -o "/tmp/round53-data/${name}"
+              curl -fsSL --retry 2 "${base}/${rel}.CHECKSUM" -o "/tmp/round53-data/${name}.CHECKSUM"
+              (cd /tmp/round53-data && sha256sum -c "${name}.CHECKSUM")
+            done
+          done
+      - name: Compare six fields and reconstruct taker-flow timing
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/research/metrics_archive_revision_seam_audit53.py | tee /tmp/round53-data/forensic-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round53-archive-revision-audit-${{ github.run_id }}
+          path: /tmp/round53-data/
+          retention-days: 30
