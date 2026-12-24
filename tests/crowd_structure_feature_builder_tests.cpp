@@ -83,9 +83,12 @@ int main() {
 
     // If a newer observation is incomplete, use the latest fully common period.
     auto withPartialNewer = rows;
-    add(CrowdMetricKind::GlobalAccountRatio, 2.2, "global-new",
-        periodEnd + 5 * 60 * 1000, availableAt + 5 * 60 * 1000);
-    withPartialNewer.push_back(rows[0]);
+    auto globalNewer = rows[0];
+    globalNewer.ratio = 2.2;
+    globalNewer.evidenceId = "global-new";
+    globalNewer.periodEndTimeMs = periodEnd + 5 * 60 * 1000;
+    globalNewer.availableAtTimeMs = availableAt + 5 * 60 * 1000;
+    withPartialNewer.push_back(globalNewer);
     const auto fallbackCommon = CrowdStructureFeatureBuilder::build(
         withPartialNewer, "BTCUSDT", decision + 5 * 60 * 1000,
         10 * 60 * 1000);
