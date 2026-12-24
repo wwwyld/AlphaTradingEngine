@@ -33,4 +33,4 @@ The initial G28 candidate uses pre-registered thresholds (adverse-state probabil
 - Only then run the full three-year A/B experiment and compare net PnL, PF, max drawdown, fold consistency, fees, slippage, funding, and direction-specific effects.
 
 ## Validation status
-C++ CI for the sample builder passed. The full G28 integration build is currently running. No three-year A/B backtest has been run, and no profitability claim is made.
+C++ CI passed for the full G28 integration on commit `55d7df5340affbf58b63b5e14e22515754567528` (Actions run `51613075154`). The first integration build caught missing recursive source linkage in the existing shared tournament test target; CMake linkage was corrected and the full build plus CTest then passed. This validates compilation and tests only. No three-year A/B backtest has been run, and no profitability claim is made.
