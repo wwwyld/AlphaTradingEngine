@@ -22,7 +22,8 @@ FIELDS = (
     "count_toptrader_long_short_ratio",
     "sum_toptrader_long_short_ratio",
 )
-FEATURES = ("position_account_gap", "composite_G", "cohort_disagreement_norm")
+BASE_FEATURES = ("position_account_gap", "composite_G", "cohort_disagreement_norm")
+FEATURES = BASE_FEATURES + tuple(x + "_lag1" for x in BASE_FEATURES)
 OUTDIR = Path("/tmp/round77")
 OUTDIR.mkdir(parents=True, exist_ok=True)
 
@@ -149,6 +150,7 @@ def balanced_accuracy(labels, scores, threshold):
     return (tpr + tnr) / 2.0, tpr, tnr
 
 def fit_threshold(rows, feature):
+    rows = [row for row in rows if row.get("event_" + feature) is not None and row.get("control_" + feature) is not None]
     scores, labels = [], []
     for row in rows:
         scores.extend([row["event_" + feature], row["control_" + feature]])
@@ -165,6 +167,7 @@ def fit_threshold(rows, feature):
             "n_dates": len(set(x["day"] for x in rows))}
 
 def evaluate(rows, feature, threshold, rng):
+    rows = [row for row in rows if row.get("event_" + feature) is not None and row.get("control_" + feature) is not None]
     scores, labels = [], []
     by_day = defaultdict(list)
     for row in rows:
@@ -319,11 +322,20 @@ def main():
         pair = {"day": event["day"], "year": event["day"][:4],
                 "from_to": event["old"] + "->" + event["new"],
                 "event_i": event["i"], "control_i": j, "match_distance": distance}
-        for feature in FEATURES:
+        for feature in BASE_FEATURES:
             pair["event_" + feature] = sum(abs(rows[q][feature]-rows[q-1][feature])
                                            for q in range(event["i"]-5, event["i"]))
             pair["control_" + feature] = sum(abs(rows[q][feature]-rows[q-1][feature])
                                              for q in range(j-5, j))
+            lag_name = feature + "_lag1"
+            if event["i"] >= 7 and j >= 7:
+                pair["event_" + lag_name] = sum(abs(rows[q][feature]-rows[q-1][feature])
+                                                for q in range(event["i"]-6, event["i"]-1))
+                pair["control_" + lag_name] = sum(abs(rows[q][feature]-rows[q-1][feature])
+                                                  for q in range(j-6, j-1))
+            else:
+                pair["event_" + lag_name] = None
+                pair["control_" + lag_name] = None
         pairs.append(pair)
 
     result = {
@@ -353,6 +365,10 @@ def main():
             "year_match_counts": {year: sum(1 for x in pairs if x["year"] == year)
                                   for year in ("2024","2025","2026")}
         },
+        "feature_timing": {
+            "base": "archive metric values aligned to the same 5m row as the price-state timestamp; period-end/publication semantics are not certified",
+            "lag1": "same feature path shifted one 5m row earlier (one full 5m conservative delay); this is a robustness test, not proof of actual availability"
+        },
         "by_feature": {},
         "pairs": pairs,
         "limitations": [
@@ -360,6 +376,7 @@ def main():
             "Daily matching and event definitions are researcher-defined; matching coverage and selection must be reported.",
             "AUC distinguishes selected transition windows from matched stable controls; it is not live alert precision or trading return.",
             "Thresholds are selected on 2024 and tested on later years, but this is still one historical split and needs rolling-origin replication.",
+            "A one-bar lag is only a conservative timing sensitivity test; it does not establish actual publication latency or endpoint timestamp semantics.",
             "No strategy integration or C-group backtest is authorized until PIT availability and archive/REST mappings are independently certified."
         ]
     }
