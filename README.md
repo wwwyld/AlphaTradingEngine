@@ -126,3 +126,12 @@ ctest --test-dir build --output-on-failure
 - 报告：`docs/research/recursive-market-structure/2026-12-24-cross-year-metrics-kline-alignment-test-45.md`
 - 脚本：`tools/research/cross_year_metrics_kline_alignment45.py`
 - Workflow：`.github/workflows/round45-cross-year-alignment.yml`
+
+
+## Round 46 — 对齐比率残差审计
+- 六天样本每一天287个配对点，按Metrics create_time与K线open_time前移5分钟匹配。
+- 四天均值log偏差接近0；2025-09-15偏差-0.01932、2026-03-15偏差-0.00526，且尾部误差更大。
+- 结论：时间对齐有强证据，但Metrics与K线base-volume ratio尚不能视为数值完全等价；下一轮对比K线base与quote volume两种买卖比率。
+- 报告：`docs/research/recursive-market-structure/2026-12-24-alignment-residual-diagnostics-test-46.md`
+- 脚本：`tools/research/alignment_residual_diagnostics46.py`
+- Workflow：`.github/workflows/round46-alignment-residuals.yml`
