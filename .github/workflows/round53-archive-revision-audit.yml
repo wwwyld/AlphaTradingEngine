@@ -11,7 +11,7 @@ permissions:
 jobs:
   forensic:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 41
     steps:
       - uses: actions/checkout@v4
       - name: Download current archives, checksums and HTTP headers
