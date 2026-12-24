@@ -365,3 +365,12 @@
 - Confirmed 13 ZIP downloads (6 Metrics, 6 Klines, 1 FundingRate) returned HTTP 200 and passed their paired official SHA256 checks in Actions logs.
 - Metrics samples each contain 288 rows with 5-minute timestamps and the expected OI / long-short / taker-ratio columns. FundingRate archive has 93 rows and the observed schema is `calc_time, funding_interval_hours, last_funding_rate`; do not assume calc_time is fundingTime until its semantics are confirmed.
 - Workflow failed after audit due to a self-copy command; no artifact was uploaded. The command and Kline header/duplicate accounting were corrected, but the patched workflow still needs a fresh manual run.
+
+
+## 2026-12-24 — Round 61: long/short ratio field semantics
+
+- Report: [Long/short ratio semantics audit](./2026-12-24-long-short-ratio-semantics-audit-test-61.md)
+- Separates the three candidate fields into top-trader account ratio, top-trader position ratio, and all-trader account ratio using the official USDⓈ-M endpoint definitions.
+- Confirms that the two top-trader endpoints refer to the top 20% by margin balance; account counts and position amounts are different measures.
+- Critical boundary: these are endpoint semantics, not proof of exact archive-column mapping. Direct REST-to-archive reconciliation, historical timestamp consistency, and earliest public availability remain unverified because the official REST retrieval path was blocked in prior probes.
+- Decision: keep all three fields out of strict point-in-time features until row-level official reconciliation and version-aware availability validation pass.
