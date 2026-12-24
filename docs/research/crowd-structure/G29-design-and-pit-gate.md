@@ -167,6 +167,6 @@ Binance's official USDⓈ-M market-data documentation also defines two useful no
 - `takerlongshortRatio`: taker buy/sell volume ratio with `buyVol` and `sellVol`; its REST `timestamp` is the **start** of the period.
 - `openInterestHist`: `sumOpenInterest` and `sumOpenInterestValue`; its REST `timestamp` is the **end** of the period. Only the latest month is exposed, and periods with no trades can be omitted.
 
-Official source: https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-f-futures/api/rest-api/market-data
+Official source: https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data
 
 These fields could represent aggressive flow and aggregate position build-up, but their timestamp conventions differ. Any future feature pack must model field-specific period boundaries and availability rather than joining all columns on a single `create_time` without proof. No such features have been integrated or tested yet.
