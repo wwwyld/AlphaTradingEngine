@@ -1,0 +1,38 @@
+name: Round 48 November Metrics aggTrades cross-check
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/recursive-market-structure
+    paths:
+      - .github/workflows/round48-aggtrades-crosscheck.yml
+permissions:
+  contents: read
+jobs:
+  crosscheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download official Metrics, Klines and aggTrades
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/round48-data
+          base="https://data.binance.vision/data/futures/um"
+          dates=("2026-11-15" "2026-11-16" "2026-11-17")
+          for day in "${dates[@]}"; do
+            for rel in "daily/metrics/BTCUSDT/BTCUSDT-metrics-${day}.zip" "daily/klines/BTCUSDT/5m/BTCUSDT-5m-${day}.zip" "daily/aggTrades/BTCUSDT/BTCUSDT-aggTrades-${day}.zip"; do
+              name="${rel##*/}"
+              curl -fsSL --retry 2 "${base}/${rel}" -o "/tmp/round48-data/${name}"
+              curl -fsSL --retry 2 "${base}/${rel}.CHECKSUM" -o "/tmp/round48-data/${name}.CHECKSUM"
+              (cd /tmp/round48-data && sha256sum -c "${name}.CHECKSUM")
+            done
+          done
+      - name: Rebuild five-minute taker flow from aggTrades
+        run: python tools/research/november_metrics_aggtrades_crosscheck48.py | tee /tmp/round48-data/aggtrades-crosscheck.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round48-november-aggtrades-crosscheck-${{ github.run_id }}
+          path: /tmp/round48-data/
+          retention-days: 30
