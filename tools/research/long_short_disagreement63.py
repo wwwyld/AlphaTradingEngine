@@ -46,9 +46,9 @@ def main():
     for day in DAYS:
         mname=f"BTCUSDT-metrics-{day}.zip"; kname=f"BTCUSDT-5m-{day}.zip"
         mpath=ROOT/mname; kpath=ROOT/kname
-        base=f"{BASE}/BTCUSDT"
+        metrics_base=f"{BASE}/metrics/BTCUSDT"
         prov={}
-        prov["metrics"]=download_checked(f"{base}/{mname}",mpath)
+        prov["metrics"]=download_checked(f"{metrics_base}/{mname}",mpath)
         prov["klines"]=download_checked(f"{BASE}/klines/BTCUSDT/5m/{kname}",kpath)
         with zipfile.ZipFile(mpath) as z:
             names=[n for n in z.namelist() if n.endswith(".csv")]
