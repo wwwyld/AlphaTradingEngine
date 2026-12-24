@@ -445,6 +445,7 @@
 
 ## Round 70 — Joint pre-event volatility and absolute-return matching
 
+- Report: [Joint volatility and absolute-return matching](./2026-12-24-joint-volatility-return-matching-test-70.md)
 - Script: [ratio_gap_transition_event_study70.py](../../../tools/research/ratio_gap_transition_event_study70.py)
 - Adds a second pre-event matching covariate: absolute trailing-1h return, alongside trailing realized volatility. Matching remains same-day, same prior state, without replacement, and with non-overlapping windows.
 - Offline replication on the Round 68 artifact produced 197 matched pairs from 312 confirmed transitions across 62 valid dates. The median daily matched event-control difference was +0.00181 before the transition (bootstrap 95% CI [-0.00123, 0.00416]) and +0.01043 after (95% CI [0.00481, 0.01421]).
