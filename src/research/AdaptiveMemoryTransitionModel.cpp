@@ -132,18 +132,24 @@ bool AdaptiveMemoryTransitionModel::fit(
     // from prior observations only, then reveal its label to the next step.
     for (std::size_t d = 0; d < depths_.size(); ++d) {
         const std::size_t depth = depths_[d];
-        Table table;
+        std::vector<Table> validationTables(depth + 1);
         Counts global{{0.0, 0.0, 0.0}};
-        for (std::size_t i = 0; i < prefixSize; ++i) addSample(table, global, samples[i], depth);
+        for (std::size_t i = 0; i < prefixSize; ++i) {
+            addSample(validationTables[depth], global, samples[i], depth);
+            for (std::size_t shorter = 1; shorter < depth; ++shorter) {
+                Counts ignored{{0.0, 0.0, 0.0}};
+                addSample(validationTables[shorter], ignored, samples[i], shorter);
+            }
+        }
 
         std::vector<double> losses;
         losses.reserve(validationSize);
         for (std::size_t i = prefixSize; i < samples.size(); ++i) {
             const auto& sample = samples[i];
-            const auto it = table.find(makeKey(sample, depth));
+            const auto it = validationTables[depth].find(makeKey(sample, depth));
             Counts counts{{0.0, 0.0, 0.0}};
             std::size_t support = 0;
-            if (it != table.end()) {
+            if (it != validationTables[depth].end()) {
                 counts = it->second;
                 support = static_cast<std::size_t>(counts[0] + counts[1] + counts[2]);
             }
@@ -152,8 +158,8 @@ bool AdaptiveMemoryTransitionModel::fit(
                 // slow-state and volatility context.
                 for (std::size_t shorter = depth; shorter > 1; --shorter) {
                     const auto backoffKey = makeKey(sample, shorter - 1);
-                    const auto backoff = table.find(backoffKey);
-                    if (backoff == table.end()) continue;
+                    const auto backoff = validationTables[shorter - 1].find(backoffKey);
+                    if (backoff == validationTables[shorter - 1].end()) continue;
                     const auto& c = backoff->second;
                     const auto n = static_cast<std::size_t>(c[0] + c[1] + c[2]);
                     if (n >= config_.minContextSupport) {
@@ -171,7 +177,11 @@ bool AdaptiveMemoryTransitionModel::fit(
                 (counts[static_cast<std::size_t>(label)] + config_.dirichletAlpha) /
                 denominator;
             losses.push_back(-std::log(std::max(config_.logLossEpsilon, probability)));
-            addSample(table, global, sample, depth);
+            addSample(validationTables[depth], global, sample, depth);
+            for (std::size_t shorter = 1; shorter < depth; ++shorter) {
+                Counts ignored{{0.0, 0.0, 0.0}};
+                addSample(validationTables[shorter], ignored, sample, shorter);
+            }
         }
         candidateLoss[d] = mean(losses);
         candidateSe[d] = standardError(losses);
