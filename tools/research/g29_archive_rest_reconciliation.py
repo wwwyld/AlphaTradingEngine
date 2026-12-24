@@ -16,10 +16,18 @@ MAP = {
     "sum_toptrader_long_short_ratio": ("topLongShortPositionRatio", "top_position"),
 }
 
+class RestAccessBlocked(RuntimeError):
+    pass
+
 def get(url):
     req = urllib.request.Request(url, headers={"User-Agent": "AlphaTradingEngine-G29-PIT-audit/1.0"})
-    with urllib.request.urlopen(req, timeout=45) as r:
-        return r.read()
+    try:
+        with urllib.request.urlopen(req, timeout=45) as r:
+            return r.read()
+    except urllib.error.HTTPError as exc:
+        if exc.code == 451:
+            raise RestAccessBlocked("Official Binance REST returned HTTP 451 from this runner region") from exc
+        raise
 
 def ts(value):
     if str(value).isdigit():
@@ -64,7 +72,21 @@ def main():
             params = urllib.parse.urlencode({"symbol": "BTCUSDT", "period": "5m",
                                              "startTime": start, "endTime": end, "limit": 500})
             rest_url = f"{REST}/{endpoint}?{params}"
-            payload = json.loads(get(rest_url))
+            try:
+                payload = json.loads(get(rest_url))
+            except RestAccessBlocked as exc:
+                day_result["metrics"][archive_field] = {
+                    "label": label, "endpoint": endpoint,
+                    "status": "blocked_by_region", "detail": str(exc)
+                }
+                day_result["all_three_metrics_pass"] = False
+                out["days"][day] = day_result
+                out["status"] = "blocked_by_region"
+                out["all_selected_dates_pass"] = False
+                Path("/tmp/g29-archive-rest-audit").mkdir(parents=True, exist_ok=True)
+                Path("/tmp/g29-archive-rest-audit/archive-rest-audit.json").write_text(json.dumps(out, indent=2))
+                print(json.dumps(out, indent=2))
+                return
             rest_by_ts = {int(x["timestamp"]): float(x["longShortRatio"]) for x in payload}
             common = sorted(set(archive_by_ts) & set(rest_by_ts))
             diffs = [abs(archive_by_ts[t][archive_field] - rest_by_ts[t]) for t in common]
@@ -88,7 +110,8 @@ def main():
         day_result["all_three_metrics_pass"] = True
         out["days"][day] = day_result
         print(json.dumps({"day": day, "result": day_result}, sort_keys=True))
-    out["all_selected_dates_pass"] = len(out["days"]) == len(DAYS) and all(x["all_three_metrics_pass"] for x in out["days"].values())
+    out["status"] = "pass" if len(out["days"]) == len(DAYS) and all(x["all_three_metrics_pass"] for x in out["days"].values()) else "incomplete"
+    out["all_selected_dates_pass"] = out["status"] == "pass"
     Path("/tmp/g29-archive-rest-audit").mkdir(parents=True, exist_ok=True)
     Path("/tmp/g29-archive-rest-audit/archive-rest-audit.json").write_text(json.dumps(out, indent=2))
     print(json.dumps(out, indent=2))
