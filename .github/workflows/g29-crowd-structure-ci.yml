@@ -1,0 +1,37 @@
+name: G29 crowd structure PIT validation
+
+on:
+  push:
+    branches: [ feat/g29-crowd-structure-overlay ]
+    paths:
+      - 'include/research/CrowdStructureFeatureBuilder.h'
+      - 'tests/crowd_structure_feature_builder_tests.cpp'
+      - 'CMakeLists.txt'
+      - '.github/workflows/g29-crowd-structure-ci.yml'
+  pull_request:
+    branches: [ feat/g26-recursive-ab-duel ]
+    paths:
+      - 'include/research/CrowdStructureFeatureBuilder.h'
+      - 'tests/crowd_structure_feature_builder_tests.cpp'
+      - 'CMakeLists.txt'
+      - '.github/workflows/g29-crowd-structure-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure
