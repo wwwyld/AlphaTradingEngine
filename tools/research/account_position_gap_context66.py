@@ -80,8 +80,13 @@ def main():
                 price[t]={"ret1h":ret,"rv1h":rv,"state":st}
         # Sequential OI change within the Metrics file; not a certified public-availability series.
         oi_changes=[None]
+        oi_noncontiguous_intervals=0
         for a,b in zip(rows,rows[1:]):
-            oi_changes.append(math.log(b["oi"]/a["oi"]) if a["oi"]>0 and b["oi"]>0 else None)
+            if b["t"]-a["t"]==300000 and a["oi"]>0 and b["oi"]>0:
+                oi_changes.append(math.log(b["oi"]/a["oi"]))
+            else:
+                oi_changes.append(None)
+                oi_noncontiguous_intervals+=1
         offsets={}
         for off in [-300000,0,300000]:
             aligned=[]
@@ -108,7 +113,10 @@ def main():
               "daily_corr_gap_vs_abs_1h_return":corr([x[0]["gap"] for x in aligned],[abs(x[2]["ret1h"]) for x in aligned]),
               "daily_corr_gap_vs_1h_realized_vol":corr([x[0]["gap"] for x in aligned],[x[2]["rv1h"] for x in aligned])}
         out["days"][day]={"provenance":prov,"metrics_rows":len(mr),"valid_ratio_aux_rows":len(rows),
-                          "metrics_timestamp_unique":len(set(x["t"] for x in rows)),"offset_sensitivity":offsets}
+                          "metrics_timestamp_unique":len(set(x["t"] for x in rows)),
+                          "oi_change_valid_intervals":sum(x is not None for x in oi_changes),
+                          "oi_change_noncontiguous_or_missing_intervals":oi_noncontiguous_intervals,
+                          "offset_sensitivity":offsets}
     # Daily correlations are the units of comparison; never pool 5m rows as independent days.
     agg={}
     for off in ["-300000","0","300000"]:
