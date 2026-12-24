@@ -1,6 +1,8 @@
 # Round 74 — signed crowd-composition direction diagnostic
 
 Date: 2026-12-24
+Reproduction workflow: [51616888082](https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51616888082) — completed successfully.
+Artifact: `g29-round73-pretransition-placebo-51616888082` (ID 17779678850); contains `round73-results.json` and `round74-signed-direction-results.json`.
 Uses the exact 82 matched event/control pairs from Round 73.
 Reproduction script: `tools/research/ratio_gap_signed_direction74.py`
 Workflow: `g29-round73-pretransition-placebo.yml` runs Round 73 followed by Round 74.
@@ -53,6 +55,10 @@ By year:
 3. The up-transition subset is below 50%, and the 2025/2026 yearly results are also below 50%. The 2024 result does not persist.
 4. This reconciles the Round 73 result: absolute pre-transition path movement can be elevated while its **direction is not informative**. More movement is not the same as a forecast.
 5. This argues against using the current G scalar as a long/short direction signal. If further work is justified, test it only as a possible transition-instability / risk-context feature, with independent OOS validation and PIT availability proof.
+
+## Reproduction confirmation
+
+The GitHub Actions run reran the Round 73 archive download/checksum verification, completed the Round 73 lead/placebo script, executed this Round 74 diagnostic, and uploaded both JSON outputs. The reproduced Round 74 figures match the table above (44/82 event hits; 50/82 control hits; paired exact McNemar p=0.440799).
 
 ## Limitations and gate
 
