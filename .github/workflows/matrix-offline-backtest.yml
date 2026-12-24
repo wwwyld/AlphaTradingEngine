@@ -2,10 +2,11 @@ name: BTCUSDT decision-matrix offline validation
 
 on:
   push:
-    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament, research/breakout-delay-combo, research/breakout-retest-entry, research/breakout-trailing-exit, research/directional-trailing-exit, research/trailing-threshold-2r]
+    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament, research/breakout-delay-combo, research/breakout-retest-entry, research/breakout-trailing-exit, research/directional-trailing-exit, research/trailing-threshold-2r, feat/g26-recursive-ab-duel]
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   matrix-offline-backtest:
@@ -77,6 +78,7 @@ jobs:
             G24_breakout_long_trail_2R_lock_1R \
             G25_breakout_short_trail_2R_lock_1R \
             G26_breakout_both_trail_2R_lock_1R \
+            G28_g26_recursive_state_overlay \
             G27_breakout_both_trail_3R_lock_15R; do
             grep -q "^${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
             test -s "$CACHE_DIR/${group}_trades.csv"
@@ -84,6 +86,21 @@ jobs:
             cp "$CACHE_DIR/${group}_trades.csv" reports/
             cp "$CACHE_DIR/${group}_folds.csv" reports/
           done
+
+      - name: Download pinned historical G26 baseline artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: btcusdt-trailing-threshold-2r-report
+          run-id: 51250303362
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: historical-g26
+
+      - name: Enforce byte-for-byte G26 replay parity
+        run: |
+          set -euo pipefail
+          cmp historical-g26/G26_breakout_both_trail_2R_lock_1R_trades.csv reports/G26_breakout_both_trail_2R_lock_1R_trades.csv
+          cmp historical-g26/G26_breakout_both_trail_2R_lock_1R_folds.csv reports/G26_breakout_both_trail_2R_lock_1R_folds.csv
+          echo "[PASS] G26 trade ledger and fold ledger match the pinned historical artifact byte-for-byte."
 
       - name: Analyze causal entry regimes and post-entry paths
         run: |
