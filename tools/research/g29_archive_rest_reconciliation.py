@@ -3,7 +3,7 @@
 
 Round 1 is deliberately limited to two recent dates within the REST endpoint history window.
 """
-import csv, io, json, math, time, urllib.parse, urllib.request, zipfile, hashlib
+import csv, io, json, math, time, urllib.error, urllib.parse, urllib.request, zipfile, hashlib
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
