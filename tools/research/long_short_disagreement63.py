@@ -49,7 +49,7 @@ def main():
         base=f"{BASE}/BTCUSDT"
         prov={}
         prov["metrics"]=download_checked(f"{base}/{mname}",mpath)
-        prov["klines"]=download_checked(f"{BASE}/klines/5m/BTCUSDT/{kname}",kpath)
+        prov["klines"]=download_checked(f"{BASE}/klines/BTCUSDT/5m/{kname}",kpath)
         with zipfile.ZipFile(mpath) as z:
             names=[n for n in z.namelist() if n.endswith(".csv")]
             mr=list(csv.DictReader(io.TextIOWrapper(z.open(names[0]),encoding="utf-8-sig")))
