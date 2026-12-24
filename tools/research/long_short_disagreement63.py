@@ -86,13 +86,29 @@ def main():
         for i in range(3):
             for j in range(i+1,3):
                 pair_corr[f"{FIELDS[i]}__{FIELDS[j]}"]=pearson(logs[i],logs[j])
+        field_summary={}
+        for j,f in enumerate(FIELDS):
+            vv=[v[j] for _,v in valid]
+            field_summary[f]={"min":min(vv),"median":sorted(vv)[len(vv)//2],"max":max(vv),
+                              "pct_above_1":100*sum(x>1 for x in vv)/len(vv)}
+        delta_logs=[[b-a for a,b in zip(logs[j],logs[j][1:])] for j in range(3)]
+        delta_corr={}
+        delta_sign={}
+        for i in range(3):
+            for j in range(i+1,3):
+                key=f"{FIELDS[i]}__{FIELDS[j]}"
+                delta_corr[key]=pearson(delta_logs[i],delta_logs[j])
+                same=sum((a>0 and b>0) or (a<0 and b<0) for a,b in zip(delta_logs[i],delta_logs[j]))
+                opposite=sum((a>0 and b<0) or (a<0 and b>0) for a,b in zip(delta_logs[i],delta_logs[j]))
+                delta_sign[key]={"same_direction":same,"opposite_direction":opposite,
+                                 "n":len(delta_logs[i])}
         sign_counts=Counter()
         transitions=Counter()
         previous=None
         for t,v in valid:
             signs=tuple("L" if x>1 else ("S" if x<1 else "E") for x in v)
             sign_counts["|".join(signs)]+=1
-            if signs!=previous: transitions["pattern_changes"]+=1
+            if previous is not None and signs!=previous: transitions["pattern_changes"]+=1
             previous=signs
         # Timestamp alignment sensitivity. offset = kline_open_time - metrics_create_time.
         alignment={}
@@ -108,7 +124,8 @@ def main():
                 means[f]={st:sum(math.log(v[j]) for v,r,st2 in matched if st2==st)/sum(1 for v,r,st2 in matched if st2==st) for st in sorted(groups) if any(st2==st for _,_,st2 in matched)}
             alignment[str(off)]={"matched_rows":len(matched),"state_counts":groups,"mean_log_ratio_by_state":means}
         dayout={"provenance":prov,"metrics_rows":len(mr),"klines_rows":len(kr),"valid_joint_rows":len(valid),
-          "timestamp_unique":len(set(t for t,_ in valid)),"pairwise_log_ratio_pearson":pair_corr,
+          "timestamp_unique":len(set(t for t,_ in valid)),"pairwise_log_ratio_pearson":pair_corr,"field_level_summary":field_summary,
+          "first_difference_log_ratio_pearson":delta_corr,"first_difference_sign_agreement":delta_sign,
           "direction_pattern_counts":dict(sign_counts),"direction_pattern_change_count":transitions["pattern_changes"],
           "price_state_alignment_sensitivity":alignment}
         out["days"][day]=dayout
