@@ -691,6 +691,7 @@ public:
             return 4;
         }
 
+
         if (sharedTournamentOnly) {
             SharedRegimeGridTournamentConfig tournamentConfig;
             tournamentConfig.trainBars = 6U * 30U * 96U;
@@ -796,6 +797,7 @@ public:
                 !writeGroup(tournament.breakoutLongTrail2RLock1R) ||
                 !writeGroup(tournament.breakoutShortTrail2RLock1R) ||
                 !writeGroup(tournament.breakoutBothTrail2RLock1R) ||
+                !writeGroup(tournament.recursiveStateOverlay) ||
                 !writeGroup(tournament.breakoutBothTrail3RLock15R)) {
                 std::cerr << "[FAIL] unable to write shared tournament ledgers\n";
                 return 31;
@@ -816,6 +818,21 @@ public:
                     << group.name << "_max_consecutive_losses: " << group.maxConsecutiveLosses << "\n"
                     << group.name << "_regime_transitions: " << group.regimeTransitions << "\n"
                     << group.name << "_eligible_grid_revisions: " << group.eligibleGridRevisions << "\n";
+                if (group.recursiveModelFoldsTrained > 0 ||
+                    group.recursivePredictions > 0 || group.recursiveFallbackSignals > 0) {
+                    std::cout << group.name << "_recursive_model_folds_trained: "
+                        << group.recursiveModelFoldsTrained << "\n"
+                        << group.name << "_recursive_training_samples: "
+                        << group.recursiveTrainingSamples << "\n"
+                        << group.name << "_recursive_predictions: "
+                        << group.recursivePredictions << "\n"
+                        << group.name << "_recursive_vetoes: "
+                        << group.recursiveVetoes << "\n"
+                        << group.name << "_recursive_risk_reductions: "
+                        << group.recursiveRiskReductions << "\n"
+                        << group.name << "_recursive_fallback_signals: "
+                        << group.recursiveFallbackSignals << "\n";
+                }
             };
             std::cout << std::setprecision(12)
                 << "shared_tournament_folds: " << tournament.folds << "\n"
@@ -864,6 +881,7 @@ public:
             printGroup(tournament.breakoutLongTrail2RLock1R);
             printGroup(tournament.breakoutShortTrail2RLock1R);
             printGroup(tournament.breakoutBothTrail2RLock1R);
+            printGroup(tournament.recursiveStateOverlay);
             printGroup(tournament.breakoutBothTrail3RLock15R);
             std::cout << "trade_ledgers: " << directory
                       << "/G0_no_matrix_trades.csv, "
@@ -892,6 +910,7 @@ public:
                       << directory << "/G24_breakout_long_trail_2R_lock_1R_trades.csv, "
                       << directory << "/G25_breakout_short_trail_2R_lock_1R_trades.csv, "
                       << directory << "/G26_breakout_both_trail_2R_lock_1R_trades.csv, "
+                      << directory << "/G28_g26_recursive_state_overlay_trades.csv, "
                       << directory << "/G27_breakout_both_trail_3R_lock_15R_trades.csv\n";
             return 0;
         }
