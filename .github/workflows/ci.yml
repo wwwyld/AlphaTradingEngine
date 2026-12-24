@@ -21,3 +21,24 @@ jobs:
         run: cmake --build build --parallel 2
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  round63-long-short-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run checksum-verified Round 63 audit
+        run: |
+          set -o pipefail
+          python tools/research/long_short_disagreement63.py | tee /tmp/round63-console.json
+      - name: Upload Round 63 results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: round63-long-short-disagreement-${{ github.run_id }}
+          path: /tmp/round63/
+          retention-days: 30
