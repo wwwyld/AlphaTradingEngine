@@ -1,4 +1,5 @@
 name: G29 archive to REST reconciliation
+# Validates archive field mapping against live official REST history.
 
 on:
   push:
