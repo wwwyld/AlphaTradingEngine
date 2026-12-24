@@ -210,3 +210,10 @@ add_executable(recursive_transition_sample_builder_tests
 target_include_directories(recursive_transition_sample_builder_tests PRIVATE include)
 add_test(NAME recursive_transition_sample_builder_tests
   COMMAND recursive_transition_sample_builder_tests)
+
+add_executable(crowd_structure_feature_builder_tests
+  tests/crowd_structure_feature_builder_tests.cpp
+)
+target_include_directories(crowd_structure_feature_builder_tests PRIVATE include)
+add_test(NAME crowd_structure_feature_builder_tests
+  COMMAND crowd_structure_feature_builder_tests)
