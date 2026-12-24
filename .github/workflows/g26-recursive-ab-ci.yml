@@ -10,6 +10,7 @@ on:
       - 'src/research/RecursiveStateFeatureEncoder.cpp'
       - 'include/research/DailyCandleAggregator.h'
       - 'include/research/SignalAdapter.h'
+      - 'include/research/OfflineBtcusdtBacktestRunner.h'
       - 'tests/recursive_state_tests.cpp'
       - 'tests/recursive_feature_encoder_tests.cpp'
       - 'tests/daily_candle_aggregator_tests.cpp'
