@@ -39,7 +39,7 @@ Across 10,363 valid observations:
 The three indicators were not on the same side of 1 in 2,793 observations (26.95%). The most common disagreement was `S|S|L`: both account-count ratios below 1 while the top-trader position ratio remained above 1.
 
 This is not a small isolated pattern:
-- `S|S|L` appeared in 10 of 12 sampled 2024/2025 dates combined, and was the dominant pattern on seven dates.
+- `S|S|L` appeared on 8 of the 24 sampled 2024/2025 dates, and was the dominant pattern on seven dates.
 - `L|L|S` appeared as the entire day's pattern on 2024-09-15.
 - `S|S|S` appeared for all observations on 2026-04-15 and for 58.7% of valid observations on 2026-05-15.
 - `L|L|L` was the dominant pattern on 26 of 36 sampled days.
