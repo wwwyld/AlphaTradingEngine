@@ -306,7 +306,7 @@ def main():
             candidates.append((distance, ei, j))
     used_events, used_controls, pairs = set(), [], []
     for distance, ei, j in sorted(candidates):
-        if ei in used_events or any(abs(j-v) < 33 for v in used_controls):
+        if ei in used_events or any(abs(j-v) < 34 for v in used_controls):
             continue
         used_events.add(ei)
         used_controls.append(j)
