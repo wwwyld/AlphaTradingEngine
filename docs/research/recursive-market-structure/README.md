@@ -442,3 +442,10 @@
 - The post-window median daily event-minus-control difference remained positive at all thresholds and all three timestamp offsets. Pre-window results were weaker and threshold-sensitive.
 - Important qualification: at ±0.50%, 183/195 matched pairs (93.8%) were range→directional transitions. The strongest evidence is therefore about exits from range, not all state transitions. At ±0.75%, only range→directional transitions obtained matched controls.
 - Match coverage varied from 38% to 68%, so unmatched events may differ systematically. No causal, predictive, psychological, or trading-edge claim is justified. Candidate Metrics field mappings and earliest availability remain uncertified.
+
+## Round 70 — Joint pre-event volatility and absolute-return matching
+
+- Script: [ratio_gap_transition_event_study70.py](../../../tools/research/ratio_gap_transition_event_study70.py)
+- Adds a second pre-event matching covariate: absolute trailing-1h return, alongside trailing realized volatility. Matching remains same-day, same prior state, without replacement, and with non-overlapping windows.
+- Offline replication on the Round 68 artifact produced 197 matched pairs from 312 confirmed transitions across 62 valid dates. The median daily matched event-control difference was +0.00181 before the transition (bootstrap 95% CI [-0.00123, 0.00416]) and +0.01043 after (95% CI [0.00481, 0.01421]).
+- This is an exploratory local re-analysis pending the GitHub Actions artifact check. It still primarily matches range→directional events; no causal or predictive inference is justified.
