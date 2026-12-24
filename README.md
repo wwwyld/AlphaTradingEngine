@@ -223,3 +223,12 @@ ctest --test-dir build --output-on-failure
 - 报告：`docs/research/recursive-market-structure/2026-12-24-cross-year-open-interest-markprice-audit-test-58.md`
 - 脚本：`tools/research/cross_year_oi_markprice_alignment58.py`
 - Workflow：`.github/workflows/round58-cross-year-oi-alignment.yml`
+
+
+## Round 59 — Binance Futures REST主机回退探测
+- 对openInterestHist、globalLongShortAccountRatio、topLongShortPositionRatio、takerlongshortRatio四个公开端点，分别探测fapi.binance.com、fapi1、fapi2、fapi3。
+- fapi.binance.com四个端点均HTTP451，返回Binance eligibility restricted-location信息；fapi1/2/3均HTTP202但只有空HTML，无JSON响应。
+- 没有获取到任何REST数据；不能把202空响应当作成功，也不使用非官方代理。REST直接对照仍受限。
+- 报告：`docs/research/recursive-market-structure/2026-12-24-binance-futures-rest-host-fallback-probe-test-59.md`
+- 脚本：`tools/research/binance_futures_rest_host_fallback_probe59.py`
+- Workflow：`.github/workflows/round59-rest-host-probe.yml`
