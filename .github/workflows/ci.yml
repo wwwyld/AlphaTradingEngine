@@ -146,3 +146,23 @@ jobs:
           name: round68-ratio-gap-transition-matched-${{ github.run_id }}
           path: /tmp/round68/
           retention-days: 30
+  round70-ratio-gap-joint-matching-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run joint volatility and absolute-return matched transition study
+        run: |
+          set -o pipefail
+          python tools/research/ratio_gap_transition_event_study70.py | tee /tmp/round70-console.json
+      - name: Upload Round 70 results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: round70-ratio-gap-joint-matching-${{ github.run_id }}
+          path: /tmp/round70/
+          retention-days: 30
