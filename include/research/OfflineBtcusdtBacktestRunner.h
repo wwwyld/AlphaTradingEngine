@@ -5,6 +5,7 @@
 #include "research/RegimeStrategyBacktest.h"
 #include "research/RegimeWalkForwardBacktest.h"
 #include "research/DynamicRangeGridWalkForwardBacktest.h"
+#include "research/DailyCandleAggregator.h"
 #include "research/SharedRegimeGridTournamentBacktest.h"
 
 #include <algorithm>
@@ -512,7 +513,7 @@ public:
         const auto path = [&](const char* name) {
             return (std::filesystem::path(directory) / name).string();
         };
-        market::KlineSeries m1, m15, h1, h4;
+        market::KlineSeries m1, m15, h1, h4, d1;
         std::string error;
         if (sharedTournamentOnly &&
             !std::filesystem::exists(path("BTCUSDT_1m.csv"))) {
@@ -689,6 +690,11 @@ public:
         if (funding.empty()) {
             std::cerr << "[FAIL] no local funding events in requested range\n";
             return 4;
+        }
+
+        if (!DailyCandleAggregator::buildUtcDaily(m1, d1, &error)) {
+            std::cerr << "[FAIL] causal UTC D1 aggregation: " << error << "\n";
+            return 5;
         }
 
         if (sharedTournamentOnly) {
