@@ -11,7 +11,7 @@ permissions:
 jobs:
   crosscheck:
     runs-on: ubuntu-latest
-    timeout-minutes: 46
+    timeout-minutes: 47
     steps:
       - uses: actions/checkout@v4
       - name: Download official Metrics, Klines and aggTrades
