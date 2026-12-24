@@ -140,3 +140,12 @@ Binance's official USDⓈ-M Futures Market Data documentation defines the candid
 Official source: https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data
 
 **Implication:** a full 2024–2026 row-by-row REST reconciliation is not available through these current endpoints. A recent-window comparison can check the archive column-to-endpoint mapping only for recent observations. It cannot prove historical publication time or whether an observation was available to a strategy at its historical decision timestamp. PIT certification therefore needs separate publication-time evidence (for example, contemporaneous official snapshots or verifiable archive publication metadata), and must not infer availability from `create_time` alone.
+
+
+## Round 77 — continuous-census decision
+
+The 2024-01-01 to 2026-12-17 continuous archive census downloaded all 1,082 daily Metrics/5m-kline pairs and verified 2,164 publisher checksums. It produced 311,400 aligned rows, 3,825 confirmed price-state transitions, and 1,337 matched event/control pairs across 787 dates. Matching scales and feature thresholds were frozen on 2024; 2025–2026 supplied 901 OOS matched pairs across 529 dates.
+
+OOS AUC was only 0.625 for the position/account gap, 0.626 for composite G, and 0.627 for the cohort-disagreement norm. Balanced accuracy was 57.3%, 57.7%, and 58.2%, respectively. The position/account gap threshold had only 30.2% sensitivity; the norm reached 61.0% sensitivity but specificity fell to 55.3%. This is materially weaker than the 72-selected-date Round76 result and shows that the selected-date estimate was optimistic.
+
+**Decision:** do not activate G29 and do not integrate these crowd features as an independent G28 risk gate. Retain them only as low-priority research covariates. The current evidence does not establish useful incremental trading value, and PIT eligibility is still unproven. Full report: `docs/research/crowd-structure/round77-continuous-census.md`; workflow [51619028793](https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51619028793), artifact 17782195898.
