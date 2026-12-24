@@ -2,9 +2,12 @@
 
 #include "market/Candle.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace research {
