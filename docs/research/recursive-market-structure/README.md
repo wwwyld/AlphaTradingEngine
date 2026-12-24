@@ -466,3 +466,11 @@
 - Script: [ratio_gap_persistence_horizons72.py](../../../tools/research/ratio_gap_persistence_horizons72.py)
 - Workflow: [round72-persistence-horizons.yml](../../../.github/workflows/round72-persistence-horizons.yml)
 - Tests post-confirmation windows +5–30m, +30–60m, and +60–120m, separating net displacement from cumulative path variation. GitHub Actions run [51518801936](https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51518801936) passed; artifact `17740761782` verified (144/144 publisher SHA256 checks). Zero-offset result: 217 confirmed transitions, 82 matched (37.8%) across 47 dates; no control reuse or overlapping event/control windows. Overall net-displacement medians were 0.00859, 0.00482, and 0.00701 across the three horizons, with date-bootstrap 95% CIs above zero. Path-variation medians were 0.01463, 0.00979, and 0.02129, also with CIs above zero. Only range→directional transitions matched; strict trend→range stable controls yielded 0 matches, so those classes remain unestimated. These are descriptive matched differences, not causal or predictive evidence; see the report for type-stratified results and limitations.
+
+## Round 73 — Pre-transition lead/placebo test
+
+- Report: [Pre-transition lead/placebo test 73](./2026-12-24-pretransition-lead-placebo-test-73.md)
+- Script: [ratio_gap_pretransition_placebo73.py](../../../tools/research/ratio_gap_pretransition_placebo73.py)
+- Workflow: [round73-pretransition-placebo.yml](../../../.github/workflows/round73-pretransition-placebo.yml)
+- Tests whether G movement is already elevated in the 30m-to-5m window before price-state transition onset, using the Round 72 event definition and joint volatility/absolute-return matched stable controls. This is a lead/placebo diagnostic: a positive pre-transition contrast would weaken the claim that the G response emerges after the price transition. Execution pending.
+
