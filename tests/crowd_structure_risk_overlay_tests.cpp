@@ -46,8 +46,8 @@ int main() {
 
     const auto invalidBaseRisk = CrowdStructureRiskOverlay::apply(
         true, 2.0, unavailable, noModel);
-    if (!invalidBaseRisk.allow || invalidBaseRisk.riskMultiplier != 1.0)
-        return 6;
+    if (!invalidBaseRisk.allow || invalidBaseRisk.riskMultiplier != 2.0 ||
+        !invalidBaseRisk.fallbackToRecursiveState) return 6;
 
     std::cout << "crowd structure risk overlay fallback tests passed\n";
     return 0;
