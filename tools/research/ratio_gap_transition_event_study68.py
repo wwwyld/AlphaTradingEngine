@@ -97,7 +97,7 @@ def main():
      candidates.append((abs(arr[j]["rv"]-e["rv"]),ei,j))
    controls=[]; used_events=set(); used_control_centers=[]
    for distance,ei,j in sorted(candidates):
-    if ei in used_events or any(abs(j,x)<13 for x in used_control_centers):continue
+    if ei in used_events or any(abs(j-x)<13 for x in used_control_centers):continue
     used_events.add(ei); used_control_centers.append(j)
     e=events[ei]
     controls.append({"event_i":e["i"],"control_i":j,"rv_distance":distance,
