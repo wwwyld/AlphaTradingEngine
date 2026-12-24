@@ -116,3 +116,13 @@ ctest --test-dir build --output-on-failure
 - 报告：`docs/research/recursive-market-structure/2026-12-24-metrics-kline-window-alignment-test-44.md`
 - 脚本：`tools/research/metrics_kline_window_alignment44.py`
 - Workflow：`.github/workflows/round44-metrics-kline-alignment.yml`
+
+
+## Round 45 — Cross-year Metrics/Kline 对齐复验
+- 2024/2025/2026各抽取两个日期，共6天、12个官方ZIP；全部下载且SHA256校验通过。
+- 每天288条Metrics与288根5m K线；K线open_time前移5分钟后，每天287个配对点。
+- 六天相关系数0.998837–0.999963，平均0.999492；对数比率MAE均值0.007866。相同时间戳匹配显著更差。
+- 2025-09与2026-03 MAE偏高，需进一步审计残差，不能只看相关系数。
+- 报告：`docs/research/recursive-market-structure/2026-12-24-cross-year-metrics-kline-alignment-test-45.md`
+- 脚本：`tools/research/cross_year_metrics_kline_alignment45.py`
+- Workflow：`.github/workflows/round45-cross-year-alignment.yml`
