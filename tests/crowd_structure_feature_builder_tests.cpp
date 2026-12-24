@@ -12,13 +12,15 @@ int main() {
     const std::string sha(64, 'a');
 
     std::vector<CrowdStructureObservation> rows;
-    const auto add = [&](CrowdMetricKind kind, double ratio, const char* id) {
+    const auto add = [&](CrowdMetricKind kind, double ratio, const char* id,
+                         std::int64_t end = periodEnd,
+                         std::int64_t available = availableAt) {
         CrowdStructureObservation row;
         row.symbol = "BTCUSDT";
         row.kind = kind;
         row.ratio = ratio;
-        row.periodEndTimeMs = periodEnd;
-        row.availableAtTimeMs = availableAt;
+        row.periodEndTimeMs = end;
+        row.availableAtTimeMs = available;
         row.sourceEndpoint = "official-test-endpoint";
         row.evidenceId = id;
         row.evidenceSha256 = sha;
@@ -32,7 +34,7 @@ int main() {
 
     const auto frame = CrowdStructureFeatureBuilder::build(
         rows, "BTCUSDT", decision, 5 * 60 * 1000);
-    if (!frame.valid) return 1;
+    if (!frame.valid || frame.commonPeriodEndTimeMs != periodEnd) return 1;
     if (std::abs(frame.globalAccountLogRatio - std::log(2.0)) > 1e-12) return 2;
     if (std::abs(frame.accountCohortDisagreement -
                  (std::log(1.5) - std::log(2.0))) > 1e-12) return 3;
@@ -45,7 +47,6 @@ int main() {
     if (CrowdStructureFeatureBuilder::build(
             futureRows, "BTCUSDT", decision, 5 * 60 * 1000).valid) return 5;
 
-    // Unverified mappings and availability contracts fail closed.
     auto unverifiedRows = rows;
     unverifiedRows[1].mappingValidated = false;
     if (CrowdStructureFeatureBuilder::build(
@@ -56,9 +57,8 @@ int main() {
     if (CrowdStructureFeatureBuilder::build(
             noAvailability, "BTCUSDT", decision, 5 * 60 * 1000).valid) return 7;
 
-    auto staleRows = rows;
     if (CrowdStructureFeatureBuilder::build(
-            staleRows, "BTCUSDT", decision, 30 * 1000).valid) return 8;
+            rows, "BTCUSDT", decision, 30 * 1000).valid) return 8;
 
     auto invalidRatio = rows;
     invalidRatio[0].ratio = 0.0;
@@ -70,11 +70,27 @@ int main() {
     if (CrowdStructureFeatureBuilder::build(
             badHash, "BTCUSDT", decision, 5 * 60 * 1000).valid) return 10;
 
-    // Another symbol cannot be mixed into the BTCUSDT feature frame.
     auto wrongSymbol = rows;
     wrongSymbol[2].symbol = "ETHUSDT";
     if (CrowdStructureFeatureBuilder::build(
             wrongSymbol, "BTCUSDT", decision, 5 * 60 * 1000).valid) return 11;
+
+    // Different period ends cannot be combined into one disagreement feature.
+    auto asynchronous = rows;
+    asynchronous[2].periodEndTimeMs += 5 * 60 * 1000;
+    if (CrowdStructureFeatureBuilder::build(
+            asynchronous, "BTCUSDT", decision, 5 * 60 * 1000).valid) return 12;
+
+    // If a newer observation is incomplete, use the latest fully common period.
+    auto withPartialNewer = rows;
+    add(CrowdMetricKind::GlobalAccountRatio, 2.2, "global-new",
+        periodEnd + 5 * 60 * 1000, availableAt + 5 * 60 * 1000);
+    withPartialNewer.push_back(rows[0]);
+    const auto fallbackCommon = CrowdStructureFeatureBuilder::build(
+        withPartialNewer, "BTCUSDT", decision + 5 * 60 * 1000,
+        10 * 60 * 1000);
+    if (!fallbackCommon.valid || fallbackCommon.commonPeriodEndTimeMs != periodEnd)
+        return 13;
 
     std::cout << "crowd structure PIT feature builder tests passed\n";
     return 0;
