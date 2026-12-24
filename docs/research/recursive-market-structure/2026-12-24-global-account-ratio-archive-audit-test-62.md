@@ -75,7 +75,7 @@ The GitHub Actions runner received HTTP 451 with Binance's restricted-location e
 
 This is a retrieval/environment restriction, not evidence that the archive data is wrong.
 
-Separately, the web retrieval path successfully returned five live public endpoint records for BTCUSDT at 5-minute granularity on 2026-12-24 04:05–04:25 UTC. For those five records, `longAccount + shortAccount = 1` exactly at the returned decimal precision; `longShortRatio` agrees with `longAccount / shortAccount` within a maximum absolute difference of approximately 0.00004981. This confirms the live response's internal arithmetic for five recent records only. It does not overlap the 2026-12-22 archive and cannot establish historical archive mapping.
+Separately, the web retrieval path successfully returned five live public endpoint records for BTCUSDT at 5-minute granularity on 2026-12-24 04:05–04:25 UTC. For those five records, `longAccount + shortAccount = 1` exactly at the returned decimal precision; `longShortRatio` agrees with `longAccount / shortAccount` within a maximum absolute difference of approximately 0.00004674. This confirms the live response's internal arithmetic for five recent records only. It does not overlap the 2026-12-22 archive and cannot establish historical archive mapping.
 
 ## Interpretation
 
