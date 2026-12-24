@@ -59,8 +59,9 @@ def main():
                 tak=float(r["sum_taker_long_short_vol_ratio"])
             except:continue
             if t is not None and all(math.isfinite(x) and x>0 for x in rv) and oi>0 and math.isfinite(tak) and tak>0:
-                gap=math.log(rv[2])-0.5*(math.log(rv[0])+math.log(rv[1]))
-                rows.append({"t":t,"gap":gap,"oi":oi,"taker_log":math.log(tak),"ratios":rv})
+                gap=math.log(rv[2])-math.log(rv[1])
+                breadth_gap=math.log(rv[1])-math.log(rv[0])
+                rows.append({"t":t,"gap":gap,"breadth_gap":breadth_gap,"oi":oi,"taker_log":math.log(tak),"ratios":rv})
         rows.sort(key=lambda x:x["t"])
         k=[]
         for r in kr:
@@ -102,6 +103,7 @@ def main():
                 by_state[s]={
                   "n":len(items),
                   "mean_gap":sum(x[0]["gap"] for x in items)/len(items),
+                  "mean_breadth_gap":sum(x[0]["breadth_gap"] for x in items)/len(items),
                   "mean_taker_log_ratio":sum(x[0]["taker_log"] for x in items)/len(items),
                   "mean_oi_log_change":sum(x[1] for x in items if x[1] is not None)/max(1,sum(x[1] is not None for x in items)),
                   "mean_abs_1h_return":sum(abs(x[2]["ret1h"]) for x in items)/len(items),
@@ -111,7 +113,11 @@ def main():
               "daily_corr_gap_vs_oi_change":corr([x[1] for x in aligned],[x[0]["gap"] for x in aligned]),
               "daily_corr_gap_vs_taker_log_ratio":corr([x[0]["gap"] for x in aligned],[x[0]["taker_log"] for x in aligned]),
               "daily_corr_gap_vs_abs_1h_return":corr([x[0]["gap"] for x in aligned],[abs(x[2]["ret1h"]) for x in aligned]),
-              "daily_corr_gap_vs_1h_realized_vol":corr([x[0]["gap"] for x in aligned],[x[2]["rv1h"] for x in aligned])}
+              "daily_corr_gap_vs_1h_realized_vol":corr([x[0]["gap"] for x in aligned],[x[2]["rv1h"] for x in aligned]),
+              "daily_corr_breadth_gap_vs_oi_change":corr([x[0]["breadth_gap"] for x in aligned],[x[1] for x in aligned]),
+              "daily_corr_breadth_gap_vs_taker_log_ratio":corr([x[0]["breadth_gap"] for x in aligned],[x[0]["taker_log"] for x in aligned]),
+              "daily_corr_breadth_gap_vs_abs_1h_return":corr([x[0]["breadth_gap"] for x in aligned],[abs(x[2]["ret1h"]) for x in aligned]),
+              "daily_corr_breadth_gap_vs_1h_realized_vol":corr([x[0]["breadth_gap"] for x in aligned],[x[2]["rv1h"] for x in aligned])}
         out["days"][day]={"provenance":prov,"metrics_rows":len(mr),"valid_ratio_aux_rows":len(rows),
                           "metrics_timestamp_unique":len(set(x["t"] for x in rows)),
                           "oi_change_valid_intervals":sum(x is not None for x in oi_changes),
@@ -121,7 +127,8 @@ def main():
     agg={}
     for off in ["-300000","0","300000"]:
         agg[off]={}
-        for field in ["daily_corr_gap_vs_oi_change","daily_corr_gap_vs_taker_log_ratio","daily_corr_gap_vs_abs_1h_return","daily_corr_gap_vs_1h_realized_vol"]:
+        for field in ["daily_corr_gap_vs_oi_change","daily_corr_gap_vs_taker_log_ratio","daily_corr_gap_vs_abs_1h_return","daily_corr_gap_vs_1h_realized_vol",
+                      "daily_corr_breadth_gap_vs_oi_change","daily_corr_breadth_gap_vs_taker_log_ratio","daily_corr_breadth_gap_vs_abs_1h_return","daily_corr_breadth_gap_vs_1h_realized_vol"]:
             vals=[x["offset_sensitivity"][off][field] for x in out["days"].values() if x["offset_sensitivity"][off][field] is not None]
             agg[off][field]={"days":len(vals),"median":median(vals) if vals else None,"min":min(vals) if vals else None,"max":max(vals) if vals else None}
     out["cross_day_daily_correlation_summary"]=agg
