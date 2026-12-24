@@ -424,6 +424,21 @@
 
 ## Round 67 — Ratio-gap event study around price-state transitions
 
-- Report: pending execution and interpretation.
+- Report: [Round 67 event study and control-matching audit](./2026-12-24-ratio-gap-transition-event-study-test-67.md)
 - Script: [ratio_gap_transition_event_study67.py](../../../tools/research/ratio_gap_transition_event_study67.py)
-- Tests whether the relative account-position ratio gap changes before/after three-bar-confirmed trailing-1h BTC state transitions, compared with same-day stable-state controls matched on prior state and nearest realized volatility. Repeats the join at -5m, 0m, and +5m. No result is claimed until the artifact is inspected.
+- First-pass event/control contrast looked positive, but code review found control reuse and overlapping control windows. The original output is retained as an uncorrected baseline and is not treated as a valid matched estimate.
+
+## Round 68 — One-to-one non-overlapping matched transition study
+
+- Script: [ratio_gap_transition_event_study68.py](../../../tools/research/ratio_gap_transition_event_study68.py)
+- Workflow run: [Round 68 CI and research job](https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51516791336); artifact ID `17740151956`.
+- All 72 sampled dates were processed. At the ±0.50% threshold and zero offset, 312 confirmed transitions produced 195 matched pairs (62.5% coverage); control reuse and overlapping control windows were both zero.
+- Across 62 dates with matched pairs, the median daily event-minus-control absolute gap-change difference was +0.00218 before transitions (bootstrap 95% CI [-0.00100, 0.00413]) and +0.00872 after transitions (95% CI [0.00630, 0.01427]). This is descriptive and the matched subset may be selected.
+
+## Round 69 — Price-state threshold sensitivity and transition-type decomposition
+
+- Report: [Threshold sensitivity and transition-type decomposition](./2026-12-24-price-state-threshold-sensitivity-test-69.md)
+- Re-analyzed the exact 72 checksum-verified daily ZIP pairs embedded in the Round 68 artifact at ±0.30%, ±0.50%, and ±0.75% trailing-1h return thresholds.
+- The post-window median daily event-minus-control difference remained positive at all thresholds and all three timestamp offsets. Pre-window results were weaker and threshold-sensitive.
+- Important qualification: at ±0.50%, 183/195 matched pairs (93.8%) were range→directional transitions. The strongest evidence is therefore about exits from range, not all state transitions. At ±0.75%, only range→directional transitions obtained matched controls.
+- Match coverage varied from 38% to 68%, so unmatched events may differ systematically. No causal, predictive, psychological, or trading-edge claim is justified. Candidate Metrics field mappings and earliest availability remain uncertified.
