@@ -214,3 +214,12 @@ ctest --test-dir build --output-on-failure
 - 报告：`docs/research/recursive-market-structure/2026-12-24-metrics-open-interest-markprice-timestamp-test-57.md`
 - 脚本：`tools/research/oi_valuation_vs_markprice_alignment57.py`
 - Workflow：`.github/workflows/round57-oi-markprice-alignment.yml`
+
+
+## Round 58 — 跨年OI估值时间复验
+- 选取2023–2026年12个日期，每日下载Metrics与5m markPriceKlines，共24个官方ZIP，全部SHA256通过。
+- 每日287个可比样本，总计3444。sum_open_interest_value/sum_open_interest与标签T时刻前一根mark-price K线收盘价比较：3397/3444（98.64%）在1bp内，3442/3444（99.94%）在5bp内；12日的T时刻中位绝对log误差均接近0。对比T+5m收盘价误差明显更大。
+- 强烈支持当前BTCUSDT Metrics版本的OI数量/估值字段对应T时刻估值，而非T+5m。它是mark price独立交叉核验，不是REST直接比对，不代表API最早可用时间，也不能外推到旧归档字节或所有symbol。
+- 报告：`docs/research/recursive-market-structure/2026-12-24-cross-year-open-interest-markprice-audit-test-58.md`
+- 脚本：`tools/research/cross_year_oi_markprice_alignment58.py`
+- Workflow：`.github/workflows/round58-cross-year-oi-alignment.yml`
