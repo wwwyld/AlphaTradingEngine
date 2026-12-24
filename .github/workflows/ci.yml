@@ -42,3 +42,24 @@ jobs:
           name: round63-long-short-disagreement-${{ github.run_id }}
           path: /tmp/round63/
           retention-days: 30
+
+  round64-monthly-long-short-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run 36-month checksum-verified audit
+        run: |
+          set -o pipefail
+          python tools/research/long_short_monthly_audit64.py | tee /tmp/round64-console.json
+      - name: Upload Round 64 results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: round64-monthly-long-short-${{ github.run_id }}
+          path: /tmp/round64/
+          retention-days: 30
