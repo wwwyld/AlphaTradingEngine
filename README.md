@@ -232,3 +232,11 @@ ctest --test-dir build --output-on-failure
 - 报告：`docs/research/recursive-market-structure/2026-12-24-binance-futures-rest-host-fallback-probe-test-59.md`
 - 脚本：`tools/research/binance_futures_rest_host_fallback_probe59.py`
 - Workflow：`.github/workflows/round59-rest-host-probe.yml`
+
+
+## Round 60 — Metrics字段级时间契约 v0.1
+- 将六个CSV字段拆成独立时间语义：OI数量/估值字段当前BTCUSDT版本T时刻得到mark-price验证；taker ratio当前版本匹配[T-5m,T)，但旧版本存在反向规则；三个账户/大户比率字段仍未完成直接验证。
+- 区分观察时刻、聚合窗口、公开可用时刻、归档对象版本时刻。create_time不能代表全部四种时间。
+- 提出字段级存储记录：raw_create_time、observation_at、window_start/end、available_at、Last-Modified、ETag、publisher/local SHA256、retrieved_at、semantic_rule_id和validation_status。
+- 任何归档更新都创建新版本，不覆盖旧字节；严格前向回测只使用决策时刻前已公开的对象版本。未知可用时间的字段排除或做保守延迟敏感性分析。
+- 报告：docs/research/recursive-market-structure/2026-12-24-metrics-field-level-temporal-contract-v0.1-test-60.md
