@@ -1,0 +1,49 @@
+name: Recursive state duel C++ validation
+
+on:
+  push:
+    branches: [ feat/recursive-state-duel ]
+    paths:
+      - 'include/research/AdaptiveMemoryTransitionModel.h'
+      - 'src/research/AdaptiveMemoryTransitionModel.cpp'
+      - 'tests/recursive_state_tests.cpp'
+      - 'include/research/RecursiveStateFeatureEncoder.h'
+      - 'src/research/RecursiveStateFeatureEncoder.cpp'
+      - 'tests/recursive_feature_encoder_tests.cpp'
+      - 'include/research/DailyCandleAggregator.h'
+      - 'tests/daily_candle_aggregator_tests.cpp'
+      - 'CMakeLists.txt'
+      - '.github/workflows/recursive-state-duel-ci.yml'
+  pull_request:
+    branches: [ research/recursive-market-structure ]
+    paths:
+      - 'include/research/AdaptiveMemoryTransitionModel.h'
+      - 'src/research/AdaptiveMemoryTransitionModel.cpp'
+      - 'tests/recursive_state_tests.cpp'
+      - 'include/research/RecursiveStateFeatureEncoder.h'
+      - 'src/research/RecursiveStateFeatureEncoder.cpp'
+      - 'tests/recursive_feature_encoder_tests.cpp'
+      - 'include/research/DailyCandleAggregator.h'
+      - 'tests/daily_candle_aggregator_tests.cpp'
+      - 'CMakeLists.txt'
+      - '.github/workflows/recursive-state-duel-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure

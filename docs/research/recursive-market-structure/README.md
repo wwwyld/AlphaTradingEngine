@@ -474,3 +474,13 @@
 - Workflow: [round73-pretransition-placebo.yml](../../../.github/workflows/round73-pretransition-placebo.yml)
 - Tests whether G movement is already elevated in the 30m-to-5m window before price-state transition onset, using the Round 72 event definition and joint volatility/absolute-return matched stable controls. This is a lead/placebo diagnostic: a positive pre-transition contrast would weaken the claim that the G response emerges after the price transition. Execution pending.
 
+
+## Recursive algorithm integration and baseline duel
+
+- Design: [Recursive market-state algorithm and A/B/C baseline duel](./recursive-state-algorithm-and-baseline-duel-spec.md)
+- C++17 adaptive-memory model: `include/research/AdaptiveMemoryTransitionModel.h` and `src/research/AdaptiveMemoryTransitionModel.cpp`.
+- Completed-bar multi-timeframe encoder: `include/research/RecursiveStateFeatureEncoder.h` and `src/research/RecursiveStateFeatureEncoder.cpp`; 15m/1h/4h/1d states, 12-bar 4h path, training-only volatility quantile buckets.
+- Signal overlay: `RecursiveStateSignalOverlay`, fail-open and disabled by default until thresholds are calibrated.
+- Unit tests: `tests/recursive_state_tests.cpp` and `tests/recursive_feature_encoder_tests.cpp`.
+- Implementation PR: [#34](https://github.com/yuanlongdong/AlphaTradingEngine/pull/34)
+- Strict behavioral feature gate: account/position ratio fields and earliest API availability are not fully certified; the three-year primary duel must exclude them until a continuous point-in-time panel is validated.

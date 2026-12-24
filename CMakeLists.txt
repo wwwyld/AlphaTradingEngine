@@ -63,3 +63,21 @@ add_test(NAME execution_tests COMMAND execution_tests)
 
 # WebSocket parser tests are temporarily excluded from the MVP CI gate.
 # The REST-based PAPER runtime does not depend on this experimental path.
+
+add_executable(recursive_state_tests
+  tests/recursive_state_tests.cpp
+  src/research/AdaptiveMemoryTransitionModel.cpp
+)
+target_include_directories(recursive_state_tests PRIVATE include)
+add_test(NAME recursive_state_tests COMMAND recursive_state_tests)
+
+add_executable(recursive_feature_encoder_tests
+  tests/recursive_feature_encoder_tests.cpp
+  src/research/RecursiveStateFeatureEncoder.cpp
+)
+target_include_directories(recursive_feature_encoder_tests PRIVATE include)
+add_test(NAME recursive_feature_encoder_tests COMMAND recursive_feature_encoder_tests)
+
+add_executable(daily_candle_aggregator_tests tests/daily_candle_aggregator_tests.cpp)
+target_include_directories(daily_candle_aggregator_tests PRIVATE include)
+add_test(NAME daily_candle_aggregator_tests COMMAND daily_candle_aggregator_tests)
