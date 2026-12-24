@@ -11,7 +11,7 @@ permissions:
 jobs:
   alignment:
     runs-on: ubuntu-latest
-    timeout-minutes: 26
+    timeout-minutes: 27
     steps:
       - uses: actions/checkout@v4
       - name: Download Metrics and mark-price 5m archives
