@@ -29,7 +29,7 @@ def main():
     root=Path("/tmp/round44-data")
     outputs=[]
     for mp in sorted(root.glob("BTCUSDT-metrics-*.zip")):
-        day=mp.stem.rsplit("-",1)[-1]
+        day="-".join(mp.stem.split("-")[-3:])
         kp=root/f"BTCUSDT-5m-{day}.zip"
         if not kp.exists():continue
         mr=read_csv_zip(mp); kr=read_csv_zip(kp)
