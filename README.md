@@ -153,3 +153,13 @@ ctest --test-dir build --output-on-failure
 - 报告：`docs/research/recursive-market-structure/2026-12-24-november-metrics-aggtrades-crosscheck-test-48.md`
 - 脚本：`tools/research/november_metrics_aggtrades_crosscheck48.py`
 - Workflow：`.github/workflows/round48-aggtrades-crosscheck.yml`
+
+
+## Round 49 — 2026年6月Metrics时间语义的aggTrades独立核验
+- 对2026-06-24/25/26下载Metrics、5m K线和aggTrades共9个官方ZIP，全部SHA256通过。
+- 使用aggTrades独立重建五分钟taker buy/sell ratio，三天均匹配-5分钟窗口，相关系数0.999708–0.999934。
+- 这与公开Issue #491所报告的6月25日切换为0偏移不一致；当前下载对象没有复现该切换，历史版本是否被替换仍未知。
+- Round49首次工作流脚本路径错误，虽然shell状态为success但没有有效计算；已修复路径并以第二次运行51470974860为准。
+- 报告：`docs/research/recursive-market-structure/2026-12-24-june-metrics-aggtrades-crosscheck-test-49.md`
+- 脚本：`tools/research/june_transition_metrics_aggtrades49.py`
+- Workflow：`.github/workflows/round49-june-aggtrades-audit.yml`
