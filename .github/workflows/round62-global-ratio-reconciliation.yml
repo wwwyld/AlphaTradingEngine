@@ -21,10 +21,21 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/round62
           base="https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT"
-          name="BTCUSDT-metrics-2026-12-23.zip"
-          curl -fsSL --retry 2 "${base}/${name}" -o "/tmp/round62/${name}"
-          curl -fsSL --retry 2 "${base}/${name}.CHECKSUM" -o "/tmp/round62/${name}.CHECKSUM"
-          (cd /tmp/round62 && sha256sum -c "${name}.CHECKSUM")
+          selected=""
+          for day in 2026-12-22 2026-12-21 2026-12-20 2026-12-19 2026-12-18; do
+            name="BTCUSDT-metrics-${day}.zip"
+            if curl -fsSL --retry 1 "${base}/${name}" -o "/tmp/round62/${name}" && \
+               curl -fsSL --retry 1 "${base}/${name}.CHECKSUM" -o "/tmp/round62/${name}.CHECKSUM"; then
+              (cd /tmp/round62 && sha256sum -c "${name}.CHECKSUM")
+              selected="${day}"
+              echo "${day}" > /tmp/round62/selected_day.txt
+              break
+            fi
+            rm -f "/tmp/round62/${name}" "/tmp/round62/${name}.CHECKSUM"
+          done
+          if [ -z "${selected}" ]; then
+            echo "No recent daily Metrics archive was available in tested date window" > /tmp/round62/archive_download_status.txt
+          fi
       - name: Attempt official public REST history retrieval
         shell: bash
         continue-on-error: true
