@@ -1,3 +1,4 @@
+# G29 safety gate: compile and execute the PIT/fallback contract tests.
 name: G29 crowd structure PIT validation
 
 on:
