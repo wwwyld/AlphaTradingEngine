@@ -15,6 +15,7 @@ namespace research {
 // the next 4h candle has closed by the explicit training cutoff.
 class RecursiveTransitionSampleBuilder {
 public:
+    static constexpr std::int64_t FourHoursMs = 4LL * 60LL * 60LL * 1000LL;
     static bool build(const market::KlineSeries& h4,
                       const RecursiveStateFeatureEncoder& encoder,
                       std::int64_t trainingCutoffTimeMs,
@@ -29,6 +30,14 @@ public:
         if (!encoder.isFitted() || !h4.isValid() || h4.interval != "4h" ||
             trainingCutoffTimeMs < 0)
             return fail("invalid_transition_sample_builder_input");
+
+        for (std::size_t i = 0; i < h4.candles.size(); ++i) {
+            const auto& candle = h4.candles[i];
+            if (candle.closeTimeMs != candle.openTimeMs + FourHoursMs - 1 ||
+                (i > 0 && candle.openTimeMs !=
+                    h4.candles[i - 1].openTimeMs + FourHoursMs))
+                return fail("four_hour_series_has_gap_or_timestamp_misalignment");
+        }
 
         for (std::size_t i = 0; i + 1 < h4.candles.size(); ++i) {
             const auto decisionTime = h4.candles[i].closeTimeMs;
