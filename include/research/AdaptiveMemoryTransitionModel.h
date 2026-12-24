@@ -17,6 +17,10 @@ enum class RecursiveRegime : std::uint8_t {
 };
 
 struct TransitionSample {
+    // UTC milliseconds. Labels may overlap, but every label used for fitting
+    // must have matured by the explicit training cutoff.
+    std::int64_t decisionTimeMs = 0;
+    std::int64_t labelAvailableAtMs = 0;
     // Most recent completed 4h state first; history[0] is the current 4h state.
     std::vector<RecursiveRegime> history;
     RecursiveRegime slowState = RecursiveRegime::Unknown; // latest completed 1d state
@@ -48,7 +52,8 @@ public:
 
     // Samples must be chronological and each label must be fully mature
     // before the next sample's decision timestamp.
-    bool fit(const std::vector<TransitionSample>& chronologicalTrainingSamples);
+    bool fit(const std::vector<TransitionSample>& chronologicalTrainingSamples,
+             std::int64_t trainingCutoffTimeMs);
 
     TransitionPrediction predict(const std::vector<RecursiveRegime>& recentHistory,
                                  RecursiveRegime slowState,
