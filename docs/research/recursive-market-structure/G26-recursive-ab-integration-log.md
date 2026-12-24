@@ -15,17 +15,22 @@ The first recursive-state implementation branch did not contain the G26 offline 
 3. Existing `RecursiveStateFeatureEncoder` remains fold-fitted: volatility quantiles use only 4H observations at or before the training cutoff; feature lookup is by decision timestamp and completed-bar close time.
 4. Existing `AdaptiveMemoryTransitionModel` performs chronological prequential validation and reveals training labels only after their availability timestamp.
 
-## Current runner change
-The offline runner now derives the D1 series from the already-loaded, locally validated M1 tape. This does not alter G26 signals or orders. The D1 series is prepared for the fold-local encoder; it is not yet wired into an A/B signal stream.
+## Current integration
+The shared tournament now derives D1 from the exact local M1 tape and creates a new G28 group beside the unchanged G26 group. G28 starts from the same breakout-only trend signals and the same 2R activation / 1R trail execution config as G26. For each OOS fold it:
+- fits the feature encoder using the fold's prior completed M15 close as the cutoff;
+- builds only next-4H labels whose availability timestamp is at or before that cutoff;
+- fits a fresh adaptive-memory model;
+- predicts at each trend signal's completed M15 close and applies the overlay before the existing next-1m-open order adapter;
+- falls back to the original G26 signal when fold training or an individual prediction is unavailable.
 
-## Required next integration
-- Generate original G26 signals once, unchanged.
-- For each OOS fold, fit a fresh encoder and transition model using only samples with `labelAvailableAtMs <= foldStartTime`.
-- Calibrate overlay thresholds using training-only prequential predictions; freeze them throughout that fold's OOS interval.
-- Apply overlay only to the trend signal risk multiplier / entry permission before shared-order conversion. Never change side, stop/target geometry, grid orders, fees, slippage, funding, leverage, or position accounting.
-- Record per-fold model depth, support, threshold, overlay veto/reduction/fallback counts, and all trade rows.
-- If training support or prediction is unavailable, fall back to the exact G26 signal unchanged.
-- Prove A replay parity against the pinned G26 ledger before accepting B results.
+The initial G28 candidate uses pre-registered thresholds (adverse-state probability >= 0.75 veto; >= 0.55 reduce trend risk to 0.5x). These are fixed experiment constants, not tuned on OOS. The overlay does not change direction, stop/target geometry, grid orders, or execution settings. The runner exports a separate G28 trade ledger and fold ledger, plus model/prediction/veto/reduction/fallback counts.
+
+## Remaining validation gates
+- Confirm the G28 group builds and passes all C++ CI tests.
+- Add per-fold diagnostics (selected depth, support, and sample count) to the exported report.
+- Verify G26 replay parity against the pinned historical G26 ledger before interpreting G28.
+- Audit the exact 1m/funding input checksums and compare G26's reconstructed trade ledger row by row.
+- Only then run the full three-year A/B experiment and compare net PnL, PF, max drawdown, fold consistency, fees, slippage, funding, and direction-specific effects.
 
 ## Validation status
-C++ CI is running on this branch. Passing unit tests would establish component behavior only; it would not establish replay parity or profitability. No three-year A/B backtest has been run.
+C++ CI for the sample builder passed. The full G28 integration build is currently running. No three-year A/B backtest has been run, and no profitability claim is made.
