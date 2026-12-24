@@ -99,7 +99,8 @@ TransitionPrediction AdaptiveMemoryTransitionModel::fromCounts(
 }
 
 bool AdaptiveMemoryTransitionModel::fit(
-    const std::vector<TransitionSample>& samples) {
+    const std::vector<TransitionSample>& samples,
+    std::int64_t trainingCutoffTimeMs) {
     fitted_ = false;
     selectedDepth_ = 0;
     tables_.clear();
@@ -114,10 +115,15 @@ bool AdaptiveMemoryTransitionModel::fit(
         !std::isfinite(config_.logLossEpsilon) ||
         config_.logLossEpsilon <= 0.0 || config_.logLossEpsilon >= 0.1) return false;
 
+    std::int64_t previousDecisionTime = -1;
     for (const auto& sample : samples) {
-        if (sample.history.size() < maxDepth || !validState(sample.slowState) ||
+        if (sample.decisionTimeMs < 0 || sample.decisionTimeMs <= previousDecisionTime ||
+            sample.labelAvailableAtMs < sample.decisionTimeMs ||
+            sample.labelAvailableAtMs > trainingCutoffTimeMs ||
+            sample.history.size() < maxDepth || !validState(sample.slowState) ||
             !validState(sample.nextState) ||
             !std::all_of(sample.history.begin(), sample.history.end(), validState)) return false;
+        previousDecisionTime = sample.decisionTimeMs;
     }
 
     const std::size_t validationSize = std::max<std::size_t>(
@@ -134,18 +140,21 @@ bool AdaptiveMemoryTransitionModel::fit(
         const std::size_t depth = depths_[d];
         std::vector<Table> validationTables(depth + 1);
         Counts global{{0.0, 0.0, 0.0}};
-        for (std::size_t i = 0; i < prefixSize; ++i) {
-            addSample(validationTables[depth], global, samples[i], depth);
-            for (std::size_t shorter = 1; shorter < depth; ++shorter) {
-                Counts ignored{{0.0, 0.0, 0.0}};
-                addSample(validationTables[shorter], ignored, samples[i], shorter);
-            }
-        }
+        std::size_t revealed = 0;
 
         std::vector<double> losses;
         losses.reserve(validationSize);
         for (std::size_t i = prefixSize; i < samples.size(); ++i) {
             const auto& sample = samples[i];
+            // Reveal only labels that were actually mature by this decision time.
+            while (revealed < i && samples[revealed].labelAvailableAtMs <= sample.decisionTimeMs) {
+                addSample(validationTables[depth], global, samples[revealed], depth);
+                for (std::size_t shorter = 1; shorter < depth; ++shorter) {
+                    Counts ignored{{0.0, 0.0, 0.0}};
+                    addSample(validationTables[shorter], ignored, samples[revealed], shorter);
+                }
+                ++revealed;
+            }
             const auto it = validationTables[depth].find(makeKey(sample, depth));
             Counts counts{{0.0, 0.0, 0.0}};
             std::size_t support = 0;
@@ -177,11 +186,7 @@ bool AdaptiveMemoryTransitionModel::fit(
                 (counts[static_cast<std::size_t>(label)] + config_.dirichletAlpha) /
                 denominator;
             losses.push_back(-std::log(std::max(config_.logLossEpsilon, probability)));
-            addSample(validationTables[depth], global, sample, depth);
-            for (std::size_t shorter = 1; shorter < depth; ++shorter) {
-                Counts ignored{{0.0, 0.0, 0.0}};
-                addSample(validationTables[shorter], ignored, sample, shorter);
-            }
+            // The current label is not revealed until its availability time.
         }
         candidateLoss[d] = mean(losses);
         candidateSe[d] = standardError(losses);
@@ -201,6 +206,7 @@ bool AdaptiveMemoryTransitionModel::fit(
     tables_.resize(selectedDepth_ + 1);
     globalCounts_ = {{0.0, 0.0, 0.0}};
     for (std::size_t i = 0; i < samples.size(); ++i) {
+        if (samples[i].labelAvailableAtMs > trainingCutoffTimeMs) continue;
         addSample(tables_[selectedDepth_], globalCounts_, samples[i], selectedDepth_);
         // Store every shorter level for deterministic hierarchical backoff.
         for (std::size_t depth = 1; depth < selectedDepth_; ++depth) {
