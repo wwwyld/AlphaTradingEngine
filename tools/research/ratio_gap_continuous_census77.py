@@ -263,10 +263,15 @@ def main():
     rows.sort(key=lambda x: x["t"])
     if not rows:
         raise RuntimeError("No aligned continuous rows after parsing")
-    rv_mean = sum(x["rv"] for x in rows) / len(rows)
-    ar_mean = sum(x["absret"] for x in rows) / len(rows)
-    rv_sd = math.sqrt(sum((x["rv"]-rv_mean)**2 for x in rows)/len(rows)) or 1.0
-    ar_sd = math.sqrt(sum((x["absret"]-ar_mean)**2 for x in rows)/len(rows)) or 1.0
+    # Freeze matching scales on 2024 only; do not let later-year distributions
+    # influence the OOS event/control matching distance.
+    scaler_rows = [x for x in rows if x["day"].startswith("2024")]
+    if not scaler_rows:
+        raise RuntimeError("No 2024 rows available to fit matching scaler")
+    rv_mean = sum(x["rv"] for x in scaler_rows) / len(scaler_rows)
+    ar_mean = sum(x["absret"] for x in scaler_rows) / len(scaler_rows)
+    rv_sd = math.sqrt(sum((x["rv"]-rv_mean)**2 for x in scaler_rows)/len(scaler_rows)) or 1.0
+    ar_sd = math.sqrt(sum((x["absret"]-ar_mean)**2 for x in scaler_rows)/len(scaler_rows)) or 1.0
 
     events = []
     for i in range(6, len(rows)-27):
@@ -323,7 +328,8 @@ def main():
 
     result = {
         "round": 77,
-        "method": "continuous daily archive census; 1h price-state transitions; same-day stable-state controls matched on realized volatility and absolute return; frozen 2024 thresholds tested on 2025-2026",
+        "method": "continuous daily archive census; 1h price-state transitions; same-day stable-state controls matched on realized volatility and absolute return using 2024-frozen scaling; frozen 2024 thresholds tested on 2025-2026",
+        "matching_scaler_fit_year": "2024",
         "period": {"start": START.isoformat(), "end": END.isoformat()},
         "data_quality": {
             "expected_days": len(days), "available_archive_pairs": len(available),
