@@ -1,4 +1,5 @@
 #include "research/AdaptiveMemoryTransitionModel.h"
+#include "research/SignalAdapter.h"
 
 #include <cmath>
 #include <iostream>
@@ -65,6 +66,23 @@ int main() {
     const auto reduced = overlay.apply({CandidateSide::Long, 1.0}, TransitionPrediction{
         {{0.45, 0.45, 0.10}}, 2, 2, 50, 0.9, 0.1, true});
     if (!reduced.allow || reduced.riskMultiplier != 0.5) return 7;
+
+    risk::PositionSizingConfig sizing;
+    sizing.riskFraction = 0.01;
+    sizing.maxLeverage = 1.0;
+    sizing.quantityStep = 0.001;
+    sizing.minQuantity = 0.001;
+    sizing.takerFeeRate = 0.0005;
+    sizing.slippageBps = 2.0;
+    const research::BacktestSignal shortCandidate{
+        research::TradeSide::Short, 105.0, 90.0, true};
+    const auto baseSized = research::makeRiskManagedSignal(
+        "BTCUSDT", shortCandidate, 100.0, 10000.0, sizing);
+    const auto overlaySized = research::makeRecursiveRiskManagedSignal(
+        "BTCUSDT", shortCandidate,
+        TransitionPrediction{{0.50, 0.40, 0.10}, 2, 2, 50, 0.9, 0.1, true},
+        overlay, 100.0, 10000.0, sizing);
+    if (!baseSized || !overlaySized || overlaySized->qty >= baseSized->qty) return 8;
 
     std::cout << "adaptive recursive state tests passed; selected depth="
               << model.selectedDepth() << "\n";
