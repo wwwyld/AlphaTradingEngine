@@ -16,6 +16,7 @@ on:
       - 'tools/research/ratio_gap_pretransition_placebo73.py'
       - 'tools/research/ratio_gap_persistence_horizons72.py'
       - 'tools/research/ratio_gap_signed_direction74.py'
+      - 'tools/research/ratio_gap_risk_context75.py'
       - '.github/workflows/g29-round73-pretransition-placebo.yml'
 
 permissions:
