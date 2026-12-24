@@ -1,0 +1,38 @@
+name: Round 47 Base versus quote taker ratio
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/recursive-market-structure
+    paths:
+      - .github/workflows/round47-base-quote-ratio.yml
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download six cross-year samples
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/round47-data
+          base="https://data.binance.vision/data/futures/um"
+          dates=("2024-03-15" "2024-09-15" "2025-03-15" "2025-09-15" "2026-03-15" "2026-09-15")
+          for day in "${dates[@]}"; do
+            for rel in "daily/metrics/BTCUSDT/BTCUSDT-metrics-${day}.zip" "daily/klines/BTCUSDT/5m/BTCUSDT-5m-${day}.zip"; do
+              name="${rel##*/}"
+              curl -fsSL --retry 2 "${base}/${rel}" -o "/tmp/round47-data/${name}"
+              curl -fsSL --retry 2 "${base}/${rel}.CHECKSUM" -o "/tmp/round47-data/${name}.CHECKSUM"
+              (cd /tmp/round47-data && sha256sum -c "${name}.CHECKSUM")
+            done
+          done
+      - name: Compare base and quote volume ratios
+        run: python tools/research/compare_base_quote_taker_ratio47.py | tee /tmp/round47-data/base-quote-comparison.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round47-base-quote-ratio-${{ github.run_id }}
+          path: /tmp/round47-data/
+          retention-days: 30
