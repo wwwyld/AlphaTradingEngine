@@ -392,3 +392,10 @@
 - Report: [Long/short ratio disagreement audit 63](./2026-12-24-long-short-ratio-disagreement-audit-test-63.md)
 - Script: [long_short_disagreement63.py](../../../tools/research/long_short_disagreement63.py)
 - Executed on three checksum-verified daily samples (2026-06-24, 2026-11-15, 2026-12-22; 864 joint rows). All three candidate ratios stayed >1, so no absolute-side disagreement appeared. First differences showed global-account vs top-trader-account correlation 0.921–0.992, while correlations involving top-trader position ratio ranged -0.765 to -0.148; this suggests a distinct position-weight component, not a verified behavioral mechanism. Three days are exploratory only; mappings, timestamp semantics, and point-in-time availability remain uncertified. See the report and artifact link there.
+
+
+## Round 64 — 36-month monthly-sampled long/short ratio disagreement
+
+- Report: [36-month monthly-sampled long/short ratio disagreement 64](./2026-12-24-monthly-long-short-ratio-disagreement-test-64.md)
+- Script: [long_short_monthly_audit64.py](../../../tools/research/long_short_monthly_audit64.py)
+- One checksum-verified day (the 15th) per month across 2024–2026: 36 dates, 10,363 valid joint rows. Absolute-side disagreement appeared in 26.95% of sampled rows; the most common pattern was global account S / top-trader account S / top-trader position L (18.28%). Daily first-difference correlations showed account-count measures co-moving (median 0.945), while position-ratio changes had weak and unstable relationships with account ratios. Fixed-date, non-random sample; candidate field mappings and time semantics remain uncertified.
