@@ -36,7 +36,9 @@ struct CrowdStructureObservation {
             decisionTimeMs < availableAtTimeMs || maxAgeMs < 0) {
             return false;
         }
-        return decisionTimeMs - availableAtTimeMs <= maxAgeMs;
+        // Bound both publication delay and the age of the underlying period.
+        return decisionTimeMs - availableAtTimeMs <= maxAgeMs &&
+               decisionTimeMs - periodEndTimeMs <= maxAgeMs;
     }
 
 private:
