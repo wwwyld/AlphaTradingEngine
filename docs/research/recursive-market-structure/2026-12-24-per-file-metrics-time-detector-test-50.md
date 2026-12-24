@@ -66,3 +66,7 @@ All 13 current archive files selected the same offset: **-5 minutes**.
 - Do not rewrite source timestamps. Store a separate normalized window-start/window-end field only after a file passes validation.
 
 **Conclusion level:** strong evidence that the 13 current archive objects use end-labeled five-minute flow windows. This is not proof that all historical archive versions used that convention.
+
+
+## Post-audit qualification added in Round 56 (2026-12-24)
+The results above describe the exact archive objects downloaded on 2026-12-24 only. They do not establish the original historical object contents or a convention that was stable throughout the date range. Public Issue #491 records earlier start-labeled observations for 2026-06-25 through 2026-11-15 and a flip back on 2026-11-16. Public Issue #558 reports a December 2026 re-publication wave. Our current HTTP Last-Modified headers show the sampled 2026-06-23–26 objects were updated on 2026-12-11/12 and 2026-11-14/15 objects on 2026-12-22. Therefore the current objects may have been replaced/reprocessed since those earlier observations. See [Round 56 correction](2026-12-24-metrics-archive-republication-temporal-contract-correction-test-56.md). Do not apply this report's -5m observation retrospectively to earlier archive versions.
