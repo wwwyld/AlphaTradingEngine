@@ -295,7 +295,8 @@ def main():
                 continue
             if rows[j-1]["state"] != event["old"]:
                 continue
-            if any(rows[q]["state"] != event["old"] or rows[q]["t"]-rows[q-1]["t"] != 300000
+            if any(rows[q]["day"] != event["day"] or rows[q]["state"] != event["old"] or
+                   rows[q]["t"]-rows[q-1]["t"] != 300000
                    for q in range(j-6, j+28)):
                 continue
             if any(abs(j-v) < 27 for v in event_indices):
@@ -305,7 +306,7 @@ def main():
             candidates.append((distance, ei, j))
     used_events, used_controls, pairs = set(), [], []
     for distance, ei, j in sorted(candidates):
-        if ei in used_events or any(abs(j-v) < 27 for v in used_controls):
+        if ei in used_events or any(abs(j-v) < 33 for v in used_controls):
             continue
         used_events.add(ei)
         used_controls.append(j)
