@@ -11,7 +11,7 @@ permissions:
 jobs:
   cross_year:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 36
     steps:
       - uses: actions/checkout@v4
       - name: Download Metrics and mark-price archives across years
