@@ -12,6 +12,7 @@ on:
       - 'include/research/RecursiveTransitionSampleBuilder.h'
       - 'include/research/SignalAdapter.h'
       - 'include/research/OfflineBtcusdtBacktestRunner.h'
+      - 'include/research/SharedRegimeGridTournamentBacktest.h'
       - 'include/research/OfflineBtcusdtBacktestRunner.h'
       - 'tests/recursive_state_tests.cpp'
       - 'tests/recursive_feature_encoder_tests.cpp'
