@@ -42,13 +42,20 @@ jobs:
         run: |
           set -u
           url="https://fapi.binance.com/futures/data/globalLongShortAccountRatio"
-          code=$(curl -sS --retry 1 -D /tmp/round62/api_response_headers.txt -o /tmp/round62/global_ratio_api.json -w "%{http_code}" --get "${url}" \
-            --data-urlencode "symbol=BTCUSDT" \
-            --data-urlencode "period=5m" \
-            --data-urlencode "startTime=1797984000000" \
-            --data-urlencode "endTime=1798070399999" \
-            --data-urlencode "limit=500" || true)
-          printf "%s\n" "${code:-curl_failed}" > /tmp/round62/api_http_status.txt
+          if [ -f /tmp/round62/selected_day.txt ]; then
+            day=$(cat /tmp/round62/selected_day.txt)
+            start=$(($(date -u -d "${day} 00:00:00" +%s) * 1000))
+            end=$((start + 86399999))
+            code=$(curl -sS --retry 1 -D /tmp/round62/api_response_headers.txt -o /tmp/round62/global_ratio_api.json -w "%{http_code}" --get "${url}" \
+              --data-urlencode "symbol=BTCUSDT" \
+              --data-urlencode "period=5m" \
+              --data-urlencode "startTime=${start}" \
+              --data-urlencode "endTime=${end}" \
+              --data-urlencode "limit=500" || true)
+            printf "%s\n" "${code:-curl_failed}" > /tmp/round62/api_http_status.txt
+          else
+            echo "skipped_no_archive" > /tmp/round62/api_http_status.txt
+          fi
       - name: Reconcile and audit archive-only if REST is blocked
         shell: bash
         run: |
