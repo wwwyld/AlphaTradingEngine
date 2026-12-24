@@ -6,6 +6,15 @@ on:
     paths:
       - 'tools/research/ratio_gap_pretransition_placebo73.py'
       - 'tools/research/ratio_gap_persistence_horizons72.py'
+      - 'tools/research/ratio_gap_signed_direction74.py'
+      - '.github/workflows/g29-round73-pretransition-placebo.yml'
+
+  pull_request:
+    branches: [ feat/g26-recursive-ab-duel ]
+    paths:
+      - 'tools/research/ratio_gap_pretransition_placebo73.py'
+      - 'tools/research/ratio_gap_persistence_horizons72.py'
+      - 'tools/research/ratio_gap_signed_direction74.py'
       - '.github/workflows/g29-round73-pretransition-placebo.yml'
 
 permissions:
@@ -22,6 +31,8 @@ jobs:
           python-version: '3.11'
       - name: Run pre-transition placebo
         run: python tools/research/ratio_gap_pretransition_placebo73.py
+      - name: Run signed direction diagnostic (Round 74)
+        run: python tools/research/ratio_gap_signed_direction74.py
       - name: Upload reproducibility artifact
         uses: actions/upload-artifact@v4
         with:
