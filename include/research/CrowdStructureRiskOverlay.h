@@ -32,12 +32,18 @@ public:
         const CrowdStructureRiskAdvice& advice) noexcept {
         CrowdStructureRiskDecision out;
         out.allow = recursiveStateAllows;
-        out.riskMultiplier = std::isfinite(recursiveRiskMultiplier)
-            ? std::clamp(recursiveRiskMultiplier, 0.0, 1.0) : 0.0;
+        out.riskMultiplier = recursiveRiskMultiplier;
 
-        if (!recursiveStateAllows || out.riskMultiplier <= 0.0) {
-            out.allow = false;
-            out.riskMultiplier = 0.0;
+        // Preserve the upstream G28 decision exactly when its input is
+        // malformed; G29 is not allowed to repair or reinterpret G28.
+        if (!std::isfinite(recursiveRiskMultiplier) ||
+            recursiveRiskMultiplier < 0.0 || recursiveRiskMultiplier > 1.0) {
+            out.usedCrowdFeatures = false;
+            out.fallbackToRecursiveState = true;
+            return out;
+        }
+        if (!recursiveStateAllows || recursiveRiskMultiplier <= 0.0) {
+            out.allow = recursiveStateAllows;
             return out;
         }
 
