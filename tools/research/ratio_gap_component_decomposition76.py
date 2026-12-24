@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Round 76: decompose the crowd-instability path signal by cohort component."""
 import csv, io, json, math, random, zipfile
+from datetime import datetime, timezone
 from collections import defaultdict
 from pathlib import Path
 
@@ -24,7 +25,14 @@ def load_rows(day):
     values = {}
     for row in metric_rows:
         try:
-            t = int(row["create_time"]) if str(row["create_time"]).isdigit() else None
+            stamp = str(row["create_time"])
+            if stamp.isdigit():
+                t = int(stamp)
+            else:
+                dt = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                t = int(dt.timestamp() * 1000)
             raw = [float(row[field]) for field in FIELDS]
             if t is None or not all(math.isfinite(x) and x > 0 for x in raw):
                 continue
