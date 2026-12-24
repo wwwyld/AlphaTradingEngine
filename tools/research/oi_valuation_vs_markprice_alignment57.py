@@ -36,7 +36,7 @@ def main():
    except (ValueError,KeyError,IndexError):continue
   results=[]
   for label,idx in [("previous_bar_close_at_T",1),("same_label_bar_close_at_T_plus_5m",2)]:
-   errs=[abs(math.log(a/b)) for a,b in samples]
+   errs=[abs(math.log(sample[0]/sample[idx])) for sample in samples]
    results.append({"alignment":label,"n":len(errs),
     "median_abs_log_error":sorted(errs)[len(errs)//2] if errs else None,
     "mean_abs_log_error":sum(errs)/len(errs) if errs else None,
