@@ -104,3 +104,10 @@ G29 不预设“多数人做多就做空”，也不把某一群体称为聪明�
 ## 9. 当前决策
 
 G29 分支先落地数据契约、因果性门禁和回退测试，再实现交易 overlay。现阶段不把未经验证的 Metrics 历史字段接入 C 组正式回测。若群体指标最终无法证明 point-in-time 可用，则 C 组应判定为不可进行严格历史比较，而不是通过猜测时间戳强行跑出一个数字。
+
+
+## Round 73/74 research consequence
+
+The selected 72-date lead/placebo study found elevated absolute pre-onset path movement in the composite ratio feature, but its endpoint net-change statistic was inconclusive. A secondary signed-direction diagnostic on the same 82 matched pairs found 44/82 direction hits (53.7%, Wilson 95% CI 42.9%–64.0%), versus 50/82 (61.0%) in matched controls; paired exact McNemar p=0.441. This is not evidence of directional edge. Yearly direction accuracy also fell from 69.2% in 2024 to 46.2% in 2025 and 46.7% in 2026.
+
+**Design decision:** do not use the current composite G feature to choose long versus short. At most, test absolute path/disagreement as a non-directional transition-instability or risk-context feature, and only after PIT data validation plus independent rolling OOS validation. This evidence is selected-sample exploratory research, not a production threshold or a profitable overlay.
