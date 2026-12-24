@@ -193,3 +193,15 @@ ctest --test-dir build --output-on-failure
 - 报告：`docs/research/recursive-market-structure/2026-12-24-six-field-metrics-rest-audit-blocked-test-52.md`
 - 脚本：`tools/research/metrics_rest_six_field_semantics52.py`
 - Workflow：`.github/workflows/round52-rest-six-field-audit.yml`
+
+
+## Round 56 — Metrics历史归档重发布与时间契约修正
+- Round53当前下载版本：8个日期的taker ratio均匹配aggTrades前一五分钟窗口；六组相邻日边界比较中，每组前日23:55和次日00:00六字段均0/6完全相等。这只描述2026-12-24当前文件对象，不代表历史版本。
+- Round54 HTTP Last-Modified：2026-06-23至26对象于12月11–12日更新；2026-11-14/15对象于12月22日更新；11-16/17对象仍为11月17/18日。全部8个当前对象SHA256校验通过。
+- Round55月度抽样：2025-01至2026-11的23个历史样本Last-Modified均落在2026-11-26至12-22；2026-12-15样本Last-Modified为12-16。24/24 SHA256通过。与公开Issue #558的分阶段历史归档重发布现象吻合。
+- 这解释了为何当前下载的6/25和11/15文件与Issue #491在旧对象版本上的观察不同；没有旧对象bytes/checksum，不能复原旧内容或断言具体数值改动。
+- 官方USD-M REST文档本身也有字段差异：openInterestHist、globalLongShortAccountRatio、topLongShortAccountRatio、topLongShortPositionRatio标记周期结束时间；takerlongshortRatio标记周期开始时间。Metrics六字段必须按字段和对象版本分别验证，不能套用统一create_time语义。
+- 研究工程决策：保存URL、下载UTC、Last-Modified、ETag、publisher checksum、local SHA256；保留所有历史对象版本；区分观察时间、聚合窗口、API可用时间、归档发布/重发布时刻；无点时可用性证据的特征不得进入严格前向回测。
+- 报告：`docs/research/recursive-market-structure/2026-12-24-metrics-archive-republication-temporal-contract-correction-test-56.md`
+- 脚本：`tools/research/metrics_archive_revision_seam_audit53.py`、`tools/research/metrics_archive_http_provenance54.py`、`tools/research/monthly_metrics_archive_republication55.py`
+- Workflows：`round53-archive-revision-audit.yml`、`round54-http-provenance.yml`、`round55-monthly-republication.yml`
