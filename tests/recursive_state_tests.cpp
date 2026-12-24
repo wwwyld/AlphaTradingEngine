@@ -18,6 +18,8 @@ int main() {
         if (i % 17 == 0) next = RecursiveRegime::Range;
         else if (current == RecursiveRegime::Range && i % 3 == 0) next = RecursiveRegime::Down;
         TransitionSample sample;
+        sample.decisionTimeMs = static_cast<std::int64_t>(i) * 4LL * 60LL * 60LL * 1000LL;
+        sample.labelAvailableAtMs = sample.decisionTimeMs + 24LL * 60LL * 60LL * 1000LL;
         sample.history = history;
         sample.slowState = (i % 80 < 40) ? RecursiveRegime::Up : RecursiveRegime::Range;
         sample.volatilityBucket = i % 2;
@@ -30,7 +32,8 @@ int main() {
     AdaptiveMemoryConfig cfg;
     cfg.minContextSupport = 5;
     AdaptiveMemoryTransitionModel model(cfg);
-    if (!model.fit(samples) || !model.isFitted() || model.selectedDepth() == 0) return 1;
+    const std::int64_t cutoff = samples.back().labelAvailableAtMs;
+    if (!model.fit(samples, cutoff) || !model.isFitted() || model.selectedDepth() == 0) return 1;
 
     const auto prediction = model.predict(history, RecursiveRegime::Up, 0);
     if (!prediction.valid) return 2;
