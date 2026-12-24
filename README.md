@@ -107,3 +107,12 @@ ctest --test-dir build --output-on-failure
 
 **验收状态（2026-12-14）：**PAPER 实时行情接入、100 USDT 账户、1% 风险定仓、1x 上限、模拟成交、账户/保护状态检查点和执行日志恢复已接入。最近一轮 GitHub Actions 已完成主程序及 4 个测试目标的构建，CTest 4/4 通过。该结果是 CI 自动化验证，不等同于本地真实网络运行或 24 小时模拟实盘验收。当前仍不模拟真实盘口深度、资金费率和跳空损失；WebSocket 行情订阅、长时间运行、故障注入及历史样本外回测仍待完成。
 
+
+
+## Round 44 — Metrics/Kline 五分钟窗口对齐
+- 6个样本日、12个官方ZIP文件全部下载成功，SHA256校验通过。
+- Metrics `create_time` 与 Kline `open_time` 同时间戳匹配明显错位；Kline时间戳前移5分钟后，六天的对数taker buy/sell ratio相关系数为0.9997085–0.9999493，MAE为0.001548–0.002467。
+- 这只是六天样本的窗口对齐证据，不代表官方字段语义已全面认证；下一步跨年份扩样复验。
+- 报告：`docs/research/recursive-market-structure/2026-12-24-metrics-kline-window-alignment-test-44.md`
+- 脚本：`tools/research/metrics_kline_window_alignment44.py`
+- Workflow：`.github/workflows/round44-metrics-kline-alignment.yml`
