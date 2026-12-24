@@ -45,9 +45,9 @@ int main() {
         std::abs(daily.candles[0].volume - 2880.0) > 1e-12) return 4;
 
     // Partial edge days are omitted, never emitted as completed daily bars.
-    auto partial = makeMinutes(2880);
+    auto partial = makeMinutes(2885);
     partial.candles.erase(partial.candles.begin(), partial.candles.begin() + 10);
-    partial.candles.pop_back();
+    // Keep five minutes of a trailing partial UTC day.
     if (!research::DailyCandleAggregator::buildUtcDaily(partial, daily, &error))
         return 5;
     if (daily.candles.size() != 1 ||
