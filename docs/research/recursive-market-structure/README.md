@@ -458,3 +458,11 @@
 - Script: [ratio_gap_transition_type_stratified71.py](../../../tools/research/ratio_gap_transition_type_stratified71.py)
 - Workflow: [round71-transition-type-stratified.yml](../../../.github/workflows/round71-transition-type-stratified.yml)
 - Separates range→up, range→down, up→range, and down→range after Round 70's joint pre-event volatility/absolute-return matching. It reports unmatched events and match coverage, and performs inference across dates rather than treating 5-minute events as independent. GitHub Actions run [51518132840](https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51518132840) passed; artifact `17740027496` verified. Results: range→down 87/99 matched (87.9%), date-level median +0.01176 [0.00516, 0.01853]; range→up 98/116 (84.5%), +0.00851 [0.00559, 0.01223]. Trend→range classes have only 5–7 matches and 10–15% coverage; their negative medians are inconclusive. See report for full limits.
+
+
+## Round 72 — Persistence horizons
+
+- Report: [2026-12-24 ratio-gap persistence horizons test 72](./2026-12-24-ratio-gap-persistence-horizons-test-72.md)
+- Script: [ratio_gap_persistence_horizons72.py](../../../tools/research/ratio_gap_persistence_horizons72.py)
+- Workflow: [round72-persistence-horizons.yml](../../../.github/workflows/round72-persistence-horizons.yml)
+- Tests post-confirmation windows +5–30m, +30–60m, and +60–120m, separating net displacement from cumulative path variation. Uses stricter 27-bar non-overlap and full-horizon stable controls; execution pending artifact verification.
