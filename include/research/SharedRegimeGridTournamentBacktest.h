@@ -1,6 +1,8 @@
 #pragma once
 
 #include "research/SharedRegimeGridPortfolioBacktest.h"
+#include "research/DailyCandleAggregator.h"
+#include "research/RecursiveTransitionSampleBuilder.h"
 
 #include <algorithm>
 #include <array>
@@ -22,6 +24,11 @@ struct SharedRegimeGridTournamentConfig {
     std::size_t maxFolds = 30;
     std::int64_t fundingLookbackMs = 30LL * 24LL * 60LL * 60LL * 1000LL;
     double estimatedHoldingHours = 24.0;
+    // Pre-registered single overlay candidate; no OOS threshold tuning.
+    bool recursiveOverlayEnabled = true;
+    double recursiveAdverseVetoProbability = 0.75;
+    double recursiveAdverseReduceProbability = 0.55;
+    double recursiveReducedRiskMultiplier = 0.5;
     SharedRegimeGridPortfolioBacktestConfig base;
 };
 
@@ -62,6 +69,12 @@ struct SharedRegimeGridTournamentGroup {
     std::size_t eligibleGridRevisions = 0;
     std::size_t proposedGridLevels = 0;
     std::size_t acceptedGridLevels = 0;
+    std::size_t recursiveModelFoldsTrained = 0;
+    std::size_t recursiveTrainingSamples = 0;
+    std::size_t recursivePredictions = 0;
+    std::size_t recursiveVetoes = 0;
+    std::size_t recursiveRiskReductions = 0;
+    std::size_t recursiveFallbackSignals = 0;
     std::vector<SharedRegimeGridTournamentFold> foldLedger;
     std::vector<SharedPortfolioExecutionTrade> tradeLedger;
 };
@@ -99,6 +112,7 @@ struct SharedRegimeGridTournamentResult {
     SharedRegimeGridTournamentGroup breakoutLongTrail2RLock1R;
     SharedRegimeGridTournamentGroup breakoutShortTrail2RLock1R;
     SharedRegimeGridTournamentGroup breakoutBothTrail2RLock1R;
+    SharedRegimeGridTournamentGroup recursiveStateOverlay;
     SharedRegimeGridTournamentGroup breakoutBothTrail3RLock15R;
     std::string selectedGridCandidate;
     bool gridCandidatePassedTrainingGate = false;
@@ -249,6 +263,105 @@ class SharedRegimeGridTournamentBacktest {
                 ++out.regimeTransitions;
         }
         out.valid = true;
+        return out;
+    }
+
+    static SharedRegimeGridTournamentGroup runRecursiveOverlayGroup(
+        const market::KlineSeries& minuteOos,
+        const market::KlineSeries& m15,
+        const market::KlineSeries& h1,
+        const market::KlineSeries& h4,
+        const market::KlineSeries& d1,
+        const std::vector<FundingEvent>& fundingOos,
+        const RegimeStrategyBacktestResult& baselineSignals,
+        const std::vector<market::Candle>& m15Candles,
+        std::size_t trainBars,
+        std::size_t testBars,
+        std::size_t folds,
+        SharedRegimeGridPortfolioBacktestConfig execution,
+        const SharedRegimeGridTournamentConfig& tournamentConfig) {
+        auto modified = baselineSignals;
+        std::size_t trainedFolds = 0;
+        std::size_t trainingSamples = 0;
+        std::size_t predictions = 0;
+        std::size_t vetoes = 0;
+        std::size_t reductions = 0;
+        std::size_t fallbacks = 0;
+
+        for (std::size_t fold = 0; fold < folds; ++fold) {
+            const std::size_t first = trainBars + fold * testBars;
+            const std::size_t last = first + testBars;
+            if (first == 0 || last > m15Candles.size()) {
+                for (std::size_t i = first; i < last && i < modified.trendSignals.size(); ++i)
+                    if (modified.trendSignals[i].valid) ++fallbacks;
+                continue;
+            }
+            const auto trainingCutoff = m15Candles[first - 1].closeTimeMs;
+            RecursiveStateFeatureEncoder encoder;
+            std::vector<TransitionSample> samples;
+            AdaptiveMemoryTransitionModel model;
+            const bool trained = encoder.fit(m15, h1, h4, d1, trainingCutoff) &&
+                RecursiveTransitionSampleBuilder::build(
+                    h4, encoder, trainingCutoff, samples) &&
+                model.fit(samples, trainingCutoff);
+            if (!trained) {
+                for (std::size_t i = first - 1; i + 1 < last; ++i)
+                    if (modified.trendSignals[i].valid) ++fallbacks;
+                continue;
+            }
+            ++trainedFolds;
+            trainingSamples += samples.size();
+            OverlayConfig overlayConfig;
+            overlayConfig.enabled = tournamentConfig.recursiveOverlayEnabled;
+            overlayConfig.adverseVetoProbability =
+                tournamentConfig.recursiveAdverseVetoProbability;
+            overlayConfig.adverseReduceProbability =
+                tournamentConfig.recursiveAdverseReduceProbability;
+            overlayConfig.reducedRiskMultiplier =
+                tournamentConfig.recursiveReducedRiskMultiplier;
+            const RecursiveStateSignalOverlay overlay(overlayConfig);
+
+            // A signal is assigned to the fold containing its next-1m-open
+            // execution. Thus the first signal in a fold may be the final
+            // M15 close from the preceding fold.
+            for (std::size_t i = first - 1; i + 1 < last; ++i) {
+                auto& candidate = modified.trendSignals[i];
+                if (!candidate.valid) continue;
+                const auto frame = encoder.encode(m15Candles[i].closeTimeMs);
+                if (!frame.valid) {
+                    ++fallbacks;
+                    continue;
+                }
+                const auto prediction = model.predict(
+                    frame.history4h, frame.state1d, frame.volatilityBucket);
+                if (!prediction.valid) {
+                    ++fallbacks;
+                    continue;
+                }
+                ++predictions;
+                const CandidateSide side = candidate.side == TradeSide::Long
+                    ? CandidateSide::Long : CandidateSide::Short;
+                const auto decision = overlay.apply(
+                    {side, candidate.riskMultiplier}, prediction);
+                if (!decision.allow) {
+                    candidate = BacktestSignal{};
+                    ++vetoes;
+                } else if (decision.riskMultiplier < 1.0) {
+                    candidate.riskMultiplier *= decision.riskMultiplier;
+                    ++reductions;
+                }
+            }
+        }
+
+        auto out = runGroup("G28_g26_recursive_state_overlay", minuteOos,
+            m15, h1, fundingOos, modified, m15Candles, trainBars, testBars,
+            folds, execution);
+        out.recursiveModelFoldsTrained = trainedFolds;
+        out.recursiveTrainingSamples = trainingSamples;
+        out.recursivePredictions = predictions;
+        out.recursiveVetoes = vetoes;
+        out.recursiveRiskReductions = reductions;
+        out.recursiveFallbackSignals = fallbacks;
         return out;
     }
 
