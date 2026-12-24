@@ -144,3 +144,12 @@ ctest --test-dir build --output-on-failure
 - 报告：`docs/research/recursive-market-structure/2026-12-24-base-quote-taker-ratio-test-47.md`
 - 脚本：`tools/research/compare_base_quote_taker_ratio47.py`
 - Workflow：`.github/workflows/round47-base-quote-ratio.yml`
+
+
+## Round 48 — 2026年11月Metrics时间语义的aggTrades独立核验
+- 下载2026-11-15/16/17的Metrics、5m K线、aggTrades共9个官方ZIP，SHA256全部通过。
+- 从aggTrades独立重建五分钟主动买卖量比，三天均最佳匹配-5分钟，相关系数0.999755–0.999927。
+- 这与Binance public-data Issue #491中“11月15日匹配0偏移”的评论不一致；当前归档对象及checksum尚无法解释历史对象是否被替换，故保留冲突，不采用未经验证的日历规则。
+- 报告：`docs/research/recursive-market-structure/2026-12-24-november-metrics-aggtrades-crosscheck-test-48.md`
+- 脚本：`tools/research/november_metrics_aggtrades_crosscheck48.py`
+- Workflow：`.github/workflows/round48-aggtrades-crosscheck.yml`
