@@ -1,3 +1,4 @@
+# Round 71 execution entrypoint; see report for design and limitations.
 #!/usr/bin/env python3
 """Round 71: transition-type-stratified analysis of the Round 70 joint-matched design."""
 import csv,io,json,math,hashlib,urllib.request,zipfile,random
