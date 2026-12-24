@@ -173,3 +173,13 @@ ctest --test-dir build --output-on-failure
 - 报告：`docs/research/recursive-market-structure/2026-12-24-per-file-metrics-time-detector-test-50.md`
 - 脚本：`tools/research/per_file_metrics_time_detector50.py`
 - Workflow：`.github/workflows/round50-per-file-time-detector.yml`
+
+
+## Round 51 — Metrics日文件午夜边界审计
+- 检查6/24-6/26和11/15-11/17四组相邻日文件，官方ZIP及SHA256均通过；相邻文件create_time标签无重叠。
+- 每组前一日23:55行匹配[23:50,23:55) aggTrades；下一日00:00行匹配前一日[23:55,00:00) aggTrades，而非同标签00:00开始的窗口。
+- 当前归档文件按标签日期分区，但首行成交窗口跨到前一自然日；create_time应解释为窗口结束时刻。若当作窗口开始时刻使用，可能引入5分钟未来数据泄漏。
+- 工程建议：原始时间戳不改写，另存window_start=create_time-5m与window_end=create_time，并且只有窗口结束后才能供决策使用。
+- 报告：`docs/research/recursive-market-structure/2026-12-24-metrics-daily-boundary-seam-test-51.md`
+- 脚本：`tools/research/daily_metrics_boundary_seam_audit51.py`
+- Workflow：`.github/workflows/round51-daily-seam-audit.yml`
