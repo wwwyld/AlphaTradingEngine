@@ -1,0 +1,38 @@
+name: Round 49 June Metrics transition aggTrades audit
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/recursive-market-structure
+    paths:
+      - .github/workflows/round49-june-aggtrades-audit.yml
+permissions:
+  contents: read
+jobs:
+  crosscheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 46
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download official Metrics, Klines and aggTrades
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/round49-data
+          base="https://data.binance.vision/data/futures/um"
+          dates=("2026-06-24" "2026-06-25" "2026-06-26")
+          for day in "${dates[@]}"; do
+            for rel in "daily/metrics/BTCUSDT/BTCUSDT-metrics-${day}.zip" "daily/klines/BTCUSDT/5m/BTCUSDT-5m-${day}.zip" "daily/aggTrades/BTCUSDT/BTCUSDT-aggTrades-${day}.zip"; do
+              name="${rel##*/}"
+              curl -fsSL --retry 2 "${base}/${rel}" -o "/tmp/round49-data/${name}"
+              curl -fsSL --retry 2 "${base}/${rel}.CHECKSUM" -o "/tmp/round49-data/${name}.CHECKSUM"
+              (cd /tmp/round49-data && sha256sum -c "${name}.CHECKSUM")
+            done
+          done
+      - name: Rebuild five-minute taker flow from aggTrades
+        run: python tools/research/june_transition_metrics_aggtrades49.py | tee /tmp/round49-data/aggtrades-crosscheck.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round49-june-transition-aggtrades-${{ github.run_id }}
+          path: /tmp/round49-data/
+          retention-days: 30
