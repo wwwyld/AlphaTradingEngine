@@ -75,3 +75,28 @@ The next useful gate is not another correlation against price. It is a successfu
 - Binance public-data issue #211, showing the original Metrics column schema: https://github.com/binance/binance-public-data/issues/211
 - Binance public-data issue #491, reported historical Metrics timestamp-label changes: https://github.com/binance/binance-public-data/issues/491
 - Binance public-data issue #558, reported historical Metrics archive republication: https://github.com/binance/binance-public-data/issues/558
+
+
+## Addendum — live official global-account endpoint probe
+
+A direct read of the official public USDⓈ-M endpoint succeeded through the web retrieval path:
+
+GET https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=5m&limit=5
+
+The response returned five consecutive 5-minute records with timestamps:
+- 2026-12-24 04:05 UTC
+- 2026-12-24 04:10 UTC
+- 2026-12-24 04:15 UTC
+- 2026-12-24 04:20 UTC
+- 2026-12-24 04:25 UTC
+
+For the first returned row, longAccount=0.7111, shortAccount=0.2889, and longShortRatio=2.4614; the displayed components sum to 1 and their quotient rounds to the reported ratio. This is a live endpoint response and an internal arithmetic consistency check, not an archive-column reconciliation.
+
+The same direct retrieval attempt did not return accessible responses for topLongShortAccountRatio or topLongShortPositionRatio. The official documentation states those top-trader endpoints require an API key. No key or private credential was supplied or used.
+
+This narrows the validation path:
+- Global account ratio: public live endpoint is reachable in this retrieval path; historical query and archive matching are still pending.
+- Top-trader account and position ratios: documented endpoint semantics are known, but direct response validation requires an authorized API-key context.
+- All three archive mappings and earliest public availability remain unverified.
+
+Source response inspected: https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=5m&limit=5
