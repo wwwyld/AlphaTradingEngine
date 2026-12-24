@@ -1,0 +1,51 @@
+name: G26 recursive A/B C++ validation
+
+on:
+  push:
+    branches: [ feat/g26-recursive-ab-duel ]
+    paths:
+      - 'include/research/AdaptiveMemoryTransitionModel.h'
+      - 'src/research/AdaptiveMemoryTransitionModel.cpp'
+      - 'include/research/RecursiveStateFeatureEncoder.h'
+      - 'src/research/RecursiveStateFeatureEncoder.cpp'
+      - 'include/research/DailyCandleAggregator.h'
+      - 'include/research/SignalAdapter.h'
+      - 'tests/recursive_state_tests.cpp'
+      - 'tests/recursive_feature_encoder_tests.cpp'
+      - 'tests/daily_candle_aggregator_tests.cpp'
+      - 'CMakeLists.txt'
+      - '.github/workflows/g26-recursive-ab-ci.yml'
+  pull_request:
+    branches: [ research/trailing-threshold-2r ]
+    paths:
+      - 'include/research/AdaptiveMemoryTransitionModel.h'
+      - 'src/research/AdaptiveMemoryTransitionModel.cpp'
+      - 'include/research/RecursiveStateFeatureEncoder.h'
+      - 'src/research/RecursiveStateFeatureEncoder.cpp'
+      - 'include/research/DailyCandleAggregator.h'
+      - 'include/research/SignalAdapter.h'
+      - 'tests/recursive_state_tests.cpp'
+      - 'tests/recursive_feature_encoder_tests.cpp'
+      - 'tests/daily_candle_aggregator_tests.cpp'
+      - 'CMakeLists.txt'
+      - '.github/workflows/g26-recursive-ab-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure
