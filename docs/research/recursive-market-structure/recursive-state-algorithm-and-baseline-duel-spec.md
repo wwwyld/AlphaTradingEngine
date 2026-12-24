@@ -188,3 +188,9 @@ A source-path audit of the actual G26 shared-account runner found the exact over
 4. Overlay thresholds and reduced-risk multiplier must be calibrated only on each fold's training window, frozen for that fold's OOS segment, and compared against A with identical signals/execution/costs. If training support is insufficient, B must fall back to A unchanged and record the fallback count.
 
 Until these are implemented and tested, the current recursive module is a research component, not an integrated strategy. No A/B profitability claim is valid yet.
+
+
+## UTC D1 aggregation implementation — 2026-12-24
+Added `research::DailyCandleAggregator` in `include/research/DailyCandleAggregator.h`. It aggregates only complete UTC days from the local 1m tape, validates minute alignment and exact one-minute continuity, ignores partial edge days, and rejects gaps/duplicates or incomplete interior UTC days. This prevents a partial D1 candle from being exposed as a completed higher-timeframe state. Tests cover two complete days, partial first/last days, and an interior missing-minute rejection. CI target: `daily_candle_aggregator_tests`.
+
+This is only the D1 data-preparation primitive. It is not yet wired into `OfflineBtcusdtBacktestRunner` or the recursive feature encoder's fold lifecycle; no A/B backtest has been run. The next integration step is to call this aggregator immediately after loading and validating M1, then pass the resulting D1 series into each fold-local encoder fit. The encoder must still enforce decision-time visibility and training-cutoff-only volatility quantiles.
