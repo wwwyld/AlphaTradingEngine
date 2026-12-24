@@ -504,9 +504,15 @@ public:
             out.estimatedGridFundingCostRate < 0.0)
             return fail("invalid_pre_oos_grid_funding_cost_estimate");
 
+        market::KlineSeries d1;
+        std::string dailyAggregationError;
+        if (!DailyCandleAggregator::buildUtcDaily(
+                minuteBars, d1, &dailyAggregationError))
+            return fail("recursive_d1_aggregation_failed");
         const auto m15Prefix = prefix(m15, endTime);
         const auto h1Prefix = prefix(h1, endTime);
         const auto h4Prefix = prefix(h4, endTime);
+        const auto d1Prefix = prefix(d1, endTime);
         const auto minuteOos = minuteSlice(minuteBars, startTime, endTime);
         if (m15Prefix.candles.empty() || h1Prefix.candles.empty() ||
             h4Prefix.candles.empty() || minuteOos.candles.empty() ||
@@ -866,6 +872,10 @@ public:
             m15Prefix, h1Prefix, fundingOos, breakoutSignals,
             m15Prefix.candles, config.trainBars, config.testBars, folds,
             bothTrail2R);
+        out.recursiveStateOverlay = runRecursiveOverlayGroup(
+            minuteOos, m15Prefix, h1Prefix, h4Prefix, d1Prefix,
+            fundingOos, breakoutSignals, m15Prefix.candles,
+            config.trainBars, config.testBars, folds, bothTrail2R, config);
 
         auto bothTrail3R = executionConfig;
         bothTrail3R.execution.trendTrailingLongActivationR = 3.0;
@@ -898,6 +908,7 @@ public:
             !out.breakoutLongTrail2RLock1R.valid ||
             !out.breakoutShortTrail2RLock1R.valid ||
             !out.breakoutBothTrail2RLock1R.valid ||
+            !out.recursiveStateOverlay.valid ||
             !out.breakoutBothTrail3RLock15R.valid) {
             out.valid = false;
             out.error = "shared_group_failure";
@@ -950,6 +961,8 @@ public:
                 out.error += ";G25=" + out.breakoutShortTrail2RLock1R.error;
             if (!out.breakoutBothTrail2RLock1R.valid)
                 out.error += ";G26=" + out.breakoutBothTrail2RLock1R.error;
+            if (!out.recursiveStateOverlay.valid)
+                out.error += ";G28=" + out.recursiveStateOverlay.error;
             if (!out.breakoutBothTrail3RLock15R.valid)
                 out.error += ";G27=" + out.breakoutBothTrail3RLock15R.error;
             return out;
