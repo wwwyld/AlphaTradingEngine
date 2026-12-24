@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path("/tmp/round62")
-DAY = "2026-12-23"
+DAY = (ROOT / "selected_day.txt").read_text().strip() if (ROOT / "selected_day.txt").exists() else "unknown"
 ARCHIVE = ROOT / f"BTCUSDT-metrics-{DAY}.zip"
 API_JSON = ROOT / "global_ratio_api.json"
 API_META = ROOT / "api_http_status.txt"
