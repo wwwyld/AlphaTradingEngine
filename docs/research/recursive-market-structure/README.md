@@ -382,6 +382,6 @@
 - Official Metrics object for 2026-12-22 passed publisher SHA256 verification. The candidate `count_long_short_ratio` column contains 288/288 valid positive values, no duplicate timestamps, and a complete 5-minute grid.
 - Archive ratio range: 1.9309–3.1611; median 2.5085. Implied long-account share 65.88%–75.97% is algebraically derived from the candidate ratio and is not independently observed.
 - GitHub Actions runner's official REST query returned HTTP 451 (restricted-location eligibility). Thus archive-to-REST matched rows = 0; no timestamp offset or mapping is certified.
-- Separately, five recent live public REST rows fetched through the web path passed internal component arithmetic (`longAccount + shortAccount = 1`; ratio agrees with long/short share quotient within 0.00004981 absolute error). This is not a historical archive comparison.
+- Separately, five recent live public REST rows fetched through the web path passed internal component arithmetic (`longAccount + shortAccount = 1`; ratio agrees with long/short share quotient within 0.00004674 absolute error). This is not a historical archive comparison.
 - Decision: archive integrity/grid passes for one object; exact archive mapping, historical time semantics, and earliest availability remain unverified. Keep the field out of strict point-in-time features.
 - Workflow run: [Round 62 Actions](https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51511714503), artifact ID `17737786928`.
