@@ -177,3 +177,14 @@ A strategy cannot pass if improvement comes only from fewer trades, one exceptio
 - No leverage increase, no martingale, no averaging down, no risk budget above baseline.
 - No causal or psychological claim from observational matched studies.
 - No dynamic programming policy until transition probabilities and state sufficiency are independently validated.
+
+
+## Integration audit update — 2026-12-24
+A source-path audit of the actual G26 shared-account runner found the exact overlay insertion boundary and two prerequisites that must be completed before a valid A/B run:
+
+1. The trend decision path is `RegimeStrategyBacktest::run` -> `SharedRegimeGridPortfolioBacktest::runPrepared` -> `SharedPortfolioStrategyAdapter::build` -> `SharedTrendGridPortfolioExecution::run`. The adapter converts each valid M15 trend signal into a next-1m-open order and computes requested quantity from `initialEquity * maxRiskFraction * signal.riskMultiplier / stopDistance`. Therefore the overlay must modify only the trend signal risk multiplier (or veto that trend entry) before adapter conversion. It must not alter grid orders, stop/target geometry, or baseline side. This is the clean A/B insertion seam.
+2. Current offline runner materializes M1/M15/H1/H4 series; it does not currently materialize a 1D candle series. The recursive feature encoder requires M15/H1/H4/1D input. A causal 1D aggregation step from the already-loaded local 1m tape (or a checksum-pinned local 1d cache with validation) is required; silently substituting H4 for 1D is forbidden.
+3. There is not yet a training-sample builder connecting completed 4H regime histories to matured forward 4H labels. The builder must stamp `labelAvailableAtMs` at the actual completed target 4H candle close, enforce `labelAvailableAtMs <= foldTrainingCutoff`, and fit a fresh model per chronological training window. Validation must be prequential and use only labels mature at each decision timestamp.
+4. Overlay thresholds and reduced-risk multiplier must be calibrated only on each fold's training window, frozen for that fold's OOS segment, and compared against A with identical signals/execution/costs. If training support is insufficient, B must fall back to A unchanged and record the fallback count.
+
+Until these are implemented and tested, the current recursive module is a research component, not an integrated strategy. No A/B profitability claim is valid yet.
