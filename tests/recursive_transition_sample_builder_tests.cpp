@@ -55,6 +55,14 @@ int main() {
             h4, encoder, h4.candles[100].closeTimeMs, samples, &error))
         return 7;
 
+    auto gappedH4 = h4;
+    gappedH4.candles.erase(gappedH4.candles.begin() + 200);
+    if (research::RecursiveTransitionSampleBuilder::build(
+            gappedH4, encoder, cutoff, samples, &error))
+        return 8;
+    if (error != "four_hour_series_has_gap_or_timestamp_misalignment")
+        return 9;
+
     std::cout << "recursive transition sample builder tests passed\n";
     return 0;
 }
