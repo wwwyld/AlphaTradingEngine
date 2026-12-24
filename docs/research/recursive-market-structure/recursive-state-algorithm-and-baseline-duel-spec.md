@@ -10,23 +10,32 @@ The algorithm is not a replacement for the execution engine, risk manager, or ex
 
 ## 2. Non-negotiable experiment controls
 
-### Selected baseline candidate: G26 (provisional provenance gate)
+### Selected baseline candidate: G26 (artifact recovered; replay-parity gate remains)
 
 G26 is selected as the primary candidate from the G20+ experiment family because the recovered historical summary identifies it as the strongest combined long/short result among G24–G27: simultaneous long and short with the 2R/1R exit configuration; reported ending equity 8,608.35 USDT from 10,000 USDT, max drawdown 34.11%, and profit factor 0.9495. The same summary reports 1,143 trades, 3,961.57 USDT fees, and positive rolling OOS folds in 14/30.
 
-These are historical reported figures, not yet a verified reproducible baseline. The authoritative G26 run artifact, exact source commit, parameter file, data/funding checksums, and complete trade ledger have not yet been pinned in this branch. Therefore:
-- G26 is the **chosen candidate**, but the A/B duel remains blocked until its exact configuration and execution semantics are recovered and replay parity is established.
-- Do not substitute the current default strategy or a different backtest runner and call it G26.
-- If the original artifact cannot be recovered, create a clearly named **G26-reconstruction** with a new run ID and document every inferred parameter; do not overwrite or relabel the historical G26 result.
+The original Actions artifact has now been recovered and pinned:
+- Workflow run: [51250303362](https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51250303362)
+- Artifact: `btcusdt-trailing-threshold-2r-report`, artifact ID `17627517626`
+- Artifact ZIP SHA-256: `dec3f1da4bfe7b724f86dbba9d372e27902caa229b3fca0586960b425be742e8`
+- Source branch/commit: `research/trailing-threshold-2r` / `d5a67fc3f49dfb09b7616ae04b5a36ca7fb9e6c5`
+- The artifact contains the G26 trade ledger and fold ledger, plus the G8–G27 ledgers and the matrix report.
+- The source manifest pins 1,598,400 continuous 1m candles from 2023-12-01 00:00 UTC through 2026-12-14 23:59 UTC.
+- The tournament uses 6 months of warm-up/training (17,280 M15 bars), then 30 consecutive 30-day OOS folds (86,400 M15 bars). Thus the G26 OOS test interval is approximately 2024-05-29 through 2026-11-15; the final roughly 30 days of the input tape are not part of those 30 OOS folds.
+- The source code defines G26 as both long and short trend-breakout signals, with a 2R trailing activation and 1R trail distance, inside the same shared account as the dynamic range-grid sleeve. It is not a trend-only strategy.
+- The workflow's runner fixes initial equity at 10,000 USDT, risk fraction at 1%, gross leverage cap at 1x, taker fee at 5 bps, and slippage at 2 bps. Historical funding events are loaded and charged by the shared 1m execution engine. Grid parameters are selected from 400 candidates using the pre-OOS training window; the chosen grid configuration is then held fixed for OOS.
+- The G26 signal-generation path forces `BreakoutOnly`, uses the decision matrix, and clears the sentiment series for this group. The run still generates sentiment data for other matrix groups, but G26 itself does not consume those sentiment observations.
+
+The artifact and source provenance are now pinned, but the baseline is **not yet frozen for the recursive duel**: the ZIP's CSV ledgers still need independent row-level audit and a clean replay-parity check. Do not call a reconstruction the original G26, and do not silently alter its timeframe or execution rules.
 - Keep G14's historical short-only +1.97% result as a separate reference, not the primary baseline for this duel.
 - Preserve all G0–G27 experiment definitions and historical outputs unchanged.
 
 
 - Preserve the original baseline strategy implementation, G0–G27, configs, ledgers, and historical reports. Do not edit, delete, rename, or silently reconfigure them.
 - Work on branch `feat/recursive-state-duel`; the research branch and PR #33 remain untouched.
-- Use one shared BTCUSDT 1m execution tape from 2023-12-01 through 2026-11-30 UTC (1,578,240 bars), with identical data and timestamp handling for every arm.
+- For strict historical G26 parity, use the exact 1m input tape pinned by the recovered artifact: 2023-12-01 through 2026-12-14 UTC (1,598,400 bars), while evaluating the original 30 OOS folds only (approximately 2024-05-29 through 2026-11-15). Do not substitute the separate 1,578,240-bar tape ending 2026-11-30.
 - Initial equity: 10,000 USDT; risk budget: 1% per trade; maximum gross leverage: 1x; taker fee: 5 bps; slippage: 2 bps; include funding cashflows.
-- Signal timestamp convention: only use fully closed feature bars; 5m close signal is eligible for execution on the next 1m bar. No same-bar fills.
+- Historical G26 parity uses its original 15m trend-signal close and 1m execution path; the strategy backtest documents next-open fills. Do not change G26 to a 5m signal in the primary A/B duel. Any separately standardized 5m-close/next-1m experiment must receive a distinct experiment ID and must not be reported as historical G26.
 - All arms use the same execution simulator, position sizing, funding schedule, stop/target rules, and portfolio constraints. A missing or invalid feature must never improve a model's score by silently dropping the corresponding baseline period.
 - Main evaluation is chronological walk-forward. Every label must be fully mature before it enters training. Model selection and calibration happen only inside the training window; test periods remain untouched.
 - No live order submission. Offline backtest and simulation only.
@@ -41,7 +50,7 @@ Before running the duel, the exact baseline commit, config, data checksum, fundi
 
 ### Layer 0 — Point-in-time feature frame
 
-At each 5m decision close, build an immutable `MarketFeatureFrame` from only completed bars and externally available observations:
+At each baseline decision timestamp (the original G26 trend decision is on a closed 15m bar), build an immutable `MarketFeatureFrame` from only completed bars and externally available observations:
 
 - 15m, 1h, 4h, 1d price states.
 - Per-timeframe EMA20/EMA50 direction, normalized EMA distance, ATR-normalized displacement, and state age.
@@ -148,7 +157,7 @@ A strategy cannot pass if improvement comes only from fewer trades, one exceptio
 
 ## 6. Implementation sequence
 
-1. Recover, freeze, and checksum the exact G26 artifact/config/ledger; if impossible, explicitly create a separately named G26-reconstruction.
+1. Recover and pin the exact G26 artifact/config/ledger (artifact and source provenance now pinned); independently audit CSV rows, funding/data checksums, and establish clean replay parity before freezing A.
 2. Add pure C++17 feature/state structures and unit tests; no execution integration yet.
 3. Add the adaptive-memory transition estimator and prequential calibration tests.
 4. Add a signal-overlay adapter that cannot change side or increase risk.
