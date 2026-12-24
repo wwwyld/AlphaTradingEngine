@@ -183,3 +183,13 @@ ctest --test-dir build --output-on-failure
 - 报告：`docs/research/recursive-market-structure/2026-12-24-metrics-daily-boundary-seam-test-51.md`
 - 脚本：`tools/research/daily_metrics_boundary_seam_audit51.py`
 - Workflow：`.github/workflows/round51-daily-seam-audit.yml`
+
+
+## Round 52 — Metrics六字段REST语义核验（受阻）
+- 目标：把六个Metrics字段分别与官方Futures REST历史端点逐项对齐。
+- Metrics 2026-12-20归档下载及SHA256校验成功，但GitHub Actions runner访问 `fapi.binance.com` 收到HTTP 451，未取得REST响应，因此没有任何字段映射结论。
+- 首次workflow未启用pipefail，Python失败被tee掩盖；已修复为 `set -euo pipefail`，纠正运行51472654591明确失败。
+- 不能从taker ratio验证结果推断其他五个字段的时间语义。官方REST文档描述timestamp为周期结束时间，但直接数据核验仍待可访问环境。
+- 报告：`docs/research/recursive-market-structure/2026-12-24-six-field-metrics-rest-audit-blocked-test-52.md`
+- 脚本：`tools/research/metrics_rest_six_field_semantics52.py`
+- Workflow：`.github/workflows/round52-rest-six-field-audit.yml`
