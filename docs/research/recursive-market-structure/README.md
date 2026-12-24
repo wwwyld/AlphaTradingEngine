@@ -385,3 +385,10 @@
 - Separately, five recent live public REST rows fetched through the web path passed internal component arithmetic (`longAccount + shortAccount = 1`; ratio agrees with long/short share quotient within 0.00004674 absolute error). This is not a historical archive comparison.
 - Decision: archive integrity/grid passes for one object; exact archive mapping, historical time semantics, and earliest availability remain unverified. Keep the field out of strict point-in-time features.
 - Workflow run: [Round 62 Actions](https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51511714503), artifact ID `17737786928`.
+
+
+## Round 63 — Long/short ratio disagreement audit
+
+- Report: [Long/short ratio disagreement audit 63](./2026-12-24-long-short-ratio-disagreement-audit-test-63.md)
+- Script: [long_short_disagreement63.py](../../../tools/research/long_short_disagreement63.py)
+- A reproducible harness is committed for checksum-verified joint Metrics/Kline samples, candidate-field directional disagreement, pairwise log-ratio correlation, and price-state timestamp-offset sensitivity. The workflow has not yet executed because its definition is new on the PR branch; no numeric result is claimed. Candidate mappings and time semantics remain uncertified.
