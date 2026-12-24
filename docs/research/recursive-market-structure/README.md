@@ -478,8 +478,9 @@
 ## Recursive algorithm integration and baseline duel
 
 - Design: [Recursive market-state algorithm and A/B/C baseline duel](./recursive-state-algorithm-and-baseline-duel-spec.md)
-- C++17 adaptive-memory model: `include/research/AdaptiveMemoryTransitionModel.h` and `src/research/AdaptiveMemoryTransitionModel.cpp`
+- C++17 adaptive-memory model: `include/research/AdaptiveMemoryTransitionModel.h` and `src/research/AdaptiveMemoryTransitionModel.cpp`.
+- Completed-bar multi-timeframe encoder: `include/research/RecursiveStateFeatureEncoder.h` and `src/research/RecursiveStateFeatureEncoder.cpp`; 15m/1h/4h/1d states, 12-bar 4h path, training-only volatility quantile buckets.
 - Signal overlay: `RecursiveStateSignalOverlay`, fail-open and disabled by default until thresholds are calibrated.
-- Unit tests: `tests/recursive_state_tests.cpp`
+- Unit tests: `tests/recursive_state_tests.cpp` and `tests/recursive_feature_encoder_tests.cpp`.
 - Implementation PR: [#34](https://github.com/yuanlongdong/AlphaTradingEngine/pull/34)
 - Strict behavioral feature gate: account/position ratio fields and earliest API availability are not fully certified; the three-year primary duel must exclude them until a continuous point-in-time panel is validated.
