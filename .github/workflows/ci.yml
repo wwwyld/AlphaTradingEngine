@@ -63,3 +63,24 @@ jobs:
           name: round64-monthly-long-short-${{ github.run_id }}
           path: /tmp/round64/
           retention-days: 30
+
+  round65-random-monthly-long-short-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run seeded random-day monthly audit
+        run: |
+          set -o pipefail
+          python tools/research/long_short_random_monthly_audit65.py | tee /tmp/round65-console.json
+      - name: Upload Round 65 results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: round65-random-monthly-long-short-${{ github.run_id }}
+          path: /tmp/round65/
+          retention-days: 30
