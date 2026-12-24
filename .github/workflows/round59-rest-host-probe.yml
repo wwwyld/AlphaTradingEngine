@@ -1,0 +1,27 @@
+name: Round 59 Binance Futures REST host fallback probe
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/recursive-market-structure
+    paths:
+      - .github/workflows/round59-rest-host-probe.yml
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe official Futures REST base hosts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/round59-data
+          python tools/research/binance_futures_rest_host_fallback_probe59.py | tee /tmp/round59-data/rest-host-probe.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round59-rest-host-probe-${{ github.run_id }}
+          path: /tmp/round59-data/
+          retention-days: 30

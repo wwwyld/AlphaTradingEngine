@@ -1,0 +1,69 @@
+name: Round 62 public global ratio archive reconciliation
+on:
+  push:
+    branches:
+      - research/recursive-market-structure
+    paths:
+      - .github/workflows/round62-global-ratio-reconciliation.yml
+      - tools/research/global_ratio_archive_reconciliation62.py
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download official Metrics archive and publisher checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/round62
+          base="https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT"
+          selected=""
+          for day in 2026-12-22 2026-12-21 2026-12-20 2026-12-19 2026-12-18; do
+            name="BTCUSDT-metrics-${day}.zip"
+            if curl -fsSL --retry 1 "${base}/${name}" -o "/tmp/round62/${name}" && \
+               curl -fsSL --retry 1 "${base}/${name}.CHECKSUM" -o "/tmp/round62/${name}.CHECKSUM"; then
+              (cd /tmp/round62 && sha256sum -c "${name}.CHECKSUM")
+              selected="${day}"
+              echo "${day}" > /tmp/round62/selected_day.txt
+              break
+            fi
+            rm -f "/tmp/round62/${name}" "/tmp/round62/${name}.CHECKSUM"
+          done
+          if [ -z "${selected}" ]; then
+            echo "No recent daily Metrics archive was available in tested date window" > /tmp/round62/archive_download_status.txt
+          fi
+      - name: Attempt official public REST history retrieval
+        shell: bash
+        continue-on-error: true
+        run: |
+          set -u
+          url="https://fapi.binance.com/futures/data/globalLongShortAccountRatio"
+          if [ -f /tmp/round62/selected_day.txt ]; then
+            day=$(cat /tmp/round62/selected_day.txt)
+            start=$(($(date -u -d "${day} 00:00:00" +%s) * 1000))
+            end=$((start + 86399999))
+            code=$(curl -sS --retry 1 -D /tmp/round62/api_response_headers.txt -o /tmp/round62/global_ratio_api.json -w "%{http_code}" --get "${url}" \
+              --data-urlencode "symbol=BTCUSDT" \
+              --data-urlencode "period=5m" \
+              --data-urlencode "startTime=${start}" \
+              --data-urlencode "endTime=${end}" \
+              --data-urlencode "limit=500" || true)
+            printf "%s\n" "${code:-curl_failed}" > /tmp/round62/api_http_status.txt
+          else
+            echo "skipped_no_archive" > /tmp/round62/api_http_status.txt
+          fi
+      - name: Reconcile and audit archive-only if REST is blocked
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/research/global_ratio_archive_reconciliation62.py | tee /tmp/round62/round62-results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: round62-global-ratio-reconciliation-${{ github.run_id }}
+          path: /tmp/round62/
+          retention-days: 30

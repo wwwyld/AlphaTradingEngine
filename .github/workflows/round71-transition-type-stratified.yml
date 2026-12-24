@@ -1,0 +1,31 @@
+name: Round 71 transition-type stratified study
+
+on:
+  push:
+    branches:
+      - research/recursive-market-structure
+    paths:
+      - 'tools/research/ratio_gap_transition_type_stratified71.py'
+      - '.github/workflows/round71-transition-type-stratified.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  round71-transition-type-stratified:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run transition-type stratified study
+        run: python tools/research/ratio_gap_transition_type_stratified71.py
+      - name: Upload reproducibility artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: round71-transition-type-stratified-${{ github.run_id }}
+          path: /tmp/round71/
+          if-no-files-found: error
+          retention-days: 30

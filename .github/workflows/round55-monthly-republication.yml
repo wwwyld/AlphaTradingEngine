@@ -1,0 +1,38 @@
+name: Round 55 Monthly Metrics archive republication sample
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/recursive-market-structure
+    paths:
+      - .github/workflows/round55-monthly-republication.yml
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download monthly sampled Metrics objects and provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/round55-data
+          base="https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT"
+          dates=("2025-01-15" "2025-02-15" "2025-03-15" "2025-04-15" "2025-05-15" "2025-06-15" "2025-07-15" "2025-08-15" "2025-09-15" "2025-10-15" "2025-11-15" "2025-12-15" "2026-01-15" "2026-02-15" "2026-03-15" "2026-04-15" "2026-05-15" "2026-06-15" "2026-07-15" "2026-08-15" "2026-09-15" "2026-10-15" "2026-11-15" "2026-12-15")
+          for day in "${dates[@]}"; do
+            name="BTCUSDT-metrics-${day}.zip"
+            curl -fsSL --retry 2 -D "/tmp/round55-data/${name}.headers" "${base}/${name}" -o "/tmp/round55-data/${name}"
+            curl -fsSL --retry 2 "${base}/${name}.CHECKSUM" -o "/tmp/round55-data/${name}.CHECKSUM"
+          done
+      - name: Verify and summarize monthly object versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/research/monthly_metrics_archive_republication55.py | tee /tmp/round55-data/monthly-provenance.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round55-monthly-republication-${{ github.run_id }}
+          path: /tmp/round55-data/
+          retention-days: 30
