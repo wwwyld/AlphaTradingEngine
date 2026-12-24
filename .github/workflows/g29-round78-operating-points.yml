@@ -1,0 +1,43 @@
+name: G29 Round 78 risk-gate operating points
+
+on:
+  push:
+    branches: [ feat/g29-crowd-structure-overlay ]
+    paths:
+      - 'tools/research/ratio_gap_operating_points78.py'
+      - '.github/workflows/g29-round78-operating-points.yml'
+  pull_request:
+    branches: [ feat/g26-recursive-ab-duel ]
+    paths:
+      - 'tools/research/ratio_gap_operating_points78.py'
+      - '.github/workflows/g29-round78-operating-points.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  operating-points:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download verified Round77 result artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: g29-round77-continuous-census-51619028793
+          path: /tmp/round77
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 51619028793
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run frozen sensitivity operating-point test
+        run: python tools/research/ratio_gap_operating_points78.py
+      - name: Upload Round78 operating points
+        uses: actions/upload-artifact@v4
+        with:
+          name: g29-round78-operating-points-${{ github.run_id }}
+          path: /tmp/round78/round78-operating-points.json
+          if-no-files-found: error
+          retention-days: 30

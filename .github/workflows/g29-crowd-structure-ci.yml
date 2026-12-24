@@ -1,0 +1,67 @@
+# G29 safety gate: compile and execute the PIT/fallback contract tests.
+name: G29 crowd structure PIT validation
+
+on:
+  push:
+    branches: [ feat/g29-crowd-structure-overlay ]
+    paths:
+      - 'include/research/CrowdStructureFeatureBuilder.h'
+      - 'include/research/CrowdStructureRiskOverlay.h'
+      - 'tests/crowd_structure_feature_builder_tests.cpp'
+      - 'tests/crowd_structure_risk_overlay_tests.cpp'
+      - 'CMakeLists.txt'
+      - '.github/workflows/g29-crowd-structure-ci.yml'
+      - 'tools/research/g29_archive_rest_reconciliation.py'
+      - '.github/workflows/g29-archive-rest-reconciliation.yml'
+  pull_request:
+    branches: [ feat/g26-recursive-ab-duel ]
+    paths:
+      - 'include/research/CrowdStructureFeatureBuilder.h'
+      - 'include/research/CrowdStructureRiskOverlay.h'
+      - 'tests/crowd_structure_feature_builder_tests.cpp'
+      - 'tests/crowd_structure_risk_overlay_tests.cpp'
+      - 'CMakeLists.txt'
+      - 'tools/research/g29_archive_rest_reconciliation.py'
+      - '.github/workflows/g29-archive-rest-reconciliation.yml'
+      - '.github/workflows/g29-crowd-structure-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Run tests
+        run: ctest --test-dir build --output-on-failure
+
+  archive-rest-reconciliation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compare recent Metrics archives with official REST
+        env:
+          BINANCE_API_KEY: ${{ secrets.BINANCE_API_KEY }}
+        run: python tools/research/g29_archive_rest_reconciliation.py
+      - name: Upload archive REST audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: g29-archive-rest-reconciliation-${{ github.run_id }}
+          path: /tmp/g29-archive-rest-audit/archive-rest-audit.json
+          if-no-files-found: error
+          retention-days: 30

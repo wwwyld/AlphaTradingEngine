@@ -1,0 +1,35 @@
+name: G29 Round 77 continuous three-year census
+
+on:
+  push:
+    branches: [ feat/g29-crowd-structure-overlay ]
+    paths:
+      - 'tools/research/ratio_gap_continuous_census77.py'
+      - '.github/workflows/g29-round77-continuous-census.yml'
+  pull_request:
+    branches: [ feat/g26-recursive-ab-duel ]
+    paths:
+      - 'tools/research/ratio_gap_continuous_census77.py'
+      - '.github/workflows/g29-round77-continuous-census.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  continuous-census:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run continuous 2024-2026 Metrics and 5m kline census
+        run: python tools/research/ratio_gap_continuous_census77.py
+      - name: Upload Round77 result and provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: g29-round77-continuous-census-${{ github.run_id }}
+          path: /tmp/round77/round77-continuous-census.json
+          if-no-files-found: error
+          retention-days: 30
