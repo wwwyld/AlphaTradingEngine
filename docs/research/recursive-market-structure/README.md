@@ -420,3 +420,10 @@
 - Report: [Account-position gap versus OI, taker flow, and price context 66](./2026-12-24-account-position-gap-context-test-66.md)
 - Script: [account_position_gap_context66.py](../../../tools/research/account_position_gap_context66.py)
 - 72 checksum-verified daily samples (two dates per month across 2024–2026), 20,704 valid joint ratio/auxiliary rows. The top position/account gap had near-zero median daily correlations with OI change (0.013), taker ratio (-0.026), absolute 1h return (0.008), and 1h realized volatility (0.012). Its median daily level shifted from -0.172 in 2024 to +0.397 in 2025 and -0.167 in 2026, with similar values across coarse up/down/range states within each year. This is descriptive only; candidate field semantics and point-in-time availability remain uncertified.
+
+
+## Round 67 — Ratio-gap event study around price-state transitions
+
+- Report: pending execution and interpretation.
+- Script: [ratio_gap_transition_event_study67.py](../../../tools/research/ratio_gap_transition_event_study67.py)
+- Tests whether the relative account-position ratio gap changes before/after three-bar-confirmed trailing-1h BTC state transitions, compared with same-day stable-state controls matched on prior state and nearest realized volatility. Repeats the join at -5m, 0m, and +5m. No result is claimed until the artifact is inspected.
