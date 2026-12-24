@@ -355,5 +355,13 @@
 - Workflow: [round41-binance-sample.yml](../../../.github/workflows/round41-binance-sample.yml)
 - Runner audit: [remote_binance_sample_audit41.py](../../../tools/research/remote_binance_sample_audit41.py)
 - Added a GitHub Actions workflow intended to fetch six Metrics + matching 5m Kline boundary dates around the reported 2026-06-25 and 2026-11-16 convention changes, plus one monthly FundingRate sample. It downloads official .CHECKSUM files, verifies ZIP hashes, audits schema/time continuity, and uploads an artifact rather than committing raw market data.
-- Workflow is registered as active, but no push run was returned for its commits and no artifact exists yet. Do not claim remote downloads or checksum validation succeeded.
-- Round 43 is gated on obtaining a real workflow run/artifact and inspecting the actual downloaded files.
+- Two real workflow runs were found after a broader Actions query. Both downloaded 13 official ZIPs and passed all paired SHA256 checks; both failed only after the audit JSON was printed because a self-copy command attempted to copy the download ledger onto itself.
+- Round 43 corrected the inaccurate “no run” statement, recorded the observed schemas and timestamps, removed the self-copy command, and fixed Kline header handling / false duplicate counting. The patched workflow and audit script were read back from GitHub. A fresh run and artifact are still pending; the failed runs skipped artifact upload.
+
+
+## 2026-12-24 — Round 43: Binance sample download log forensics
+
+- Report: [Binance sample download log forensics](./2026-12-24-binance-sample-download-log-forensics-test-43.md)
+- Confirmed 13 ZIP downloads (6 Metrics, 6 Klines, 1 FundingRate) returned HTTP 200 and passed their paired official SHA256 checks in Actions logs.
+- Metrics samples each contain 288 rows with 5-minute timestamps and the expected OI / long-short / taker-ratio columns. FundingRate archive has 93 rows and the observed schema is `calc_time, funding_interval_hours, last_funding_rate`; do not assume calc_time is fundingTime until its semantics are confirmed.
+- Workflow failed after audit due to a self-copy command; no artifact was uploaded. The command and Kline header/duplicate accounting were corrected, but the patched workflow still needs a fresh manual run.
