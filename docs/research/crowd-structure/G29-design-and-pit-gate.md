@@ -125,3 +125,18 @@ This is a modest non-directional separation result, not a tradable alert or retu
 The same 82 matched pairs were decomposed into seven candidate component paths. Thresholds were fitted on 2024 only (26 pairs) and frozen for 2025–2026 (56 pairs / 32 dates). The strongest point estimate was the absolute path of the top-trader position/account gap: OOS AUC 0.690 (date-bootstrap 95% CI 0.583–0.790), balanced accuracy 65.2% (95% CI 56.5%–73.8%). The cohort-disagreement norm was AUC 0.686; composite G was AUC 0.670. The year split remains uneven: position/account gap AUC/BAcc was 0.623/55.8% in 2025 and 0.708/73.3% in 2026.
 
 This decomposition is exploratory and has seven-way multiple-comparison risk; the selected 82 events are the same sample as prior rounds, and the 2024 threshold training set is small. No feature is promoted to production. Carry the position/account gap path as a leading hypothesis only, pending fresh continuous data, rolling splits, multiple-comparison control, PIT certification, and an ablation against G28. Reproduction: workflow [51618172015](https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51618172015), artifact 17781670804.
+
+
+## Official USDⓈ-M API semantic constraints
+
+Binance's official USDⓈ-M Futures Market Data documentation defines the candidate series as follows (documentation reviewed 2026-12-24):
+
+- `globalLongShortAccountRatio`: account-count long/short ratio for all traders.
+- `topLongShortAccountRatio`: account-count ratio for top traders; Binance defines this cohort as the top 20% of users by margin balance, with each account counted once.
+- `topLongShortPositionRatio`: long/short position-size ratio for that same top-trader cohort, not an account count.
+- The response `timestamp` is the end time of the measurement period.
+- The three endpoints expose only the latest 30 days. The two top-trader endpoints require an `X-MBX-APIKEY` header.
+
+Official source: https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data
+
+**Implication:** a full 2024–2026 row-by-row REST reconciliation is not available through these current endpoints. A recent-window comparison can check the archive column-to-endpoint mapping only for recent observations. It cannot prove historical publication time or whether an observation was available to a strategy at its historical decision timestamp. PIT certification therefore needs separate publication-time evidence (for example, contemporaneous official snapshots or verifiable archive publication metadata), and must not infer availability from `create_time` alone.
