@@ -70,3 +70,10 @@ add_executable(recursive_state_tests
 )
 target_include_directories(recursive_state_tests PRIVATE include)
 add_test(NAME recursive_state_tests COMMAND recursive_state_tests)
+
+add_executable(recursive_feature_encoder_tests
+  tests/recursive_feature_encoder_tests.cpp
+  src/research/RecursiveStateFeatureEncoder.cpp
+)
+target_include_directories(recursive_feature_encoder_tests PRIVATE include)
+add_test(NAME recursive_feature_encoder_tests COMMAND recursive_feature_encoder_tests)
