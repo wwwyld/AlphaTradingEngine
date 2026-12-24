@@ -2,7 +2,7 @@
 
 ## Status
 
-Research design and reproducible workflow committed; execution pending GitHub Actions artifact verification.
+Execution and artifact verification completed successfully (2026-12-24).
 
 - Script: `tools/research/ratio_gap_persistence_horizons72.py`
 - Workflow: `.github/workflows/round72-persistence-horizons.yml`
@@ -42,3 +42,42 @@ The longer follow-up requires a stricter sample than Round 71. The 27-bar spacin
 - Stable controls are selected using their future stability during follow-up; this is descriptive matching, not a causal counterfactual.
 - The 72 dates are selected samples, not a continuous three-year census.
 - No causal, psychological, predictive, or trading-edge conclusion is permitted.
+
+
+## Verified execution results
+
+- GitHub Actions run: [51518801936](https://github.com/yuanlongdong/AlphaTradingEngine/actions/runs/51518801936), success.
+- Artifact: `17740761782`; 145 files total, including 72 Metrics ZIPs, 72 5m Kline ZIPs, and the result JSON.
+- All 144 publisher ZIP SHA256 checks passed.
+- At zero timestamp offset: 217 confirmed events, 82 matched events (37.8% coverage), 47 dates with matched estimates. Control reuse = 0; control-window overlaps = 0; event-window overlaps = 0.
+- The same event/control design was also evaluated at -5m and +5m offsets. Event/match counts remained 217/82 and all reuse/overlap counts remained zero; the primary horizon summary below uses zero offset.
+
+### Overall matched event-minus-control differences
+
+All values below are absolute changes in G, not BTC returns or strategy P&L. Date-level medians and 95% date-bootstrap intervals:
+
+| Post-confirmation horizon | Net displacement median | 95% CI | Path variation median | 95% CI |
+|---|---:|---:|---:|---:|
+| +5–30m | 0.008591 | [0.005869, 0.012810] | 0.014633 | [0.008446, 0.017627] |
+| +30–60m | 0.004816 | [0.001857, 0.008898] | 0.009786 | [0.005294, 0.015277] |
+| +60–120m | 0.007011 | [0.003060, 0.013582] | 0.021288 | [0.011161, 0.030958] |
+
+### Transition-type results and support
+
+- Range→down: 35/69 matched (50.7%), 30 valid dates. Net-displacement medians were 0.011457, 0.006679, and 0.009325 across the three horizons. The 60–120m net-displacement CI crosses zero; path-variation intervals remain positive in all three windows.
+- Range→up: 47/83 matched (56.6%), 35 valid dates. Net-displacement medians were 0.006398, 0.001940, and 0.005662; the +5–30m net CI crosses zero, while +30–60m and +60–120m net intervals are positive. Path-variation intervals are positive in all three windows.
+- Down→range: 0/30 matched.
+- Up→range: 0/35 matched.
+
+The stricter full-horizon stable-control requirement leaves no matched trend→range events. Their persistence is therefore unestimated, not zero.
+
+## Interpretation
+
+The sampled range→directional transitions show a positive matched difference in G movement that remains observable beyond the first 30 minutes. This is compatible with a persistent post-transition structural response in the sampled data, but it does not establish that the price transition caused the response. It also does not establish psychological causation, prediction, or a trading edge.
+
+## Additional limitations
+
+- Match coverage is only 37.8% overall; the matched subset may be selected.
+- The 72 dates are selected samples, not a continuous three-year census.
+- Stable controls are selected using their future stability over the full follow-up, which limits causal interpretation.
+- Metrics field mappings and earliest public availability remain uncertified; timestamp-offset robustness does not resolve availability-time semantics.
