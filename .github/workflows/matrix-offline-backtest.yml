@@ -112,17 +112,17 @@ jobs:
           ./build/binance_trader --shared-portfolio-tournament --start-ms="$START_MS" \
             --cache-dir="$CACHE_DIR" --slippage-bps=6 2>&1 | tee reports/engine_stress_x3/run.txt
           for group in G26_breakout_both_trail_2R_lock_1R G28_g26_recursive_state_overlay; do
-            grep -q "^\${group}_final_equity_usdt:" reports/engine_stress_x3/run.txt
-            cp "$CACHE_DIR/\${group}_trades.csv" reports/engine_stress_x3/
-            cp "$CACHE_DIR/\${group}_folds.csv" reports/engine_stress_x3/
+            grep -q "^${group}_final_equity_usdt:" reports/engine_stress_x3/run.txt
+            cp "$CACHE_DIR/${group}_trades.csv" reports/engine_stress_x3/
+            cp "$CACHE_DIR/${group}_folds.csv" reports/engine_stress_x3/
           done
 
           ./build/binance_trader --shared-portfolio-tournament --start-ms="$START_MS" \
             --cache-dir="$CACHE_DIR" --slippage-bps=10 2>&1 | tee reports/engine_stress_x5/run.txt
           for group in G26_breakout_both_trail_2R_lock_1R G28_g26_recursive_state_overlay; do
-            grep -q "^\${group}_final_equity_usdt:" reports/engine_stress_x5/run.txt
-            cp "$CACHE_DIR/\${group}_trades.csv" reports/engine_stress_x5/
-            cp "$CACHE_DIR/\${group}_folds.csv" reports/engine_stress_x5/
+            grep -q "^${group}_final_equity_usdt:" reports/engine_stress_x5/run.txt
+            cp "$CACHE_DIR/${group}_trades.csv" reports/engine_stress_x5/
+            cp "$CACHE_DIR/${group}_folds.csv" reports/engine_stress_x5/
           done
 
       - name: Summarize full-engine cost stress
