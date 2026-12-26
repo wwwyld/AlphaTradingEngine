@@ -141,6 +141,35 @@ int main() {
         bars(), {malformedOrder}, regimes, {}, cfg);
     if (badOrder.valid) return 5;
 
+    // A settlement at bar-open + 1ms is applied at the next executable
+    // 1m open. A position closed at the bar open is therefore not charged.
+    const auto closedBeforeFunding = research::SharedTrendGridPortfolioExecution{}.run(
+        bars(),
+        {{41, 0, research::SharedPortfolioSleeve::Trend,
+          research::SharedPortfolioSide::Long,
+          research::SharedPortfolioOrderKind::MarketAtOpen,
+          20.0, 0.0, 97.0, 110.0, false}},
+        {{0, market::Regime::Uptrend}, {1, market::Regime::Downtrend}},
+        {{60001, 100.0, 0.001}}, cfg);
+    if (!closedBeforeFunding.valid || closedBeforeFunding.trades.size() != 1 ||
+        closedBeforeFunding.trades.front().exitReason != "trend_regime_handoff" ||
+        !near(closedBeforeFunding.totalFunding, 0.0) ||
+        !near(closedBeforeFunding.trades.front().funding, 0.0)) return 10;
+
+    // A position opened at the bar open exists by a settlement one millisecond
+    // later and must be charged once when the event is reached at the next 1m open.
+    const auto openedBeforeFunding = research::SharedTrendGridPortfolioExecution{}.run(
+        bars(),
+        {{42, 1, research::SharedPortfolioSleeve::Trend,
+          research::SharedPortfolioSide::Long,
+          research::SharedPortfolioOrderKind::MarketAtOpen,
+          20.0, 0.0, 97.0, 110.0, false}},
+        {{0, market::Regime::Uptrend}, {1, market::Regime::Uptrend}},
+        {{60001, 100.0, 0.001}}, cfg);
+    if (!openedBeforeFunding.valid || openedBeforeFunding.trades.size() != 1 ||
+        !near(openedBeforeFunding.totalFunding, -2.0) ||
+        !near(openedBeforeFunding.trades.front().funding, -2.0)) return 11;
+
     const auto intraMinuteFunding = research::SharedTrendGridPortfolioExecution{}.run(
         bars(), {}, {}, {{30000, 100.0, 0.0001}}, cfg);
     if (!intraMinuteFunding.valid) return 6;
