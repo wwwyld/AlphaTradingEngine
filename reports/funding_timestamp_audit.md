@@ -36,6 +36,11 @@ This creates a boundary-ordering ambiguity when a position changes at the same 1
 
 This is a timestamp-resolution problem, not proof that every funding payment is wrong.
 
+### 3a. Remaining intraminute ambiguity after timestamp preservation
+
+The current engine has only 1m OHLC execution bars. It therefore cannot replay the exact ordering of a settlement at (for example) open + 1ms and a stop/limit fill later in that same minute. The implemented convention defers a sub-minute settlement to the next executable 1m open. This correctly distinguishes bar-open entries/exits from a settlement a millisecond later, but it can still misclassify a position that exits intraminute before the next bar open. It is a deterministic approximation, not exchange-timestamp-exact accounting. A true fix requires finer-grained execution/fill timestamps or an explicit intrabar event model; do not claim exact funding attribution from 1m OHLC alone.
+
+
 ### 3. The funding mark is a minute-open proxy
 
 The archive currently supplies the 1m open mark price and a source-time/lag check. It does not provide a mark price sampled at the exact settlement millisecond. Retaining the exact settlement timestamp alone will therefore improve event ordering but will not make the settlement valuation exact.
@@ -78,4 +83,4 @@ The existing execution test only checks that an intra-minute funding point is ac
 
 ## Current status
 
-**Partial implementation committed; full validation pending.** The loader now preserves original settlement timestamps, and deterministic boundary tests cover open-time entry/exit versus a settlement at `bar.open + 1ms`. The execution loop applies sub-minute settlements at the next executable 1m open. This is a declared minute-resolution convention, not exact intraminute replay. The funding mark is still the 1m-open proxy. CI has not yet validated these changes, and the C++ test binary has not yet been built in this environment.
+**Partial implementation committed; full validation pending.** The loader now preserves original settlement timestamps, and deterministic boundary tests cover open-time entry/exit versus a settlement at `bar.open + 1ms`. The execution loop applies sub-minute settlements at the next executable 1m open. This is a declared minute-resolution convention, not exact intraminute replay. The funding mark is still the 1m-open proxy. The next-open convention does not resolve intraminute stop/limit ordering. CI has not yet validated these changes, and the C++ test binary has not yet been built in this environment.
