@@ -555,7 +555,7 @@ public:
         }
         std::vector<FundingEvent> allFunding;
         std::int64_t maxOffsetMs = 0;
-        std::size_t fundingEventsAlignedToMinuteOpen = 0;
+        std::size_t subMinuteFundingSettlementCount = 0;
         while (std::getline(input, line)) {
             if (!line.empty() && line.back() == '\r') line.pop_back();
             if (line.empty()) continue;
@@ -598,7 +598,7 @@ public:
             return 4;
         }
 
-        std::cout << "funding_events_aligned_to_1m_open="
+        std::cout << "funding_events_with_subminute_timestamp="
                   << fundingEventsAlignedToMinuteOpen
                   << " (settlement timestamps mapped to containing 1m candle)\n";
 
