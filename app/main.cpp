@@ -108,7 +108,7 @@ int runHistoricalBacktest(std::int64_t startTimeMs, std::int64_t requestedEndTim
     for (const auto* item : {&m15, &h1, &h4}) {
         if (!item->valid) {
             std::cerr << "[FAIL] historical " << item->series.interval
-                      << " data: " << item->error << "\\n";
+                      << " data: " << item->error << "\n";
             return 3;
         }
     }
@@ -120,7 +120,7 @@ int runHistoricalBacktest(std::int64_t startTimeMs, std::int64_t requestedEndTim
         h4.series.candles.size() < minimumContextBars) {
         std::cerr << "[FAIL] insufficient higher-timeframe warm-up; need at least "
                   << minimumContextBars << " closed candles on both 1h and 4h. "
-                  << "Extend --start-ms further into the past.\\n";
+                  << "Extend --start-ms further into the past.\n";
         return 4;
     }
 
@@ -230,7 +230,7 @@ int main(int argc, char** argv)
             }
         } else if (arg.rfind("--slippage-bps=", 0) == 0) {
             if (!parseDoubleArg(arg.substr(15), slippageBps)) {
-                std::cerr << "invalid --slippage-bps value (expected 0..1000)\\n";
+                std::cerr << "invalid --slippage-bps value (expected 0..1000)\n";
                 return 2;
             }
         } else if (arg.rfind("--cache-dir=", 0) == 0) {
