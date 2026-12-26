@@ -575,17 +575,19 @@ public:
                 const auto rate = std::stod(fields[3]);
                 const auto offset = std::stoll(fields[4]);
                 const auto minuteOpenTs = ts - (ts % 60000);
-                // Funding timestamps can occur a few milliseconds after the
-                // 1m candle open. The simulator is minute-granular, so map the
-                // settlement into its containing minute. The normalized archive
-                // must prove that its mark-price source is that exact 1m open.
+                // Keep the true settlement timestamp. The execution simulator
+                // applies sub-minute settlements at the next executable 1m
+                // open; this deterministic convention lets open-time entries
+                // participate and open-time exits avoid a later (+1ms) charge.
+                // The mark remains the validated 1m-open proxy, not an exact
+                // settlement-time mark.
                 if (ts <= 0 || sourceTs <= 0 || ts < sourceTs ||
                     ts - sourceTs != offset || offset < 0 || offset > 120000 ||
                     sourceTs != minuteOpenTs || ts - minuteOpenTs >= 60000 ||
                     !std::isfinite(mark) || mark <= 0 || !std::isfinite(rate)) return 4;
                 maxOffsetMs = std::max<std::int64_t>(maxOffsetMs, static_cast<std::int64_t>(offset));
                 if (ts != minuteOpenTs) ++fundingEventsAlignedToMinuteOpen;
-                allFunding.push_back({minuteOpenTs, mark, rate});
+                allFunding.push_back({ts, mark, rate});
             } catch (...) { return 4; }
         }
         if (allFunding.empty() || !std::is_sorted(allFunding.begin(), allFunding.end(),
