@@ -61,3 +61,5 @@ G28 versus G26: +55.4924 USDT ending equity, while both profit factors remain be
 ## Acceptance status
 
 T0 evidence is frozen from the successful Actions artifact. Reproduction from a fresh checkout is a separate verification; this report does not claim a new local build was run in this environment.
+
+Audit automation: the T1 ledger repricing script is wired into the matrix workflow on this branch; this push requests a fresh full run and report artifact.
