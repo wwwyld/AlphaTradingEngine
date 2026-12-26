@@ -32,7 +32,7 @@ def calculate(rows, scenario):
         fees = float(row["fees_usdt"])
         funding = float(row["funding_usdt"])
         slip = float(row["total_slippage_usdt"])
-        reconstructed = gross - fees - slip + funding
+        reconstructed = gross - fees + funding
         recorded = float(row["net_pnl_usdt"])
         if not math.isclose(reconstructed, recorded, rel_tol=1e-8, abs_tol=1e-7):
             raise ValueError(f"base cost reconciliation failed at position {row['position_id']}")
@@ -44,7 +44,7 @@ def calculate(rows, scenario):
             multiplier, stressed_funding = 5.0, 2.0 * min(funding, 0.0)
         else:
             raise ValueError(scenario)
-        net = gross - fees - multiplier * slip + stressed_funding
+        net = recorded - (multiplier - 1.0) * slip + (stressed_funding - funding)
         equity += net
         peak = max(peak, equity)
         if peak > 0:
@@ -88,7 +88,7 @@ def main():
         "- Stress: slippage multiplied by 3; fee rate and historical funding unchanged.",
         "- Extreme: slippage multiplied by 5; positive funding income removed and negative funding payments doubled; fees unchanged.",
         "",
-        "Every trade is checked against gross PnL minus fees minus slippage plus funding = recorded net PnL.",
+        "Every trade is checked against gross PnL minus fees plus funding = recorded net PnL. Slippage is already embedded in execution prices and is reported separately for attribution.",
         "",
         "## Results", "",
         "| Group | Scenario | End equity (USDT) | Return | PF | Win rate | Trades | Fees | Slippage | Funding | Closed-trade DD proxy |",
