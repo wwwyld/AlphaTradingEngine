@@ -508,7 +508,8 @@ class OfflineBtcusdtBacktestRunner {
 
 public:
     static int run(std::int64_t startMs, std::int64_t requestedEndMs,
-                   const std::string& directory, bool sharedTournamentOnly = false) {
+                   const std::string& directory, bool sharedTournamentOnly = false,
+                   double slippageBps = 2.0) {
         const auto path = [&](const char* name) {
             return (std::filesystem::path(directory) / name).string();
         };
@@ -693,6 +694,10 @@ public:
 
 
         if (sharedTournamentOnly) {
+            if (!std::isfinite(slippageBps) || slippageBps < 0.0 || slippageBps > 1000.0) {
+                std::cerr << "[FAIL] invalid execution slippage bps\\n";
+                return 2;
+            }
             SharedRegimeGridTournamentConfig tournamentConfig;
             tournamentConfig.trainBars = 6U * 30U * 96U;
             tournamentConfig.testBars = 30U * 96U;
@@ -701,7 +706,7 @@ public:
             tournamentConfig.base.execution.maxRiskFraction = 0.01;
             tournamentConfig.base.execution.maxGrossLeverage = 1.0;
             tournamentConfig.base.execution.takerFeeRate = 0.0005;
-            tournamentConfig.base.execution.slippageBps = 2.0;
+            tournamentConfig.base.execution.slippageBps = slippageBps;
             tournamentConfig.base.strategy.sentimentSeries = sentimentSeries;
 
             const auto tournament = SharedRegimeGridTournamentBacktest{}.run(
