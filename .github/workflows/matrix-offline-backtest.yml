@@ -2,7 +2,7 @@ name: BTCUSDT decision-matrix offline validation
 
 on:
   push:
-    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament, research/breakout-delay-combo, research/breakout-retest-entry, research/breakout-trailing-exit, research/directional-trailing-exit, research/trailing-threshold-2r, feat/g26-recursive-ab-duel]
+    branches: [feat/market-regime-transition-v1, research/trend-entry-mode-tournament, research/breakout-delay-combo, research/breakout-retest-entry, research/breakout-trailing-exit, research/directional-trailing-exit, research/trailing-threshold-2r, feat/g26-recursive-ab-duel, research/t0-t1-cost-audit]
 
 permissions:
   contents: read
@@ -80,11 +80,11 @@ jobs:
             G26_breakout_both_trail_2R_lock_1R \
             G28_g26_recursive_state_overlay \
             G27_breakout_both_trail_3R_lock_15R; do
-            grep -q "^${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
-            test -s "$CACHE_DIR/${group}_trades.csv"
-            test -s "$CACHE_DIR/${group}_folds.csv"
-            cp "$CACHE_DIR/${group}_trades.csv" reports/
-            cp "$CACHE_DIR/${group}_folds.csv" reports/
+            grep -q "^\${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
+            test -s "$CACHE_DIR/\${group}_trades.csv"
+            test -s "$CACHE_DIR/\${group}_folds.csv"
+            cp "$CACHE_DIR/\${group}_trades.csv" reports/
+            cp "$CACHE_DIR/\${group}_folds.csv" reports/
           done
 
       - name: Download pinned historical G26 baseline artifact
@@ -108,6 +108,12 @@ jobs:
           python3 scripts/analyze_entry_regimes.py
           test -s reports/entry_regime_diagnostics.csv
           test -s reports/entry_regime_summary.csv
+
+      - name: Reprice G26/G28 trade ledgers under cost stress
+        run: |
+          set -euo pipefail
+          python3 scripts/analyze_cost_stress.py --input-dir reports --output reports/cost_stress_G26_G28.md
+          test -s reports/cost_stress_G26_G28.md
 
       - name: Upload matrix backtest report
         if: always()
