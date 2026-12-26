@@ -63,3 +63,11 @@ G28 versus G26: +55.4924 USDT ending equity, while both profit factors remain be
 T0 evidence is frozen from the successful Actions artifact. Reproduction from a fresh checkout is a separate verification; this report does not claim a new local build was run in this environment.
 
 Audit automation: the T1 ledger repricing script is wired into the matrix workflow on this branch; this push requests a fresh full run and report artifact.
+
+## Funding timestamp precision limitation discovered during source audit
+
+- Historical funding rates are sourced from the committed Binance USD-M funding archives.
+- The normalized archive preserves the exchange funding timestamp and records a mark-price source timestamp, but the C++ loader currently floors each funding timestamp to its containing 1m candle open before passing it to the execution engine.
+- The mark used is the containing minute's mark-price candle OPEN, not the exact instantaneous mark at the exchange settlement timestamp. It is therefore a minute-resolution proxy.
+- Because funding is processed at the minute open before regime transitions, exits and new entries, a position opened or closed during that settlement minute can be charged or omitted incorrectly. This timing approximation must be resolved or bounded before claiming exact historical funding accounting.
+- The baseline parity test proves reproducibility of the existing model; it does not prove the funding timing proxy is economically exact.
