@@ -102,6 +102,12 @@ jobs:
           cmp historical-g26/G26_breakout_both_trail_2R_lock_1R_folds.csv reports/G26_breakout_both_trail_2R_lock_1R_folds.csv
           echo "[PASS] G26 trade ledger and fold ledger match the pinned historical artifact byte-for-byte."
 
+      - name: Test full-engine stress report parser
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/summarize_engine_cost_stress.py
+          python3 tests/test_summarize_engine_cost_stress.py
+
       - name: Run full-engine slippage stress replays
         run: |
           set -euo pipefail
