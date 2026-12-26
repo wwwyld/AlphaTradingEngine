@@ -102,6 +102,35 @@ jobs:
           cmp historical-g26/G26_breakout_both_trail_2R_lock_1R_folds.csv reports/G26_breakout_both_trail_2R_lock_1R_folds.csv
           echo "[PASS] G26 trade ledger and fold ledger match the pinned historical artifact byte-for-byte."
 
+      - name: Run full-engine slippage stress replays
+        run: |
+          set -euo pipefail
+          START_MS=$(python3 -c 'import json; print(json.load(open("data/historical/binance_um/BTCUSDT/derived-manifest.json"))["first_open_time_ms"])')
+          CACHE_DIR=data/historical/binance_um/BTCUSDT
+          mkdir -p reports/engine_stress_x3 reports/engine_stress_x5
+
+          ./build/binance_trader --shared-portfolio-tournament --start-ms="$START_MS" \
+            --cache-dir="$CACHE_DIR" --slippage-bps=6 2>&1 | tee reports/engine_stress_x3/run.txt
+          for group in G26_breakout_both_trail_2R_lock_1R G28_g26_recursive_state_overlay; do
+            grep -q "^\${group}_final_equity_usdt:" reports/engine_stress_x3/run.txt
+            cp "$CACHE_DIR/\${group}_trades.csv" reports/engine_stress_x3/
+            cp "$CACHE_DIR/\${group}_folds.csv" reports/engine_stress_x3/
+          done
+
+          ./build/binance_trader --shared-portfolio-tournament --start-ms="$START_MS" \
+            --cache-dir="$CACHE_DIR" --slippage-bps=10 2>&1 | tee reports/engine_stress_x5/run.txt
+          for group in G26_breakout_both_trail_2R_lock_1R G28_g26_recursive_state_overlay; do
+            grep -q "^\${group}_final_equity_usdt:" reports/engine_stress_x5/run.txt
+            cp "$CACHE_DIR/\${group}_trades.csv" reports/engine_stress_x5/
+            cp "$CACHE_DIR/\${group}_folds.csv" reports/engine_stress_x5/
+          done
+
+      - name: Summarize full-engine cost stress
+        run: |
+          set -euo pipefail
+          python3 scripts/summarize_engine_cost_stress.py
+          test -s reports/full_engine_cost_stress_G26_G28.md
+
       - name: Analyze causal entry regimes and post-entry paths
         run: |
           set -euo pipefail
