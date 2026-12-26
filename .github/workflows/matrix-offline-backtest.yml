@@ -80,11 +80,11 @@ jobs:
             G26_breakout_both_trail_2R_lock_1R \
             G28_g26_recursive_state_overlay \
             G27_breakout_both_trail_3R_lock_15R; do
-            grep -q "^\${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
-            test -s "$CACHE_DIR/\${group}_trades.csv"
-            test -s "$CACHE_DIR/\${group}_folds.csv"
-            cp "$CACHE_DIR/\${group}_trades.csv" reports/
-            cp "$CACHE_DIR/\${group}_folds.csv" reports/
+            grep -q "^${group}_final_equity_usdt:" reports/btcusdt-matrix-offline-backtest.txt
+            test -s "$CACHE_DIR/${group}_trades.csv"
+            test -s "$CACHE_DIR/${group}_folds.csv"
+            cp "$CACHE_DIR/${group}_trades.csv" reports/
+            cp "$CACHE_DIR/${group}_folds.csv" reports/
           done
 
       - name: Download pinned historical G26 baseline artifact
