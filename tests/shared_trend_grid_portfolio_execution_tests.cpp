@@ -141,6 +141,78 @@ int main() {
         bars(), {malformedOrder}, regimes, {}, cfg);
     if (badOrder.valid) return 5;
 
+    // A settlement at bar-open + 1ms is applied at the next executable
+    // 1m open. A position closed at the bar open is therefore not charged.
+    const auto closedBeforeFunding = research::SharedTrendGridPortfolioExecution{}.run(
+        bars(),
+        {{41, 0, research::SharedPortfolioSleeve::Trend,
+          research::SharedPortfolioSide::Long,
+          research::SharedPortfolioOrderKind::MarketAtOpen,
+          20.0, 0.0, 97.0, 110.0, false}},
+        {{0, market::Regime::Uptrend}, {1, market::Regime::Downtrend}},
+        {{60001, 100.0, 0.001}}, cfg);
+    if (!closedBeforeFunding.valid || closedBeforeFunding.trades.size() != 1 ||
+        closedBeforeFunding.trades.front().exitReason != "trend_regime_handoff" ||
+        !near(closedBeforeFunding.totalFunding, 0.0) ||
+        !near(closedBeforeFunding.trades.front().funding, 0.0)) return 10;
+
+    // A position opened at the bar open exists by a settlement one millisecond
+    // later and must be charged once when the event is reached at the next 1m open.
+    const auto openedBeforeFunding = research::SharedTrendGridPortfolioExecution{}.run(
+        bars(),
+        {{42, 1, research::SharedPortfolioSleeve::Trend,
+          research::SharedPortfolioSide::Long,
+          research::SharedPortfolioOrderKind::MarketAtOpen,
+          20.0, 0.0, 97.0, 110.0, false}},
+        {{0, market::Regime::Uptrend}, {1, market::Regime::Uptrend}},
+        {{60001, 100.0, 0.001}}, cfg);
+    if (!openedBeforeFunding.valid || openedBeforeFunding.trades.size() != 1 ||
+        !near(openedBeforeFunding.totalFunding, -2.0) ||
+        !near(openedBeforeFunding.trades.front().funding, -2.0)) return 11;
+
+    // Funding sign matrix: payment = -signedQty * mark * rate.
+    const auto runFundingCase = [&](research::SharedPortfolioSide side, double rate) {
+        const bool isLong = side == research::SharedPortfolioSide::Long;
+        const auto order = research::SharedPortfolioEntryOrder{
+            50, 1, research::SharedPortfolioSleeve::Trend, side,
+            research::SharedPortfolioOrderKind::MarketAtOpen,
+            20.0, 0.0, isLong ? 97.0 : 103.0,
+            isLong ? 110.0 : 90.0, false};
+        const auto regime = isLong ? market::Regime::Uptrend : market::Regime::Downtrend;
+        return research::SharedTrendGridPortfolioExecution{}.run(
+            bars(), {order}, {{0, regime}, {1, regime}},
+            {{60001, 100.0, rate}}, cfg);
+    };
+    const auto longPositive = runFundingCase(research::SharedPortfolioSide::Long, 0.001);
+    const auto shortPositive = runFundingCase(research::SharedPortfolioSide::Short, 0.001);
+    const auto longNegative = runFundingCase(research::SharedPortfolioSide::Long, -0.001);
+    const auto shortNegative = runFundingCase(research::SharedPortfolioSide::Short, -0.001);
+    if (!longPositive.valid || !shortPositive.valid ||
+        !longNegative.valid || !shortNegative.valid ||
+        !near(longPositive.totalFunding, -2.0) ||
+        !near(shortPositive.totalFunding, 2.0) ||
+        !near(longNegative.totalFunding, 2.0) ||
+        !near(shortNegative.totalFunding, -2.0)) return 12;
+
+    // Multiple ordered settlements must each be charged exactly once.
+    const auto multipleFunding = research::SharedTrendGridPortfolioExecution{}.run(
+        bars(),
+        {{60, 1, research::SharedPortfolioSleeve::Trend,
+          research::SharedPortfolioSide::Long,
+          research::SharedPortfolioOrderKind::MarketAtOpen,
+          20.0, 0.0, 97.0, 110.0, false}},
+        {{0, market::Regime::Uptrend}, {1, market::Regime::Uptrend}},
+        {{60001, 100.0, 0.001}, {120001, 100.0, -0.002}}, cfg);
+    if (!multipleFunding.valid || multipleFunding.trades.size() != 1 ||
+        !near(multipleFunding.totalFunding, 2.0) ||
+        !near(multipleFunding.trades.front().funding, 2.0)) return 13;
+
+    const auto duplicateFunding = research::SharedTrendGridPortfolioExecution{}.run(
+        bars(), {}, {}, {{60001, 100.0, 0.001}, {60001, 100.0, 0.001}}, cfg);
+    const auto unorderedFunding = research::SharedTrendGridPortfolioExecution{}.run(
+        bars(), {}, {}, {{120001, 100.0, 0.001}, {60001, 100.0, 0.001}}, cfg);
+    if (duplicateFunding.valid || unorderedFunding.valid) return 14;
+
     const auto intraMinuteFunding = research::SharedTrendGridPortfolioExecution{}.run(
         bars(), {}, {}, {{30000, 100.0, 0.0001}}, cfg);
     if (!intraMinuteFunding.valid) return 6;

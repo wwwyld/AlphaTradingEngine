@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <climits>
+#include <cmath>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -18,6 +19,17 @@
 #include <vector>
 
 namespace {
+
+bool parseDoubleArg(const std::string& text, double& value) {
+    try {
+        std::size_t used = 0;
+        const auto parsed = std::stod(text, &used);
+        if (used != text.size() || !std::isfinite(parsed) || parsed < 0.0 || parsed > 1000.0)
+            return false;
+        value = parsed;
+        return true;
+    } catch (...) { return false; }
+}
 
 bool parseInt64Arg(const std::string& text, std::int64_t& value) {
     try {
@@ -96,7 +108,7 @@ int runHistoricalBacktest(std::int64_t startTimeMs, std::int64_t requestedEndTim
     for (const auto* item : {&m15, &h1, &h4}) {
         if (!item->valid) {
             std::cerr << "[FAIL] historical " << item->series.interval
-                      << " data: " << item->error << "\\n";
+                      << " data: " << item->error << "\n";
             return 3;
         }
     }
@@ -108,7 +120,7 @@ int runHistoricalBacktest(std::int64_t startTimeMs, std::int64_t requestedEndTim
         h4.series.candles.size() < minimumContextBars) {
         std::cerr << "[FAIL] insufficient higher-timeframe warm-up; need at least "
                   << minimumContextBars << " closed candles on both 1h and 4h. "
-                  << "Extend --start-ms further into the past.\\n";
+                  << "Extend --start-ms further into the past.\n";
         return 4;
     }
 
@@ -196,6 +208,7 @@ int main(int argc, char** argv)
     bool sharedTournamentOnly = false;
     std::int64_t startTimeMs = -1;
     std::int64_t endTimeMs = 0;
+    double slippageBps = 2.0;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
@@ -213,6 +226,11 @@ int main(int argc, char** argv)
         } else if (arg.rfind("--end-ms=", 0) == 0) {
             if (!parseInt64Arg(arg.substr(9), endTimeMs)) {
                 std::cerr << "invalid --end-ms value\n";
+                return 2;
+            }
+        } else if (arg.rfind("--slippage-bps=", 0) == 0) {
+            if (!parseDoubleArg(arg.substr(15), slippageBps)) {
+                std::cerr << "invalid --slippage-bps value (expected 0..1000)\n";
                 return 2;
             }
         } else if (arg.rfind("--cache-dir=", 0) == 0) {
@@ -244,7 +262,7 @@ int main(int argc, char** argv)
             return 2;
         }
         return research::OfflineBtcusdtBacktestRunner::run(
-            startTimeMs, endTimeMs, cacheDirectory, sharedTournamentOnly);
+            startTimeMs, endTimeMs, cacheDirectory, sharedTournamentOnly, slippageBps);
     }
 
     if (diagnose) {

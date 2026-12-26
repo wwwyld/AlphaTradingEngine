@@ -508,7 +508,8 @@ class OfflineBtcusdtBacktestRunner {
 
 public:
     static int run(std::int64_t startMs, std::int64_t requestedEndMs,
-                   const std::string& directory, bool sharedTournamentOnly = false) {
+                   const std::string& directory, bool sharedTournamentOnly = false,
+                   double slippageBps = 2.0) {
         const auto path = [&](const char* name) {
             return (std::filesystem::path(directory) / name).string();
         };
@@ -554,7 +555,7 @@ public:
         }
         std::vector<FundingEvent> allFunding;
         std::int64_t maxOffsetMs = 0;
-        std::size_t fundingEventsAlignedToMinuteOpen = 0;
+        std::size_t subMinuteFundingSettlementCount = 0;
         while (std::getline(input, line)) {
             if (!line.empty() && line.back() == '\r') line.pop_back();
             if (line.empty()) continue;
@@ -574,17 +575,19 @@ public:
                 const auto rate = std::stod(fields[3]);
                 const auto offset = std::stoll(fields[4]);
                 const auto minuteOpenTs = ts - (ts % 60000);
-                // Funding timestamps can occur a few milliseconds after the
-                // 1m candle open. The simulator is minute-granular, so map the
-                // settlement into its containing minute. The normalized archive
-                // must prove that its mark-price source is that exact 1m open.
+                // Keep the true settlement timestamp. The execution simulator
+                // applies sub-minute settlements at the next executable 1m
+                // open; this deterministic convention lets open-time entries
+                // participate and open-time exits avoid a later (+1ms) charge.
+                // The mark remains the validated 1m-open proxy, not an exact
+                // settlement-time mark.
                 if (ts <= 0 || sourceTs <= 0 || ts < sourceTs ||
                     ts - sourceTs != offset || offset < 0 || offset > 120000 ||
                     sourceTs != minuteOpenTs || ts - minuteOpenTs >= 60000 ||
                     !std::isfinite(mark) || mark <= 0 || !std::isfinite(rate)) return 4;
                 maxOffsetMs = std::max<std::int64_t>(maxOffsetMs, static_cast<std::int64_t>(offset));
                 if (ts != minuteOpenTs) ++fundingEventsAlignedToMinuteOpen;
-                allFunding.push_back({minuteOpenTs, mark, rate});
+                allFunding.push_back({ts, mark, rate});
             } catch (...) { return 4; }
         }
         if (allFunding.empty() || !std::is_sorted(allFunding.begin(), allFunding.end(),
@@ -595,9 +598,9 @@ public:
             return 4;
         }
 
-        std::cout << "funding_events_aligned_to_1m_open="
+        std::cout << "funding_events_with_subminute_timestamp="
                   << fundingEventsAlignedToMinuteOpen
-                  << " (settlement timestamps mapped to containing 1m candle)\\n";
+                  << " (settlement timestamps mapped to containing 1m candle)\n";
 
         std::ifstream sentimentInput(path("daily_sentiment_factors.csv"));
         if (!sentimentInput || !std::getline(sentimentInput, line)) {
@@ -693,6 +696,10 @@ public:
 
 
         if (sharedTournamentOnly) {
+            if (!std::isfinite(slippageBps) || slippageBps < 0.0 || slippageBps > 1000.0) {
+                std::cerr << "[FAIL] invalid execution slippage bps\n";
+                return 2;
+            }
             SharedRegimeGridTournamentConfig tournamentConfig;
             tournamentConfig.trainBars = 6U * 30U * 96U;
             tournamentConfig.testBars = 30U * 96U;
@@ -701,7 +708,8 @@ public:
             tournamentConfig.base.execution.maxRiskFraction = 0.01;
             tournamentConfig.base.execution.maxGrossLeverage = 1.0;
             tournamentConfig.base.execution.takerFeeRate = 0.0005;
-            tournamentConfig.base.execution.slippageBps = 2.0;
+            tournamentConfig.base.execution.slippageBps = slippageBps;
+            std::cout << "execution_slippage_bps: " << slippageBps << "\n";
             tournamentConfig.base.strategy.sentimentSeries = sentimentSeries;
 
             const auto tournament = SharedRegimeGridTournamentBacktest{}.run(
@@ -1461,7 +1469,7 @@ public:
         if (!writeCalendarBreakdown(
                 (std::filesystem::path("reports") / "group11_calendar_breakdown.csv").string(),
                 greedDowntrendPullback.portfolio, m15)) {
-            std::cerr << "[FAIL] unable to write Group-11 calendar breakdown\\n";
+            std::cerr << "[FAIL] unable to write Group-11 calendar breakdown\n";
             return 15;
         }
 
@@ -1471,7 +1479,7 @@ public:
             !writeWalkForwardLedger(
                 (std::filesystem::path("reports") / "group11_walk_forward_folds.csv").string(),
                 "group11", greedDowntrendPullbackWalkForward, m15)) {
-            std::cerr << "[FAIL] unable to write walk-forward fold ledgers\\n";
+            std::cerr << "[FAIL] unable to write walk-forward fold ledgers\n";
             return 16;
         }
         
@@ -1481,7 +1489,7 @@ public:
             !writeDynamicGridWalkForwardLedger(
                 (std::filesystem::path("reports") / "group11_dynamic_grid_walk_forward.csv").string(),
                 "group11_dynamic_grid_only", group11DynamicGrid, m1, m15)) {
-            std::cerr << "[FAIL] unable to write dynamic-grid OOS ledgers\\n";
+            std::cerr << "[FAIL] unable to write dynamic-grid OOS ledgers\n";
             return 60;
         }
 
@@ -1497,7 +1505,7 @@ public:
             !writeWalkForwardLedger(
                 (std::filesystem::path("reports") / "group11_delay2h_walk_forward_folds.csv").string(),
                 "group11_delay2h", group11Delay2h, m15)) {
-            std::cerr << "[FAIL] unable to write transition-delay OOS fold ledgers\\n";
+            std::cerr << "[FAIL] unable to write transition-delay OOS fold ledgers\n";
             return 44;
         }
 
@@ -1549,7 +1557,7 @@ public:
             !writeWalkForwardTradeLedger(
                 (std::filesystem::path("reports") / "group11_range_enabled_walk_forward_trades.csv").string(),
                 "group11_range_enabled", group11RangeEnabled, m15)) {
-            std::cerr << "[FAIL] unable to write targeted downtrend-to-range ledgers\\n";
+            std::cerr << "[FAIL] unable to write targeted downtrend-to-range ledgers\n";
             return 50;
         }
 
@@ -1575,7 +1583,7 @@ public:
             !writeWalkForwardTransitionLedger(
                 (std::filesystem::path("reports") / "group11_walk_forward_transitions.csv").string(),
                 "group11", greedDowntrendPullbackWalkForward)) {
-            std::cerr << "[FAIL] unable to write OOS transition ledgers\\n";
+            std::cerr << "[FAIL] unable to write OOS transition ledgers\n";
             return 18;
         }
 
@@ -1585,7 +1593,7 @@ public:
             !writeWalkForwardTradeLedger(
                 (std::filesystem::path("reports") / "group11_walk_forward_trades.csv").string(),
                 "group11", greedDowntrendPullbackWalkForward, m15)) {
-            std::cerr << "[FAIL] unable to write OOS trade ledgers\\n";
+            std::cerr << "[FAIL] unable to write OOS trade ledgers\n";
             return 17;
         }
         if (!writeWalkForwardTradeLedger(
@@ -1600,7 +1608,7 @@ public:
             !writeWalkForwardTradeLedger(
                 (std::filesystem::path("reports") / "group11_delay2h_walk_forward_trades.csv").string(),
                 "group11_delay2h", group11Delay2h, m15)) {
-            std::cerr << "[FAIL] unable to write delayed-exit OOS trade ledgers\\n";
+            std::cerr << "[FAIL] unable to write delayed-exit OOS trade ledgers\n";
             return 45;
         }
 
