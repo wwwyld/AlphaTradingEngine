@@ -707,6 +707,7 @@ public:
             tournamentConfig.base.execution.maxGrossLeverage = 1.0;
             tournamentConfig.base.execution.takerFeeRate = 0.0005;
             tournamentConfig.base.execution.slippageBps = slippageBps;
+            std::cout << "execution_slippage_bps: " << slippageBps << "\\n";
             tournamentConfig.base.strategy.sentimentSeries = sentimentSeries;
 
             const auto tournament = SharedRegimeGridTournamentBacktest{}.run(
