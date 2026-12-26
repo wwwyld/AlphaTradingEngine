@@ -598,7 +598,7 @@ public:
 
         std::cout << "funding_events_aligned_to_1m_open="
                   << fundingEventsAlignedToMinuteOpen
-                  << " (settlement timestamps mapped to containing 1m candle)\\n";
+                  << " (settlement timestamps mapped to containing 1m candle)\n";
 
         std::ifstream sentimentInput(path("daily_sentiment_factors.csv"));
         if (!sentimentInput || !std::getline(sentimentInput, line)) {
@@ -695,7 +695,7 @@ public:
 
         if (sharedTournamentOnly) {
             if (!std::isfinite(slippageBps) || slippageBps < 0.0 || slippageBps > 1000.0) {
-                std::cerr << "[FAIL] invalid execution slippage bps\\n";
+                std::cerr << "[FAIL] invalid execution slippage bps\n";
                 return 2;
             }
             SharedRegimeGridTournamentConfig tournamentConfig;
@@ -707,7 +707,7 @@ public:
             tournamentConfig.base.execution.maxGrossLeverage = 1.0;
             tournamentConfig.base.execution.takerFeeRate = 0.0005;
             tournamentConfig.base.execution.slippageBps = slippageBps;
-            std::cout << "execution_slippage_bps: " << slippageBps << "\\n";
+            std::cout << "execution_slippage_bps: " << slippageBps << "\n";
             tournamentConfig.base.strategy.sentimentSeries = sentimentSeries;
 
             const auto tournament = SharedRegimeGridTournamentBacktest{}.run(
@@ -1467,7 +1467,7 @@ public:
         if (!writeCalendarBreakdown(
                 (std::filesystem::path("reports") / "group11_calendar_breakdown.csv").string(),
                 greedDowntrendPullback.portfolio, m15)) {
-            std::cerr << "[FAIL] unable to write Group-11 calendar breakdown\\n";
+            std::cerr << "[FAIL] unable to write Group-11 calendar breakdown\n";
             return 15;
         }
 
@@ -1477,7 +1477,7 @@ public:
             !writeWalkForwardLedger(
                 (std::filesystem::path("reports") / "group11_walk_forward_folds.csv").string(),
                 "group11", greedDowntrendPullbackWalkForward, m15)) {
-            std::cerr << "[FAIL] unable to write walk-forward fold ledgers\\n";
+            std::cerr << "[FAIL] unable to write walk-forward fold ledgers\n";
             return 16;
         }
         
@@ -1487,7 +1487,7 @@ public:
             !writeDynamicGridWalkForwardLedger(
                 (std::filesystem::path("reports") / "group11_dynamic_grid_walk_forward.csv").string(),
                 "group11_dynamic_grid_only", group11DynamicGrid, m1, m15)) {
-            std::cerr << "[FAIL] unable to write dynamic-grid OOS ledgers\\n";
+            std::cerr << "[FAIL] unable to write dynamic-grid OOS ledgers\n";
             return 60;
         }
 
@@ -1503,7 +1503,7 @@ public:
             !writeWalkForwardLedger(
                 (std::filesystem::path("reports") / "group11_delay2h_walk_forward_folds.csv").string(),
                 "group11_delay2h", group11Delay2h, m15)) {
-            std::cerr << "[FAIL] unable to write transition-delay OOS fold ledgers\\n";
+            std::cerr << "[FAIL] unable to write transition-delay OOS fold ledgers\n";
             return 44;
         }
 
@@ -1555,7 +1555,7 @@ public:
             !writeWalkForwardTradeLedger(
                 (std::filesystem::path("reports") / "group11_range_enabled_walk_forward_trades.csv").string(),
                 "group11_range_enabled", group11RangeEnabled, m15)) {
-            std::cerr << "[FAIL] unable to write targeted downtrend-to-range ledgers\\n";
+            std::cerr << "[FAIL] unable to write targeted downtrend-to-range ledgers\n";
             return 50;
         }
 
@@ -1581,7 +1581,7 @@ public:
             !writeWalkForwardTransitionLedger(
                 (std::filesystem::path("reports") / "group11_walk_forward_transitions.csv").string(),
                 "group11", greedDowntrendPullbackWalkForward)) {
-            std::cerr << "[FAIL] unable to write OOS transition ledgers\\n";
+            std::cerr << "[FAIL] unable to write OOS transition ledgers\n";
             return 18;
         }
 
@@ -1591,7 +1591,7 @@ public:
             !writeWalkForwardTradeLedger(
                 (std::filesystem::path("reports") / "group11_walk_forward_trades.csv").string(),
                 "group11", greedDowntrendPullbackWalkForward, m15)) {
-            std::cerr << "[FAIL] unable to write OOS trade ledgers\\n";
+            std::cerr << "[FAIL] unable to write OOS trade ledgers\n";
             return 17;
         }
         if (!writeWalkForwardTradeLedger(
@@ -1606,7 +1606,7 @@ public:
             !writeWalkForwardTradeLedger(
                 (std::filesystem::path("reports") / "group11_delay2h_walk_forward_trades.csv").string(),
                 "group11_delay2h", group11Delay2h, m15)) {
-            std::cerr << "[FAIL] unable to write delayed-exit OOS trade ledgers\\n";
+            std::cerr << "[FAIL] unable to write delayed-exit OOS trade ledgers\n";
             return 45;
         }
 
