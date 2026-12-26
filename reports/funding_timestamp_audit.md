@@ -59,10 +59,10 @@ The existing execution test only checks that an intra-minute funding point is ac
 
 ## Safe implementation sequence
 
-1. Preserve both `settlementTimestampMs` and `markPriceSourceTimeMs` in the funding event model. Do not floor the settlement timestamp in the loader.
+1. Preserve the original `settlementTimestampMs` in the funding event model. The loader now retains the exact settlement timestamp rather than flooring it to the minute open; the mark source remains separately validated as the containing 1m open.
 2. Define the timestamp semantics of fills. If the simulator only knows a fill at a 1m bar open, represent it explicitly as a bar-open event; do not invent sub-minute fill times.
 3. Process funding against a chronological event timeline. For a settlement at open + 1ms, a position entered at the open is eligible and a position exited at the open is not. For a fill whose true intra-minute time is unknown, keep a documented deterministic approximation rather than claiming exact ordering.
-4. Add the test matrix above before moving or restructuring the funding loop.
+4. The execution tests now cover two critical `bar.open + 1ms` cases: an open-time exit is not charged, and an open-time entry is charged once. The complete sign matrix (long/short × positive/negative rate), multiple settlements, duplicate events, and malformed ordering still need explicit tests.
 5. Separately decide whether the valuation mark remains the 1m open proxy or whether a settlement-time mark series can be sourced and validated. Report the chosen source and lag.
 6. Re-run the frozen G26/G28 baseline and compare ledger parity. Any intentional funding-model change must be reported as a new model version; do not overwrite the historical baseline.
 
@@ -78,4 +78,4 @@ The existing execution test only checks that an intra-minute funding point is ac
 
 ## Current status
 
-**Finding confirmed; implementation not changed.** This audit documents the defect boundary and the tests required before a safe fix. It is not evidence that the funding model has been corrected.
+**Partial implementation committed; full validation pending.** The loader now preserves original settlement timestamps, and deterministic boundary tests cover open-time entry/exit versus a settlement at `bar.open + 1ms`. The execution loop applies sub-minute settlements at the next executable 1m open. This is a declared minute-resolution convention, not exact intraminute replay. The funding mark is still the 1m-open proxy. CI has not yet validated these changes.
