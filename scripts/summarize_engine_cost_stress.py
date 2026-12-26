@@ -30,7 +30,7 @@ def parse(path: Path, prefix: str):
     result = {}
     for field, suffix in FIELDS.items():
         match = re.search(
-            rf"^{re.escape(prefix)}_{re.escape(suffix)}:\\s*([-+0-9.eE]+)\\s*$",
+            rf"^{re.escape(prefix)}_{re.escape(suffix)}:\s*([-+0-9.eE]+)\s*$",
             text, re.MULTILINE,
         )
         if not match:
@@ -72,7 +72,7 @@ def main():
         "- These scenarios isolate slippage. Fee-rate and funding-model stresses remain separate experiments.",
         "",
     ]
-    (ROOT / "full_engine_cost_stress_G26_G28.md").write_text("\\n".join(lines), encoding="utf-8")
+    (ROOT / "full_engine_cost_stress_G26_G28.md").write_text("\n".join(lines), encoding="utf-8")
 
 if __name__ == "__main__":
     main()
