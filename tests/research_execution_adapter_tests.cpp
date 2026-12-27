@@ -14,6 +14,26 @@ int main() {
     research::ResearchExecutionAdapter adapter(ledger);
     if (!adapter.valid()) return 1;
 
+    // Adapter fee/slippage assumptions must match the ledger risk model.
+    research::ResearchLedgerConfig ledgerConfig;
+    research::ResearchAccountLedger mismatchedLedger(10000.0, ledgerConfig);
+    research::ResearchExecutionAdapterConfig mismatchedCosts;
+    mismatchedCosts.takerFeeRate = 0.001;
+    research::ResearchExecutionAdapter mismatchedAdapter(mismatchedLedger, mismatchedCosts);
+    if (mismatchedAdapter.valid()) return 12;
+
+    // Fees must be reserved before admitting an order at the 1x notional boundary.
+    research::ResearchAccountLedger boundaryLedger(10000.0);
+    research::ResearchExecutionAdapter boundaryAdapter(boundaryLedger);
+    research::ResearchExecutionRequest boundary;
+    boundary.requestId = "adapter-one-x-boundary";
+    boundary.signedQuantity = 10000.0 / 60012.0;
+    boundary.expectedPrice = 60000.0;
+    boundary.stopPrice = 59900.0;
+    boundary.timestampMs = 900;
+    if (boundaryAdapter.execute(boundary).status !=
+        research::ResearchExecutionStatus::RiskRejected) return 13;
+
     // A long entry must be risk-approved and apply fee/slippage exactly once.
     research::ResearchExecutionRequest entry;
     entry.requestId = "adapter-long-entry";
