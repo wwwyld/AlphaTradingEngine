@@ -115,3 +115,4 @@ Each dated log should include:
 - `README.md`: project constraints, status definitions, review checklist, and AI handoff.
 - `2026-12-28-source-review.md`: initial consolidated source-review record for Turtle/Donchian and TSMOM.
 - `2026-12-28-grid-and-stat-arb-review.md`: source-level review of fixed/dynamic/adaptive grids and crypto-futures cointegration pairs.
+- `2026-12-28-grid-ledger-deep-review.md`: deeper review of DGT call/settlement defects, fixed-grid accounting, liquidation equity, and the proposed perpetual grid ledger contract.
