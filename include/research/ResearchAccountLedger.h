@@ -10,13 +10,18 @@
 namespace research {
 
 enum class LedgerResult { Applied, Duplicate, InvalidInput, UnsupportedSymbol };
+enum class RiskMode { Active, ReduceOnly, Paused, Liquidating, Halted };
+enum class RiskCheckResult {
+    Approved, InvalidInput, ExposureLimit, StopRiskLimit,
+    ReduceOnlyViolation, TradingPaused
+};
 
 struct ResearchLedgerConfig {
     std::string symbol = "BTCUSDT";
     double maxLeverage = 1.0;
     double maintenanceMarginRate = 0.005;
     double closeTakerFeeRate = 0.0005;
-    double closeSlippageBps = 2.0;
+    double closeSlippageBps = 2.0;\n    double maxRiskFraction = 0.01;
 };
 
 struct ResearchFill {
@@ -71,6 +76,81 @@ public:
     }
 
     bool valid() const { return valid_; }
+
+    RiskMode riskMode() const { return riskMode_; }
+
+    void setRiskMode(RiskMode mode) { riskMode_ = mode; }
+
+    // Pre-trade check only. Actual fills must always be recorded, even if
+    // execution causes the account to breach a configured limit.
+    RiskCheckResult checkOrderRisk(double signedOrderQty,
+                                   double expectedPrice,
+                                   double stopPrice,
+                                   bool reduceOnly = false) const
+    {
+        if (!valid_ || !std::isfinite(signedOrderQty) ||
+            !std::isfinite(expectedPrice) || !std::isfinite(stopPrice) ||
+            signedOrderQty == 0.0 || expectedPrice <= 0.0 || stopPrice <= 0.0)
+            return RiskCheckResult::InvalidInput;
+
+        if (riskMode_ == RiskMode::Paused || riskMode_ == RiskMode::Halted)
+            return RiskCheckResult::TradingPaused;
+
+        const double oldQty = state_.signedPositionQty;
+        const double projectedQty = oldQty + signedOrderQty;
+        const bool strictlyReduces =
+            std::abs(projectedQty) < std::abs(oldQty) &&
+            (projectedQty == 0.0 || oldQty * projectedQty > 0.0);
+
+        if (reduceOnly || riskMode_ == RiskMode::ReduceOnly ||
+            riskMode_ == RiskMode::Liquidating) {
+            return strictlyReduces ? RiskCheckResult::Approved
+                                   : RiskCheckResult::ReduceOnlyViolation;
+        }
+
+        if (riskMode_ != RiskMode::Active)
+            return RiskCheckResult::TradingPaused;
+
+        if (!std::isfinite(projectedQty) || state_.equity <= 0.0)
+            return RiskCheckResult::InvalidInput;
+
+        const double projectedNotional = std::abs(projectedQty * expectedPrice);
+        if (projectedNotional > state_.equity * config_.maxLeverage + 1e-9)
+            return RiskCheckResult::ExposureLimit;
+
+        if (projectedQty == 0.0) return RiskCheckResult::Approved;
+
+        double projectedEntry = expectedPrice;
+        if (oldQty != 0.0 && oldQty * signedOrderQty > 0.0) {
+            projectedEntry =
+                (std::abs(oldQty) * state_.averageEntryPrice +
+                 std::abs(signedOrderQty) * expectedPrice) /
+                std::abs(projectedQty);
+        } else if (oldQty * projectedQty > 0.0 &&
+                   std::abs(projectedQty) < std::abs(oldQty)) {
+            projectedEntry = state_.averageEntryPrice;
+        }
+
+        const bool isLong = projectedQty > 0.0;
+        if ((isLong && stopPrice >= projectedEntry) ||
+            (!isLong && stopPrice <= projectedEntry))
+            return RiskCheckResult::InvalidInput;
+
+        const double stopNotional = std::abs(projectedQty * stopPrice);
+        const double entryNotional = std::abs(projectedQty * projectedEntry);
+        const double priceLoss = std::abs(projectedQty) *
+                                 std::abs(projectedEntry - stopPrice);
+        const double fees = (entryNotional + stopNotional) *
+                            config_.closeTakerFeeRate;
+        const double slippage =
+            (entryNotional + stopNotional) *
+            config_.closeSlippageBps / 10000.0;
+        const double estimatedRisk = priceLoss + fees + slippage;
+        const double riskBudget = state_.equity * config_.maxRiskFraction;
+
+        return estimatedRisk <= riskBudget + 1e-9
+            ? RiskCheckResult::Approved : RiskCheckResult::StopRiskLimit;
+    }
 
     LedgerResult applyFill(const ResearchFill& fill)
     {
@@ -203,7 +283,7 @@ private:
     std::unordered_set<std::string> appliedFillIds_;
     std::unordered_set<std::string> appliedFundingIds_;
     std::unordered_set<std::int64_t> appliedFundingTimestamps_;
-    bool valid_ = false;
+    bool valid_ = false;\n    RiskMode riskMode_ = RiskMode::Active;
 };
 
 } // namespace research
