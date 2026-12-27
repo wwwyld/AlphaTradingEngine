@@ -160,6 +160,31 @@ int testRiskModes() {
     return 0;
 }
 
+
+int testAutomaticMarginRiskEscalation() {
+    research::ResearchAccountLedger ledger(10000.0);
+    if (ledger.applyFill(makeFill("MARGIN-SHORT", false, 0.10, 60000.0, 0.30)) !=
+        research::LedgerResult::Applied) return 1;
+    if (ledger.riskMode() != research::RiskMode::Active) return 2;
+
+    // Adverse move makes initial margin exceed equity: only reduce-only orders remain.
+    if (!ledger.markToMarket(100000.0)) return 3;
+    if (ledger.riskMode() != research::RiskMode::ReduceOnly) return 4;
+    if (ledger.checkOrderRisk(0.01, 100000.0, 110000.0) !=
+        research::RiskCheckResult::ReduceOnlyViolation) return 5;
+    if (ledger.checkOrderRisk(0.05, 100000.0, 110000.0) !=
+        research::RiskCheckResult::Approved) return 6;
+
+    // A further adverse move breaches maintenance margin and escalates to liquidation.
+    if (!ledger.markToMarket(160000.0)) return 7;
+    if (ledger.riskMode() != research::RiskMode::Liquidating) return 8;
+    if (ledger.checkOrderRisk(0.10, 160000.0, 170000.0) !=
+        research::RiskCheckResult::ReduceOnlyViolation) return 9;
+    if (ledger.checkOrderRisk(0.05, 160000.0, 170000.0) !=
+        research::RiskCheckResult::Approved) return 10;
+    return 0;
+}
+
 int testValidationAndSymbolScope() {
     research::ResearchAccountLedger ledger(10000.0);
     if (ledger.applyFill(makeFill("", true, 0.01, 60000.0, 0.0)) != research::LedgerResult::InvalidInput) return 1;
@@ -184,6 +209,7 @@ int main() {
         {"liquidation equity", testLiquidationEquity},
         {"exposure and stop risk limits", testExposureAndStopRiskLimits},
         {"risk modes", testRiskModes},
+        {"automatic margin risk escalation", testAutomaticMarginRiskEscalation},
         {"validation and symbol scope", testValidationAndSymbolScope}
     };
     for (const auto& test : tests) {
