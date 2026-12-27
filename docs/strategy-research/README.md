@@ -46,8 +46,8 @@ A GitHub README, author's equity curve, notebook, or chat summary is not proof o
 | Volatility expansion | ATR expansion + breakout | Candidate/source notes | Check volume filters and intrabar execution |
 | Bollinger | Bandwidth expansion | Candidate/source notes | Distinguish volatility expansion from mean reversion |
 | Mean reversion | Bollinger + RSI | Candidate/source notes | Trend-regime losses are a key risk |
-| Grid | Fixed / ATR-adaptive | Not yet source-reviewed in this ledger | Inventory risk and trend stop conditions are mandatory |
-| Statistical arbitrage | Z-score / cointegration | Not yet source-reviewed in this ledger | Pair selection, stationarity, and hedge ratio stability |
+| Grid | Fixed arithmetic grid | Source reviewed (external backtester) | Spot implementation; inventory and OHLC execution assumptions need adaptation |\n| Grid | Dynamic boundary-reset grid | Source reviewed (external implementation) | Spot-only accounting; reset/settlement ledger needs independent reconciliation |\n| Grid | ATR-adaptive trend-gated grid | Source reviewed (external implementation) | Same-close fill timing must be corrected before evaluation |
+| Statistical arbitrage | Z-score / cointegration pairs | Source reviewed (external crypto-futures framework) | Requires two instruments; funding/liquidation incomplete; defer under BTC-only data contract |
 
 This table is deliberately conservative. It does not claim that all candidates have been fetched, independently reproduced, ported, or backtested.
 
