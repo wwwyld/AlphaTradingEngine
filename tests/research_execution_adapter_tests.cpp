@@ -37,7 +37,14 @@ int main() {
         research::ResearchExecutionStatus::RiskRejected) return 13;
 
     // A fresh mark at the event timestamp is mandatory before execution.
-    if (adapter.execute({}).status != research::ResearchExecutionStatus::InvalidRequest) return 14;
+    research::ResearchExecutionRequest withoutMark;
+    withoutMark.requestId = "adapter-without-mark";
+    withoutMark.signedQuantity = 0.01;
+    withoutMark.expectedPrice = 60000.0;
+    withoutMark.stopPrice = 59000.0;
+    withoutMark.timestampMs = 1000;
+    if (adapter.execute(withoutMark).status !=
+        research::ResearchExecutionStatus::InvalidRequest) return 14;
     if (adapter.markToMarket(60000.0, 1000) !=
         research::ResearchEventResult::Applied) return 15;
 
