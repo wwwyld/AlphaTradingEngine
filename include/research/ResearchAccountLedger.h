@@ -241,6 +241,45 @@ public:
         return LedgerResult::Applied;
     }
 
+    // Simulate an exchange-side liquidation fill. This is a research
+    // accounting primitive, not a live exchange liquidation instruction.
+    LedgerResult executeLiquidation(const std::string& eventId,
+                                    std::int64_t timestamp)
+    {
+        if (!valid_ || eventId.empty() || timestamp <= 0 ||
+            riskMode_ != RiskMode::Liquidating ||
+            state_.signedPositionQty == 0.0 || state_.markPrice <= 0.0)
+            return LedgerResult::InvalidInput;
+        if (appliedLiquidationIds_.count(eventId) != 0)
+            return LedgerResult::Duplicate;
+
+        const double qty = state_.signedPositionQty;
+        const double adverseFraction = config_.closeSlippageBps / 10000.0;
+        const double fillPrice = qty > 0.0
+            ? state_.markPrice * (1.0 - adverseFraction)
+            : state_.markPrice * (1.0 + adverseFraction);
+        const double fee = std::abs(qty * fillPrice) *
+                           config_.closeTakerFeeRate;
+        if (!std::isfinite(fillPrice) || fillPrice <= 0.0 ||
+            !std::isfinite(fee) || fee < 0.0)
+            return LedgerResult::InvalidInput;
+
+        ResearchFill liquidationFill;
+        liquidationFill.fillId = "LIQ-FILL:" + eventId;
+        liquidationFill.orderId = "LIQ-ORDER:" + eventId;
+        liquidationFill.symbol = config_.symbol;
+        liquidationFill.timestamp = timestamp;
+        liquidationFill.quantity = std::abs(qty);
+        liquidationFill.price = fillPrice;
+        liquidationFill.feeAmount = fee;
+        liquidationFill.isBuy = qty < 0.0; // Buy to close shorts; sell to close longs.
+
+        const LedgerResult result = applyFill(liquidationFill);
+        if (result == LedgerResult::Applied)
+            appliedLiquidationIds_.insert(eventId);
+        return result;
+    }
+
     bool markToMarket(double markPrice)
     {
         if (!valid_ || !std::isfinite(markPrice) || markPrice <= 0.0) return false;
@@ -310,6 +349,7 @@ private:
     std::unordered_set<std::string> appliedFillIds_;
     std::unordered_set<std::string> appliedFundingIds_;
     std::unordered_set<std::int64_t> appliedFundingTimestamps_;
+    std::unordered_set<std::string> appliedLiquidationIds_;
     bool valid_ = false;
     RiskMode riskMode_ = RiskMode::Active;
 };
