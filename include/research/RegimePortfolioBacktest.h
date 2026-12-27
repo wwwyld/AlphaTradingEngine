@@ -78,8 +78,8 @@ public:
             downtrendSignals.size() != n || rangeSignals.size() != n ||
             !std::isfinite(config.initialEquity) || config.initialEquity <= 0.0 ||
             !std::isfinite(config.riskFraction) || config.riskFraction <= 0.0 ||
-            config.riskFraction > 1.0 || !std::isfinite(config.maxLeverage) ||
-            config.maxLeverage <= 0.0 || !std::isfinite(config.takerFeeRate) ||
+            config.riskFraction > 0.01 || !std::isfinite(config.maxLeverage) ||
+            config.maxLeverage <= 0.0 || config.maxLeverage > 1.0 || !std::isfinite(config.takerFeeRate) ||
             config.takerFeeRate < 0.0 || config.takerFeeRate > 0.1 ||
             !std::isfinite(config.slippageBps) || config.slippageBps < 0.0 ||
             config.slippageBps >= 10000.0) return out;
