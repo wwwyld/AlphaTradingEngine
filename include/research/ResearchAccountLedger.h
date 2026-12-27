@@ -298,12 +298,16 @@ public:
             std::abs(state_.signedPositionQty) * adverseMove;
         const double candidateLiquidationEquity =
             candidateEquity - closeFee - slippageCost;
+        const double candidateExposureRatio = candidateEquity > 0.0
+            ? state_.grossNotional / candidateEquity
+            : (state_.grossNotional > 0.0 ? INFINITY : 0.0);
         if (!std::isfinite(cashFlow) || !std::isfinite(candidateWallet) ||
             !std::isfinite(candidateFunding) || !std::isfinite(candidateEquity) ||
             !std::isfinite(candidateAvailable) || !std::isfinite(adverseMove) ||
             !std::isfinite(closePrice) || !std::isfinite(closeFee) ||
             !std::isfinite(slippageCost) ||
-            !std::isfinite(candidateLiquidationEquity))
+            !std::isfinite(candidateLiquidationEquity) ||
+            (candidateEquity > 0.0 && !std::isfinite(candidateExposureRatio)))
             return LedgerResult::InvalidInput;
 
         appliedFundingIds_.insert(event.eventId);
