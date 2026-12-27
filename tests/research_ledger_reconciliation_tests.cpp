@@ -1,5 +1,5 @@
 #include "research/RegimePortfolioBacktest.h"
-#include "research/ResearchAccountLedger.h"
+#include "research/ResearchExecutionAdapter.h"
 
 #include <cmath>
 #include <iostream>
@@ -41,32 +41,70 @@ int main() {
 
     const auto& trade = result.ledger.front();
     research::ResearchAccountLedger ledger(result.initialEquity);
-    research::ResearchFill entry;
-    entry.fillId = "reconcile-entry";
-    entry.orderId = "reconcile-order-entry";
-    entry.timestamp = bars.candles[trade.entryBar].openTimeMs;
-    entry.quantity = trade.quantity;
-    entry.price = trade.entryPrice;
-    entry.feeAmount = trade.quantity * trade.entryPrice * 0.0005;
-    entry.isBuy = true;
-    if (ledger.applyFill(entry) != research::LedgerResult::Applied) return 2;
+    research::ResearchExecutionAdapter adapter(ledger);
+    if (!adapter.valid()) return 2;
 
-    if (!ledger.markToMarket(backtestFunding.markPrice)) return 3;
+    constexpr double slip = 2.0 / 10000.0;
+    const bool isLong = trade.side == research::TradeSide::Long;
+    const double rawEntry = isLong
+        ? trade.entryPrice / (1.0 + slip)
+        : trade.entryPrice / (1.0 - slip);
+    const double rawExit = isLong
+        ? trade.exitPrice / (1.0 - slip)
+        : trade.exitPrice / (1.0 + slip);
+
+    if (adapter.markToMarket(rawEntry, bars.candles[trade.entryBar].openTimeMs) !=
+        research::ResearchEventResult::Applied) return 3;
+
+    research::ResearchExecutionRequest entry;
+    entry.requestId = "reconcile-entry";
+    entry.symbol = bars.symbol;
+    entry.signedQuantity = isLong ? trade.quantity : -trade.quantity;
+    entry.expectedPrice = rawEntry;
+    entry.stopPrice = longSignals[0].stopPrice;
+    entry.timestampMs = bars.candles[trade.entryBar].openTimeMs;
+    const auto entryResult = adapter.execute(entry);
+    if (entryResult.status != research::ResearchExecutionStatus::Filled ||
+        !closeTo(entryResult.fill.price, trade.entryPrice) ||
+        !closeTo(entryResult.fill.feeAmount,
+                 trade.quantity * trade.entryPrice * 0.0005) ||
+        !closeTo(entryResult.snapshot.signedPositionQty,
+                 isLong ? trade.quantity : -trade.quantity)) return 4;
+
+    const double expectedWalletAfterEntry =
+        result.initialEquity - trade.quantity * trade.entryPrice * 0.0005;
+    if (!closeTo(entryResult.snapshot.walletBalance, expectedWalletAfterEntry))
+        return 5;
+
+    if (adapter.markToMarket(backtestFunding.markPrice,
+                             backtestFunding.timestampMs) !=
+        research::ResearchEventResult::Applied) return 6;
     const research::LedgerFundingEvent ledgerFunding{
         "reconcile-funding", backtestFunding.timestampMs, backtestFunding.fundingRate};
-    if (ledger.applyFunding(ledgerFunding) != research::LedgerResult::Applied) return 4;
+    if (adapter.applyFunding(ledgerFunding) !=
+        research::ResearchEventResult::Applied) return 7;
+    if (!closeTo(adapter.snapshot().cumulativeFunding, trade.funding))
+        return 8;
 
-    research::ResearchFill exit;
-    exit.fillId = "reconcile-exit";
-    exit.orderId = "reconcile-order-exit";
-    exit.timestamp = bars.candles[trade.exitBar].closeTimeMs;
-    exit.quantity = trade.quantity;
-    exit.price = trade.exitPrice;
-    exit.feeAmount = trade.quantity * trade.exitPrice * 0.0005;
-    exit.isBuy = false;
-    if (ledger.applyFill(exit) != research::LedgerResult::Applied) return 5;
+    const auto exitTimestamp = bars.candles[trade.exitBar].closeTimeMs;
+    if (adapter.markToMarket(rawExit, exitTimestamp) !=
+        research::ResearchEventResult::Applied) return 9;
 
-    const auto& snapshot = ledger.snapshot();
+    research::ResearchExecutionRequest exit;
+    exit.requestId = "reconcile-exit";
+    exit.symbol = bars.symbol;
+    exit.signedQuantity = isLong ? -trade.quantity : trade.quantity;
+    exit.expectedPrice = rawExit;
+    exit.stopPrice = longSignals[0].stopPrice;
+    exit.timestampMs = exitTimestamp;
+    exit.reduceOnly = true;
+    const auto exitResult = adapter.execute(exit);
+    if (exitResult.status != research::ResearchExecutionStatus::Filled ||
+        !closeTo(exitResult.fill.price, trade.exitPrice) ||
+        !closeTo(exitResult.fill.feeAmount,
+                 trade.quantity * trade.exitPrice * 0.0005)) return 10;
+
+    const auto& snapshot = adapter.snapshot();
     if (!closeTo(snapshot.signedPositionQty, 0.0) ||
         !closeTo(snapshot.walletBalance, result.finalEquity) ||
         !closeTo(snapshot.equity, result.finalEquity) ||
@@ -74,10 +112,10 @@ int main() {
         !closeTo(snapshot.totalTradingFees, trade.fees) ||
         !closeTo(snapshot.cumulativeFunding, trade.funding) ||
         !closeTo(trade.netPnl, result.finalEquity - result.initialEquity)) {
-        std::cerr << "ledger/backtest reconciliation mismatch: "
+        std::cerr << "adapter/backtest reconciliation mismatch: "
                   << "backtest=" << result.finalEquity
                   << " ledger=" << snapshot.equity << '\n';
-        return 6;
+        return 11;
     }
 
     std::cout << "research ledger reconciliation tests passed\n";
