@@ -112,9 +112,15 @@ public:
 
         const double oldQty = state_.signedPositionQty;
         const double projectedQty = oldQty + signedOrderQty;
+        if (!std::isfinite(projectedQty))
+            return RiskCheckResult::InvalidInput;
+
+        const bool samePositionSide =
+            (oldQty > 0.0 && projectedQty > 0.0) ||
+            (oldQty < 0.0 && projectedQty < 0.0);
         const bool strictlyReduces =
             std::abs(projectedQty) < std::abs(oldQty) &&
-            (projectedQty == 0.0 || oldQty * projectedQty > 0.0);
+            (projectedQty == 0.0 || samePositionSide);
 
         if (reduceOnly || riskMode_ == RiskMode::ReduceOnly ||
             riskMode_ == RiskMode::Liquidating) {
@@ -124,26 +130,31 @@ public:
 
         if (riskMode_ != RiskMode::Active)
             return RiskCheckResult::TradingPaused;
-
-        if (!std::isfinite(projectedQty) || state_.equity <= 0.0)
+        if (state_.equity <= 0.0)
             return RiskCheckResult::InvalidInput;
 
         const double projectedNotional = std::abs(projectedQty * expectedPrice);
-        if (projectedNotional > state_.equity * config_.maxLeverage + 1e-9)
+        const double maxNotional = state_.equity * config_.maxLeverage;
+        if (!std::isfinite(projectedNotional) || !std::isfinite(maxNotional) ||
+            projectedNotional > maxNotional)
             return RiskCheckResult::ExposureLimit;
 
         if (projectedQty == 0.0) return RiskCheckResult::Approved;
 
         double projectedEntry = expectedPrice;
-        if (oldQty != 0.0 && oldQty * signedOrderQty > 0.0) {
+        if ((oldQty > 0.0 && signedOrderQty > 0.0) ||
+            (oldQty < 0.0 && signedOrderQty < 0.0)) {
+            const double projectedAbsQty = std::abs(projectedQty);
+            const double oldWeight = std::abs(oldQty) / projectedAbsQty;
+            const double orderWeight = std::abs(signedOrderQty) / projectedAbsQty;
             projectedEntry =
-                (std::abs(oldQty) * state_.averageEntryPrice +
-                 std::abs(signedOrderQty) * expectedPrice) /
-                std::abs(projectedQty);
-        } else if (oldQty * projectedQty > 0.0 &&
+                oldWeight * state_.averageEntryPrice + orderWeight * expectedPrice;
+        } else if (samePositionSide &&
                    std::abs(projectedQty) < std::abs(oldQty)) {
             projectedEntry = state_.averageEntryPrice;
         }
+        if (!std::isfinite(projectedEntry) || projectedEntry <= 0.0)
+            return RiskCheckResult::InvalidInput;
 
         const bool isLong = projectedQty > 0.0;
         if ((isLong && stopPrice >= projectedEntry) ||
@@ -154,15 +165,19 @@ public:
         const double entryNotional = std::abs(projectedQty * projectedEntry);
         const double priceLoss = std::abs(projectedQty) *
                                  std::abs(projectedEntry - stopPrice);
-        const double fees = (entryNotional + stopNotional) *
-                            config_.closeTakerFeeRate;
+        const double combinedNotional = entryNotional + stopNotional;
+        const double fees = combinedNotional * config_.closeTakerFeeRate;
         const double slippage =
-            (entryNotional + stopNotional) *
-            config_.closeSlippageBps / 10000.0;
+            combinedNotional * (config_.closeSlippageBps / 10000.0);
         const double estimatedRisk = priceLoss + fees + slippage;
         const double riskBudget = state_.equity * config_.maxRiskFraction;
+        if (!std::isfinite(stopNotional) || !std::isfinite(entryNotional) ||
+            !std::isfinite(priceLoss) || !std::isfinite(combinedNotional) ||
+            !std::isfinite(fees) || !std::isfinite(slippage) ||
+            !std::isfinite(estimatedRisk) || !std::isfinite(riskBudget))
+            return RiskCheckResult::InvalidInput;
 
-        return estimatedRisk <= riskBudget + 1e-9
+        return estimatedRisk <= riskBudget
             ? RiskCheckResult::Approved : RiskCheckResult::StopRiskLimit;
     }
 
