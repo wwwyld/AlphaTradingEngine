@@ -135,7 +135,11 @@ public:
         if (state_.equity <= 0.0)
             return RiskCheckResult::InvalidInput;
 
-        const double projectedNotional = std::abs(projectedQty * expectedPrice);
+        const double entrySlip = config_.closeSlippageBps / 10000.0;
+        const double adverseExpectedPrice = expectedPrice *
+            (signedOrderQty > 0.0 ? 1.0 + entrySlip : 1.0 - entrySlip);
+        const double projectedNotional =
+            std::abs(projectedQty * adverseExpectedPrice);
         const double estimatedEntryFee =
             projectedNotional * config_.closeTakerFeeRate;
         const double maxNotional =
