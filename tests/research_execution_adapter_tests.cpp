@@ -102,6 +102,6 @@ int main() {
     if (adapter.markToMarket(60000.0, 2500) !=
         research::ResearchEventResult::InvalidInput) return 11;
 
-    std::cout << "research execution adapter tests passed\\n";
+    std::cout << "research execution adapter tests passed\n";
     return 0;
 }
