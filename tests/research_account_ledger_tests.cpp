@@ -344,6 +344,28 @@ int testFillRejectsOverflowWithoutMutation() {
     return 0;
 }
 
+int testFundingRejectsDerivedOverflowWithoutMutation() {
+    research::ResearchAccountLedger ledger(1.7e308);
+    if (ledger.applyFill(makeFill("FUNDING-OVERFLOW-OPEN", true,
+                                  1.05, 1.7e308, 0.0, 1)) !=
+        research::LedgerResult::Applied) return 1;
+
+    const auto before = ledger.snapshot();
+    const auto result = ledger.applyFunding({"FUNDING-DERIVED-OVERFLOW", 2, 1.0});
+    if (result != research::LedgerResult::InvalidInput) return 2;
+
+    const auto& after = ledger.snapshot();
+    if (!closeTo(after.walletBalance, before.walletBalance) ||
+        !closeTo(after.cumulativeFunding, before.cumulativeFunding) ||
+        !closeTo(after.equity, before.equity) ||
+        !closeTo(after.availableBalance, before.availableBalance) ||
+        !closeTo(after.liquidationEquity, before.liquidationEquity)) return 3;
+
+    // A rejected event must not consume its ID or advance event time.
+    return ledger.applyFunding({"FUNDING-DERIVED-OVERFLOW", 1, 0.0}) ==
+        research::LedgerResult::Applied ? 0 : 4;
+}
+
 int testMarkToMarketRejectsOverflowWithoutMutation() {
     research::ResearchAccountLedger ledger(10000.0);
     if (ledger.applyFill(makeFill("OVERFLOW-OPEN", true, 1e300, 1.0, 0.0, 1)) !=
@@ -407,6 +429,7 @@ int main() {
         {"fill does not overwrite mark price", testFillDoesNotOverwriteMarkPrice},
         {"gap through maintenance and negative wallet", testGapThroughMaintenanceAndNegativeWallet},
         {"fill rejects overflow without mutation", testFillRejectsOverflowWithoutMutation},
+        {"funding rejects derived overflow without mutation", testFundingRejectsDerivedOverflowWithoutMutation},
         {"mark to market rejects overflow without mutation", testMarkToMarketRejectsOverflowWithoutMutation},
         {"ledger rejects out-of-order events", testLedgerRejectsOutOfOrderEvents},
         {"validation and symbol scope", testValidationAndSymbolScope}
