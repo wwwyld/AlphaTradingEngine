@@ -136,9 +136,13 @@ public:
             return RiskCheckResult::InvalidInput;
 
         const double projectedNotional = std::abs(projectedQty * expectedPrice);
-        const double maxNotional = state_.equity * config_.maxLeverage;
-        if (!std::isfinite(projectedNotional) || !std::isfinite(maxNotional) ||
-            projectedNotional > maxNotional)
+        const double estimatedEntryFee =
+            projectedNotional * config_.closeTakerFeeRate;
+        const double maxNotional =
+            (state_.equity - estimatedEntryFee) * config_.maxLeverage;
+        if (!std::isfinite(projectedNotional) ||
+            !std::isfinite(estimatedEntryFee) || !std::isfinite(maxNotional) ||
+            maxNotional <= 0.0 || projectedNotional > maxNotional)
             return RiskCheckResult::ExposureLimit;
 
         if (projectedQty == 0.0) return RiskCheckResult::Approved;
