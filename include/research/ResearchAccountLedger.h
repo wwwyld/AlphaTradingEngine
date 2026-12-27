@@ -252,7 +252,7 @@ public:
             !std::isfinite(candidateCloseFee) ||
             !std::isfinite(candidateSlippageCost) ||
             !std::isfinite(candidateLiquidationEquity) ||
-            !std::isfinite(candidateExposureRatio))
+            (candidateEquity > 0.0 && !std::isfinite(candidateExposureRatio)))
             return LedgerResult::InvalidInput;
 
         appliedFillIds_.insert(fill.fillId);
@@ -369,7 +369,7 @@ public:
             ? grossNotional / equity
             : (grossNotional > 0.0 ? INFINITY : 0.0);
 
-        if (!std::isfinite(grossExposureRatio) ||
+        if ((equity > 0.0 && !std::isfinite(grossExposureRatio)) ||
             !std::isfinite(grossNotional) || !std::isfinite(unrealizedPnL) ||
             !std::isfinite(equity) || !std::isfinite(initialMargin) ||
             !std::isfinite(maintenanceMargin) || !std::isfinite(availableBalance) ||
