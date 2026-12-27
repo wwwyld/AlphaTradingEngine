@@ -57,6 +57,12 @@ add_executable(account_tests
 target_include_directories(account_tests PRIVATE include)
 add_test(NAME account_tests COMMAND account_tests)
 
+add_executable(research_account_ledger_tests
+  tests/research_account_ledger_tests.cpp
+)
+target_include_directories(research_account_ledger_tests PRIVATE include)
+add_test(NAME research_account_ledger_tests COMMAND research_account_ledger_tests)
+
 add_executable(execution_tests tests/execution_tests.cpp)
 target_include_directories(execution_tests PRIVATE include)
 add_test(NAME execution_tests COMMAND execution_tests)
