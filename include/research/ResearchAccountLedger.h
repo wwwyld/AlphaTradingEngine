@@ -74,7 +74,7 @@ public:
     LedgerResult applyFill(const ResearchFill& fill)
     {
         if (!valid_ || fill.fillId.empty() || fill.orderId.empty() ||
-            fill.symbol.empty() || !std::isfinite(fill.quantity) ||
+            fill.symbol.empty() || fill.timestamp <= 0 || !std::isfinite(fill.quantity) ||
             !std::isfinite(fill.price) || !std::isfinite(fill.feeAmount) ||
             fill.quantity <= 0.0 || fill.price <= 0.0 || fill.feeAmount < 0.0)
             return LedgerResult::InvalidInput;
@@ -160,7 +160,7 @@ private:
     static bool validConfig(const ResearchLedgerConfig& c)
     {
         return !c.symbol.empty() &&
-            std::isfinite(c.maxLeverage) && c.maxLeverage >= 1.0 &&
+            std::isfinite(c.maxLeverage) && c.maxLeverage > 0.0 && c.maxLeverage <= 1.0 &&
             std::isfinite(c.maintenanceMarginRate) &&
             c.maintenanceMarginRate >= 0.0 && c.maintenanceMarginRate < 1.0 &&
             std::isfinite(c.closeTakerFeeRate) && c.closeTakerFeeRate >= 0.0 &&
