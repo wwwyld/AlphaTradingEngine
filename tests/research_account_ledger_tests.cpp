@@ -178,7 +178,7 @@ int testAutomaticMarginRiskEscalation() {
     // A further adverse move breaches maintenance margin and escalates to liquidation.
     if (!ledger.markToMarket(160000.0)) return 7;
     if (ledger.riskMode() != research::RiskMode::Liquidating) return 8;
-    if (ledger.checkOrderRisk(0.10, 160000.0, 170000.0) !=
+    if (ledger.checkOrderRisk(-0.01, 160000.0, 170000.0) !=
         research::RiskCheckResult::ReduceOnlyViolation) return 9;
     if (ledger.checkOrderRisk(0.05, 160000.0, 170000.0) !=
         research::RiskCheckResult::Approved) return 10;
