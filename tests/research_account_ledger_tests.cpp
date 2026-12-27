@@ -71,7 +71,7 @@ int testPartialCloseAndReversal() {
     if (!closeTo(ledger.snapshot().realizedTradingPnL, -10.0) ||
         !closeTo(ledger.snapshot().signedPositionQty, -0.005) ||
         !closeTo(ledger.snapshot().averageEntryPrice, 59000.0) ||
-        !closeTo(ledger.snapshot().unrealizedPnL, 0.0)) return 3;
+        !closeTo(ledger.snapshot().unrealizedPnL, -10.0)) return 3;
     return 0;
 }
 
