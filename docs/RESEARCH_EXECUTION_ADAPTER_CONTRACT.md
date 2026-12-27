@@ -1,6 +1,6 @@
 # Research Execution Adapter Contract
 
-Status: design contract; implementation is not yet authorized by this document.
+Status: contract implemented in part. The isolated adapter is implemented in `include/research/ResearchExecutionAdapter.h`; report projection and legacy backtest migration remain pending.
 Scope: offline research/backtest only. This adapter must never submit exchange orders or share state with PAPER/LIVE accounts.
 
 ## 1. Problem this solves
@@ -39,14 +39,14 @@ The adapter orchestrates; it does not own a second wallet, position, average ent
 
 ## 4. Proposed C++ contracts
 
-Names are provisional and must be checked against repository conventions before implementation.
+Implemented API types are listed below. `ResearchReportProjector` remains a future component.
 
 - `ResearchExecutionRequest`: requestId, symbol, signedQuantity, expectedPrice, stopPrice, timestampMs, reduceOnly, feeRate, slippageBps.
 - `ResearchExecutionEvent`: eventId, requestId, outcome, optional `ResearchFill`, risk result, rejection reason.
 - `ResearchExecutionAdapter`: owns/references exactly one `ResearchAccountLedger` and immutable execution-cost configuration; exposes `execute(request)`, `markToMarket(price, timestampMs)`, `applyFunding(event)`, and read-only `snapshot()`.
 - `ResearchReportProjector`: consumes ordered execution/funding/mark events plus ledger snapshots; it may aggregate metrics but may not mutate or reconstruct account balances.
 
-The adapter should receive the ledger by reference or own it by value. Avoid a raw pointer and avoid two independently mutable account objects. Choose one ownership model during implementation and make it explicit in tests.
+The implemented adapter receives `ResearchAccountLedger&` and does not own a second account state. It validates that its symbol, taker fee, and slippage assumptions exactly match the ledger configuration. It does not yet persist an event journal or implement `ResearchReportProjector`.
 
 ## 5. Event and accounting rules
 
@@ -96,6 +96,29 @@ Migration sequence:
 - The ledger currently accepts funding timestamps that are equal to the last event timestamp but rejects older timestamps; funding timestamp uniqueness is separately enforced. Define same-timestamp tie ordering in the adapter tests.
 - `ResearchAccountLedger::markToMarket` accepts a price but no timestamp. The adapter must enforce timestamp monotonicity around mark events until a timestamped ledger API is deliberately introduced.
 - Ledger funding event rate and mark price are separated: `LedgerFundingEvent` contains rate and timestamp only, while mark price comes from the current ledger snapshot.
+
+## 10. Current implementation status
+
+Implemented in the current PR branch:
+- `ResearchExecutionAdapter` with a reference to the sole `ResearchAccountLedger`.
+- Signed quantity convention: positive buys, negative sells.
+- Risk admission before simulated execution; rejected requests do not mutate the ledger.
+- Deterministic adverse taker slippage and taker fee calculation; actual fill price and fee are applied once through `applyFill`.
+- Adapter refuses to initialize if symbol, fee rate, or slippage assumptions differ from the ledger risk configuration.
+- Request-ID replay protection.
+- A mark-price update at the exact request timestamp is required before simulated execution.
+- Funding requires a mark-price update at the exact funding timestamp; stale/missing mark data is rejected.
+- Monotonic event-time checks at the adapter boundary.
+- Tests for long and short simulated fills, fees, adverse slippage, funding sign, duplicate request IDs, stale marks, risk rejection, reduce-only partial close, reversal rejection, and the 1x fee-reserved exposure boundary.
+
+Not implemented yet:
+- Persistent research event journal and replay from disk.
+- Partial fills and multi-fill order lifecycle.
+- `ResearchReportProjector` and ledger-snapshot-based report generation.
+- Adapter integration into `RegimePortfolioBacktest`.
+- Per-event parity fixtures covering stop/target/gap exits and end-of-data liquidation.
+
+The adapter implementation passed 8/8 CTest cases on commit `c05bd72`. The exact latest documentation commit must also pass CI before this PR stage is considered verified.
 
 ## 9. Exit criteria
 
