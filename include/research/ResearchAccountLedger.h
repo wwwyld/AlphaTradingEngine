@@ -175,6 +175,8 @@ public:
             return LedgerResult::InvalidInput;
         if (fill.symbol != config_.symbol) return LedgerResult::UnsupportedSymbol;
         if (appliedFillIds_.count(fill.fillId) != 0) return LedgerResult::Duplicate;
+        if (fill.timestamp < lastLedgerEventTimestamp_)
+            return LedgerResult::InvalidInput;
 
         const double signedFillQty = fill.isBuy ? fill.quantity : -fill.quantity;
         const double oldQty = state_.signedPositionQty;
@@ -217,6 +219,7 @@ public:
 
         state_.signedPositionQty = std::abs(newQty) <= 1e-12 ? 0.0 : newQty;
         state_.markPrice = fill.price;
+        lastLedgerEventTimestamp_ = std::max(lastLedgerEventTimestamp_, fill.timestamp);
         recalculate();
         return LedgerResult::Applied;
     }
@@ -229,6 +232,8 @@ public:
         if (appliedFundingIds_.count(event.eventId) != 0 ||
             appliedFundingTimestamps_.count(event.timestamp) != 0)
             return LedgerResult::Duplicate;
+        if (event.timestamp < lastLedgerEventTimestamp_)
+            return LedgerResult::InvalidInput;
 
         const double cashFlow =
             -state_.signedPositionQty * state_.markPrice * event.rate;
@@ -241,6 +246,7 @@ public:
         appliedFundingTimestamps_.insert(event.timestamp);
         state_.walletBalance += cashFlow;
         state_.cumulativeFunding += cashFlow;
+        lastLedgerEventTimestamp_ = std::max(lastLedgerEventTimestamp_, event.timestamp);
         recalculate();
         return LedgerResult::Applied;
     }
@@ -254,6 +260,8 @@ public:
             return LedgerResult::InvalidInput;
         if (appliedLiquidationIds_.count(eventId) != 0)
             return LedgerResult::Duplicate;
+        if (timestamp < lastLedgerEventTimestamp_)
+            return LedgerResult::InvalidInput;
         if (riskMode_ != RiskMode::Liquidating ||
             state_.signedPositionQty == 0.0 || state_.markPrice <= 0.0)
             return LedgerResult::InvalidInput;
@@ -280,8 +288,10 @@ public:
         liquidationFill.isBuy = qty < 0.0; // Buy to close shorts; sell to close longs.
 
         const LedgerResult result = applyFill(liquidationFill);
-        if (result == LedgerResult::Applied)
+        if (result == LedgerResult::Applied) {
             appliedLiquidationIds_.insert(eventId);
+            lastLedgerEventTimestamp_ = std::max(lastLedgerEventTimestamp_, timestamp);
+        }
         return result;
     }
 
@@ -355,6 +365,7 @@ private:
     std::unordered_set<std::string> appliedFundingIds_;
     std::unordered_set<std::int64_t> appliedFundingTimestamps_;
     std::unordered_set<std::string> appliedLiquidationIds_;
+    std::int64_t lastLedgerEventTimestamp_ = 0;
     bool valid_ = false;
     RiskMode riskMode_ = RiskMode::Active;
 };
