@@ -75,3 +75,9 @@ add_test(NAME execution_tests COMMAND execution_tests)
 
 # WebSocket parser tests are temporarily excluded from the MVP CI gate.
 # The REST-based PAPER runtime does not depend on this experimental path.
+
+add_executable(research_ledger_reconciliation_tests
+  tests/research_ledger_reconciliation_tests.cpp
+)
+target_include_directories(research_ledger_reconciliation_tests PRIVATE include)
+add_test(NAME research_ledger_reconciliation_tests COMMAND research_ledger_reconciliation_tests)
