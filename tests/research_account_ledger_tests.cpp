@@ -182,15 +182,19 @@ int main() {
         {"duplicate fill", testDuplicateFill},
         {"funding and deduplication", testFundingAndDeduplication},
         {"liquidation equity", testLiquidationEquity},
-        {"exposure and stop risk limits", testExposureAndStopRiskLimits},\n        {"risk modes", testRiskModes},\n        {"validation and symbol scope", testValidationAndSymbolScope}
+        {"exposure and stop risk limits", testExposureAndStopRiskLimits},
+        {"risk modes", testRiskModes},
+        {"validation and symbol scope", testValidationAndSymbolScope}
     };
     for (const auto& test : tests) {
         const int result = test.run();
         if (result != 0) {
-            std::cerr << test.name << " failed: " << result << '\n';
+            std::cerr << test.name << " failed: " << result << '
+';
             return result;
         }
     }
-    std::cout << "research account ledger tests passed\n";
+    std::cout << "research account ledger tests passed
+";
     return 0;
 }
