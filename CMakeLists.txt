@@ -81,3 +81,9 @@ add_executable(research_ledger_reconciliation_tests
 )
 target_include_directories(research_ledger_reconciliation_tests PRIVATE include)
 add_test(NAME research_ledger_reconciliation_tests COMMAND research_ledger_reconciliation_tests)
+
+add_executable(research_execution_adapter_tests
+  tests/research_execution_adapter_tests.cpp
+)
+target_include_directories(research_execution_adapter_tests PRIVATE include)
+add_test(NAME research_execution_adapter_tests COMMAND research_execution_adapter_tests)
