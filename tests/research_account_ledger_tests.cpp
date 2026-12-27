@@ -210,6 +210,39 @@ int testRiskModeRecoveryRequiresHealthyMargin() {
     return 0;
 }
 
+int testLiquidationExecutionAndDeduplication() {
+    research::ResearchAccountLedger ledger(10000.0);
+    if (ledger.applyFill(makeFill("FORCE-SHORT", false, 0.10, 60000.0, 0.30)) !=
+        research::LedgerResult::Applied) return 1;
+    if (!ledger.markToMarket(160000.0) ||
+        ledger.riskMode() != research::RiskMode::Liquidating) return 2;
+
+    const auto before = ledger.snapshot();
+    const double expectedFillPrice = 160000.0 * 1.0002;
+    const double expectedFee = 0.10 * expectedFillPrice * 0.0005;
+    const double expectedRealized = 0.10 * (60000.0 - expectedFillPrice);
+    if (ledger.executeLiquidation("liq-event-1", 2000) !=
+        research::LedgerResult::Applied) return 3;
+
+    const auto& after = ledger.snapshot();
+    if (!closeTo(after.signedPositionQty, 0.0) ||
+        !closeTo(after.averageEntryPrice, 0.0) ||
+        !closeTo(after.realizedTradingPnL, expectedRealized) ||
+        !closeTo(after.totalTradingFees, 0.30 + expectedFee) ||
+        !closeTo(after.walletBalance,
+                 before.walletBalance + expectedRealized - expectedFee) ||
+        !closeTo(after.equity, after.walletBalance) ||
+        ledger.riskMode() != research::RiskMode::Liquidating) return 4;
+
+    const double walletAfterLiquidation = after.walletBalance;
+    if (ledger.executeLiquidation("liq-event-1", 2000) !=
+        research::LedgerResult::Duplicate) return 5;
+    if (!closeTo(ledger.snapshot().walletBalance, walletAfterLiquidation)) return 6;
+    if (ledger.executeLiquidation("liq-event-2", 2001) !=
+        research::LedgerResult::InvalidInput) return 7;
+    return 0;
+}
+
 int testValidationAndSymbolScope() {
     research::ResearchAccountLedger ledger(10000.0);
     if (ledger.applyFill(makeFill("", true, 0.01, 60000.0, 0.0)) != research::LedgerResult::InvalidInput) return 1;
@@ -236,6 +269,7 @@ int main() {
         {"risk modes", testRiskModes},
         {"automatic margin risk escalation", testAutomaticMarginRiskEscalation},
         {"risk mode recovery requires healthy margin", testRiskModeRecoveryRequiresHealthyMargin},
+        {"liquidation execution and deduplication", testLiquidationExecutionAndDeduplication},
         {"validation and symbol scope", testValidationAndSymbolScope}
     };
     for (const auto& test : tests) {
