@@ -129,7 +129,7 @@ int testValidationAndSymbolScope() {
     other.symbol = "ETHUSDT";
     if (ledger.applyFill(other) != research::LedgerResult::UnsupportedSymbol) return 3;
     research::ResearchLedgerConfig badConfig;
-    badConfig.maxLeverage = 0.5;
+    badConfig.maxLeverage = 1.01;
     if (research::ResearchAccountLedger invalid(10000.0, badConfig); invalid.valid()) return 4;
     return 0;
 }
