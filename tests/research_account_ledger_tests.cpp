@@ -324,6 +324,26 @@ int testGapThroughMaintenanceAndNegativeWallet() {
     return 0;
 }
 
+int testFillRejectsOverflowWithoutMutation() {
+    research::ResearchAccountLedger ledger(10000.0);
+    const auto before = ledger.snapshot();
+    const auto result = ledger.applyFill(
+        makeFill("FILL-OVERFLOW", true, 1e307, 1e300, 0.0, 10));
+    if (result != research::LedgerResult::InvalidInput) return 1;
+
+    const auto& after = ledger.snapshot();
+    if (!closeTo(after.walletBalance, before.walletBalance) ||
+        !closeTo(after.signedPositionQty, before.signedPositionQty) ||
+        !closeTo(after.averageEntryPrice, before.averageEntryPrice) ||
+        !closeTo(after.markPrice, before.markPrice) ||
+        !closeTo(after.equity, before.equity)) return 2;
+
+    // A rejected event must not consume its ID or advance event time.
+    if (ledger.applyFill(makeFill("FILL-OVERFLOW", true, 0.01, 60000.0, 0.0, 1)) !=
+        research::LedgerResult::Applied) return 3;
+    return 0;
+}
+
 int testMarkToMarketRejectsOverflowWithoutMutation() {
     research::ResearchAccountLedger ledger(10000.0);
     if (ledger.applyFill(makeFill("OVERFLOW-OPEN", true, 1e300, 1.0, 0.0, 1)) !=
@@ -386,6 +406,7 @@ int main() {
         {"liquidation config rejects non-positive close price", testLiquidationConfigRejectsNonPositiveClosePrice},
         {"fill does not overwrite mark price", testFillDoesNotOverwriteMarkPrice},
         {"gap through maintenance and negative wallet", testGapThroughMaintenanceAndNegativeWallet},
+        {"fill rejects overflow without mutation", testFillRejectsOverflowWithoutMutation},
         {"mark to market rejects overflow without mutation", testMarkToMarketRejectsOverflowWithoutMutation},
         {"ledger rejects out-of-order events", testLedgerRejectsOutOfOrderEvents},
         {"validation and symbol scope", testValidationAndSymbolScope}
