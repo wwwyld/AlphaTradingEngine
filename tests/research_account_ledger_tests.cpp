@@ -276,6 +276,25 @@ int testLiquidationConfigRejectsNonPositiveClosePrice() {
     return 0;
 }
 
+int testFillDoesNotOverwriteMarkPrice() {
+    research::ResearchAccountLedger ledger(10000.0);
+    if (ledger.applyFill(makeFill("MARK-OPEN", true, 0.01, 60000.0, 0.30, 1)) !=
+        research::LedgerResult::Applied) return 1;
+    if (!closeTo(ledger.snapshot().markPrice, 60000.0)) return 2;
+
+    if (!ledger.markToMarket(61000.0)) return 3;
+    if (ledger.applyFill(makeFill("MARK-ADD", true, 0.01, 62000.0, 0.31, 2)) !=
+        research::LedgerResult::Applied) return 4;
+
+    const auto& state = ledger.snapshot();
+    if (!closeTo(state.markPrice, 61000.0)) return 5;
+    if (!closeTo(state.signedPositionQty, 0.02)) return 6;
+    if (!closeTo(state.averageEntryPrice, 61000.0)) return 7;
+    if (!closeTo(state.unrealizedPnL, 0.0)) return 8;
+    if (!closeTo(state.grossNotional, 1220.0)) return 9;
+    return 0;
+}
+
 int testLedgerRejectsOutOfOrderEvents() {
     research::ResearchAccountLedger ledger(10000.0);
     if (ledger.applyFill(makeFill("TIME-OPEN", true, 0.01, 60000.0, 0.0, 2000)) !=
@@ -321,7 +340,7 @@ int main() {
         {"liquidation execution and deduplication", testLiquidationExecutionAndDeduplication},
         {"long liquidation execution", testLongLiquidationExecution},
         {"liquidation config rejects non-positive close price", testLiquidationConfigRejectsNonPositiveClosePrice},
-        {"ledger rejects out-of-order events", testLedgerRejectsOutOfOrderEvents},
+        {"fill does not overwrite mark price", testFillDoesNotOverwriteMarkPrice},\n        {"ledger rejects out-of-order events", testLedgerRejectsOutOfOrderEvents},
         {"validation and symbol scope", testValidationAndSymbolScope}
     };
     for (const auto& test : tests) {
