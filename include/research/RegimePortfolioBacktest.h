@@ -229,9 +229,17 @@ public:
             if ((isLong && !(signal.stopPrice < entry && signal.targetPrice > entry)) ||
                 (!isLong && !(signal.targetPrice < entry && signal.stopPrice > entry))) continue;
             const double riskPerUnit = std::abs(entry - signal.stopPrice);
-            if (riskPerUnit <= 0.0) continue;
+            // Match ResearchAccountLedger::checkOrderRisk: the stop-risk
+            // budget includes estimated entry/exit taker fees and slippage,
+            // not only the raw entry-to-stop price distance.
+            const double stopNotionalPerUnit = signal.stopPrice;
+            const double combinedNotionalPerUnit = entry + stopNotionalPerUnit;
+            const double executionCostPerUnit = combinedNotionalPerUnit *
+                (config.takerFeeRate + slip);
+            const double allInRiskPerUnit = riskPerUnit + executionCostPerUnit;
+            if (!std::isfinite(allInRiskPerUnit) || allInRiskPerUnit <= 0.0) continue;
             const double riskBudget = equity * config.riskFraction;
-            const double riskQty = riskBudget / riskPerUnit;
+            const double riskQty = riskBudget / allInRiskPerUnit;
             const double leverageQty = equity * config.maxLeverage / entry;
             const double qty = std::min(riskQty, leverageQty);
             if (!std::isfinite(qty) || qty <= 0.0) continue;
