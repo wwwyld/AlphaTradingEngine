@@ -80,7 +80,20 @@ public:
 
     RiskMode riskMode() const { return riskMode_; }
 
-    void setRiskMode(RiskMode mode) { riskMode_ = mode; }
+    // Operator-controlled modes may be entered at any time, but Active can
+    // only be restored after margin health has recovered.
+    bool setRiskMode(RiskMode mode)
+    {
+        if (!valid_) return false;
+        if (mode == RiskMode::Active) {
+            const bool healthy = state_.equity > state_.maintenanceMargin &&
+                state_.availableBalance >= 0.0 &&
+                state_.liquidationEquity > state_.maintenanceMargin;
+            if (!healthy) return false;
+        }
+        riskMode_ = mode;
+        return true;
+    }
 
     // Pre-trade check only. Actual fills must always be recorded, even if
     // execution causes the account to breach a configured limit.
