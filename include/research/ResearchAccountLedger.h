@@ -192,7 +192,10 @@ public:
 
         const double newWallet = state_.walletBalance + realizedDelta - fill.feeAmount;
         if (!std::isfinite(newQty) || !std::isfinite(realizedDelta) ||
-            !std::isfinite(newWallet)) return LedgerResult::InvalidInput;
+            !std::isfinite(newWallet) ||
+            !std::isfinite(state_.realizedTradingPnL + realizedDelta) ||
+            !std::isfinite(state_.totalTradingFees + fill.feeAmount))
+            return LedgerResult::InvalidInput;
 
         appliedFillIds_.insert(fill.fillId);
         state_.walletBalance = newWallet;
@@ -230,7 +233,8 @@ public:
         const double cashFlow =
             -state_.signedPositionQty * state_.markPrice * event.rate;
         if (!std::isfinite(cashFlow) ||
-            !std::isfinite(state_.walletBalance + cashFlow))
+            !std::isfinite(state_.walletBalance + cashFlow) ||
+            !std::isfinite(state_.cumulativeFunding + cashFlow))
             return LedgerResult::InvalidInput;
 
         appliedFundingIds_.insert(event.eventId);
@@ -246,12 +250,13 @@ public:
     LedgerResult executeLiquidation(const std::string& eventId,
                                     std::int64_t timestamp)
     {
-        if (!valid_ || eventId.empty() || timestamp <= 0 ||
-            riskMode_ != RiskMode::Liquidating ||
-            state_.signedPositionQty == 0.0 || state_.markPrice <= 0.0)
+        if (!valid_ || eventId.empty() || timestamp <= 0)
             return LedgerResult::InvalidInput;
         if (appliedLiquidationIds_.count(eventId) != 0)
             return LedgerResult::Duplicate;
+        if (riskMode_ != RiskMode::Liquidating ||
+            state_.signedPositionQty == 0.0 || state_.markPrice <= 0.0)
+            return LedgerResult::InvalidInput;
 
         const double qty = state_.signedPositionQty;
         const double adverseFraction = config_.closeSlippageBps / 10000.0;
