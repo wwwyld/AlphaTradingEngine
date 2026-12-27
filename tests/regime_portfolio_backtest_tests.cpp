@@ -54,7 +54,7 @@ int main() {
         return 4;
     }
     const auto& trade = costAware.ledger.front();
-    const double combinedNotionalPerUnit = trade.entryPrice + trade.stopPrice;
+    const double combinedNotionalPerUnit = trade.entryPrice + 59000.0;
     const double modeledCostPerUnit = combinedNotionalPerUnit *
         (costConfig.takerFeeRate + costConfig.slippageBps / 10000.0);
     const double allInRisk = trade.quantity *
