@@ -116,3 +116,4 @@ Each dated log should include:
 - `2026-12-28-source-review.md`: initial consolidated source-review record for Turtle/Donchian and TSMOM.
 - `2026-12-28-grid-and-stat-arb-review.md`: source-level review of fixed/dynamic/adaptive grids and crypto-futures cointegration pairs.
 - `2026-12-28-grid-ledger-deep-review.md`: deeper review of DGT call/settlement defects, fixed-grid accounting, liquidation equity, and the proposed perpetual grid ledger contract.
+- `2026-12-28-engine-ledger-compatibility-audit.md`: audit of AlphaTradingEngine's current account/fill/PnL code, 100-vs-10,000 USDT profile separation, fill idempotency, and deterministic perpetual ledger fixtures.
