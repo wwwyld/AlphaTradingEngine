@@ -1,0 +1,87 @@
+#include "research/ResearchExecutionAdapter.h"
+
+#include <cmath>
+#include <iostream>
+
+namespace {
+bool closeTo(double a, double b, double eps = 1e-8) {
+    return std::abs(a - b) <= eps;
+}
+}
+
+int main() {
+    research::ResearchAccountLedger ledger(10000.0);
+    research::ResearchExecutionAdapter adapter(ledger);
+    if (!adapter.valid()) return 1;
+
+    // A long entry must be risk-approved and apply fee/slippage exactly once.
+    research::ResearchExecutionRequest entry;
+    entry.requestId = "adapter-long-entry";
+    entry.signedQuantity = 0.01;
+    entry.expectedPrice = 60000.0;
+    entry.stopPrice = 59000.0;
+    entry.timestampMs = 1000;
+    const auto opened = adapter.execute(entry);
+    if (opened.status != research::ResearchExecutionStatus::Filled ||
+        !opened.hasFill || !closeTo(opened.fill.price, 60012.0) ||
+        !closeTo(opened.fill.feeAmount, 0.30006) ||
+        !closeTo(opened.snapshot.signedPositionQty, 0.01) ||
+        !closeTo(opened.snapshot.totalTradingFees, 0.30006)) return 2;
+
+    // Replaying the same request cannot create a second fill.
+    if (adapter.execute(entry).status !=
+        research::ResearchExecutionStatus::DuplicateRequest) return 3;
+
+    // Rejected risk requests must not mutate the account.
+    research::ResearchExecutionRequest oversized;
+    oversized.requestId = "adapter-oversized";
+    oversized.signedQuantity = 1.0;
+    oversized.expectedPrice = 60000.0;
+    oversized.stopPrice = 59000.0;
+    oversized.timestampMs = 1100;
+    const auto beforeReject = adapter.snapshot();
+    const auto rejected = adapter.execute(oversized);
+    if (rejected.status != research::ResearchExecutionStatus::RiskRejected ||
+        !closeTo(adapter.snapshot().walletBalance, beforeReject.walletBalance) ||
+        !closeTo(adapter.snapshot().signedPositionQty, beforeReject.signedPositionQty))
+        return 4;
+
+    // Funding requires a mark at the exact funding timestamp.
+    if (adapter.applyFunding({"adapter-funding", 2000, 0.0001}) !=
+        research::ResearchEventResult::InvalidInput) return 5;
+    if (adapter.markToMarket(61000.0, 2000) !=
+        research::ResearchEventResult::Applied) return 6;
+    if (adapter.applyFunding({"adapter-funding", 2000, 0.0001}) !=
+        research::ResearchEventResult::Applied) return 7;
+    if (!closeTo(adapter.snapshot().cumulativeFunding, -0.061)) return 8;
+
+    // A reduce-only sell closes part of the long without reversing it.
+    research::ResearchExecutionRequest partial;
+    partial.requestId = "adapter-partial-close";
+    partial.signedQuantity = -0.004;
+    partial.expectedPrice = 61000.0;
+    partial.stopPrice = 59000.0;
+    partial.timestampMs = 3000;
+    partial.reduceOnly = true;
+    const auto reduced = adapter.execute(partial);
+    if (reduced.status != research::ResearchExecutionStatus::Filled ||
+        !closeTo(reduced.snapshot.signedPositionQty, 0.006)) return 9;
+
+    research::ResearchExecutionRequest reverse;
+    reverse.requestId = "adapter-reduce-only-reversal";
+    reverse.signedQuantity = -0.01;
+    reverse.expectedPrice = 61000.0;
+    reverse.stopPrice = 59000.0;
+    reverse.timestampMs = 4000;
+    reverse.reduceOnly = true;
+    if (adapter.execute(reverse).status !=
+        research::ResearchExecutionStatus::RiskRejected ||
+        !closeTo(adapter.snapshot().signedPositionQty, 0.006)) return 10;
+
+    // Older events are rejected before they reach the ledger.
+    if (adapter.markToMarket(60000.0, 2500) !=
+        research::ResearchEventResult::InvalidInput) return 11;
+
+    std::cout << "research execution adapter tests passed\\n";
+    return 0;
+}
