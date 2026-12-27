@@ -246,7 +246,9 @@ private:
             c.maintenanceMarginRate >= 0.0 && c.maintenanceMarginRate < 1.0 &&
             std::isfinite(c.closeTakerFeeRate) && c.closeTakerFeeRate >= 0.0 &&
             std::isfinite(c.closeSlippageBps) &&
-            c.closeSlippageBps >= 0.0 && c.closeSlippageBps < 10000.0;
+            c.closeSlippageBps >= 0.0 && c.closeSlippageBps < 10000.0 &&
+            std::isfinite(c.maxRiskFraction) &&
+            c.maxRiskFraction > 0.0 && c.maxRiskFraction <= 0.01;
     }
 
     void recalculate()
