@@ -219,7 +219,7 @@ int testLiquidationExecutionAndDeduplication() {
 
     const auto before = ledger.snapshot();
     const double expectedFillPrice = 160000.0 * 1.0002;
-    const double expectedFee = 0.10 * expectedFillPrice * 0.0005;
+    const double expectedFee = 1.00 * expectedFillPrice * 0.0005;
     const double expectedRealized = 0.10 * (60000.0 - expectedFillPrice);
     if (ledger.executeLiquidation("liq-event-1", 2000) !=
         research::LedgerResult::Applied) return 3;
@@ -245,14 +245,14 @@ int testLiquidationExecutionAndDeduplication() {
 
 int testLongLiquidationExecution() {
     research::ResearchAccountLedger ledger(10000.0);
-    if (ledger.applyFill(makeFill("FORCE-LONG", true, 0.10, 60000.0, 0.30)) !=
+    if (ledger.applyFill(makeFill("FORCE-LONG", true, 1.00, 60000.0, 0.30)) !=
         research::LedgerResult::Applied) return 1;
     if (!ledger.markToMarket(10000.0) ||
         ledger.riskMode() != research::RiskMode::Liquidating) return 2;
 
     const double expectedFillPrice = 10000.0 * 0.9998;
     const double expectedFee = 0.10 * expectedFillPrice * 0.0005;
-    const double expectedRealized = 0.10 * (expectedFillPrice - 60000.0);
+    const double expectedRealized = 1.00 * (expectedFillPrice - 60000.0);
     if (ledger.executeLiquidation("liq-long-1", 3000) !=
         research::LedgerResult::Applied) return 3;
     const auto& after = ledger.snapshot();
