@@ -170,7 +170,7 @@ int testAutomaticMarginRiskEscalation() {
     // Adverse move makes initial margin exceed equity: only reduce-only orders remain.
     if (!ledger.markToMarket(100000.0)) return 3;
     if (ledger.riskMode() != research::RiskMode::ReduceOnly) return 4;
-    if (ledger.checkOrderRisk(0.01, 100000.0, 110000.0) !=
+    if (ledger.checkOrderRisk(-0.01, 100000.0, 110000.0) !=
         research::RiskCheckResult::ReduceOnlyViolation) return 5;
     if (ledger.checkOrderRisk(0.05, 100000.0, 110000.0) !=
         research::RiskCheckResult::Approved) return 6;
