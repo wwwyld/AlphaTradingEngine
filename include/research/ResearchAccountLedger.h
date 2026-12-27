@@ -37,7 +37,7 @@ struct ResearchFill {
     bool isMaker = false;
 };
 
-struct FundingEvent {
+struct ResearchFundingEvent {
     std::string eventId;
     std::int64_t timestamp = 0;
     double rate = 0.0; // Positive rate: longs pay shorts.
@@ -284,7 +284,7 @@ public:
         return LedgerResult::Applied;
     }
 
-    LedgerResult applyFunding(const FundingEvent& event)
+    LedgerResult applyFunding(const ResearchFundingEvent& event)
     {
         if (!valid_ || event.eventId.empty() ||
             !std::isfinite(event.rate) || event.timestamp <= 0)
