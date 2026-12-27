@@ -245,8 +245,8 @@ public:
         return LedgerResult::Applied;
     }
 
-    // Simulate an exchange-side liquidation fill. This is a research
-    // accounting primitive, not a live exchange liquidation instruction.
+    // Simulate a forced-close fill in the research ledger. This does not
+    // submit an exchange order or reproduce an exchange liquidation engine.
     LedgerResult executeLiquidation(const std::string& eventId,
                                     std::int64_t timestamp)
     {
