@@ -300,6 +300,35 @@ public:
     bool markToMarket(double markPrice)
     {
         if (!valid_ || !std::isfinite(markPrice) || markPrice <= 0.0) return false;
+
+        // Validate every derived accounting value before mutating the snapshot.
+        // Extreme but finite prices can still overflow when multiplied by quantity.
+        const double qty = state_.signedPositionQty;
+        const double grossNotional = std::abs(qty * markPrice);
+        const double unrealizedPnL = qty == 0.0 ? 0.0 :
+            qty * (markPrice - state_.averageEntryPrice);
+        const double equity = state_.walletBalance + unrealizedPnL;
+        const double initialMargin = grossNotional / config_.maxLeverage;
+        const double maintenanceMargin =
+            grossNotional * config_.maintenanceMarginRate;
+        const double availableBalance = equity - initialMargin;
+        const double adverseMove =
+            markPrice * config_.closeSlippageBps / 10000.0;
+        const double closePrice = qty > 0.0
+            ? markPrice - adverseMove : markPrice + adverseMove;
+        const double closeFee =
+            std::abs(qty * closePrice) * config_.closeTakerFeeRate;
+        const double slippageCost = std::abs(qty) * adverseMove;
+        const double liquidationEquity = equity - closeFee - slippageCost;
+
+        if (!std::isfinite(grossNotional) || !std::isfinite(unrealizedPnL) ||
+            !std::isfinite(equity) || !std::isfinite(initialMargin) ||
+            !std::isfinite(maintenanceMargin) || !std::isfinite(availableBalance) ||
+            !std::isfinite(adverseMove) || !std::isfinite(closePrice) ||
+            !std::isfinite(closeFee) || !std::isfinite(slippageCost) ||
+            !std::isfinite(liquidationEquity))
+            return false;
+
         state_.markPrice = markPrice;
         recalculate();
         return true;
