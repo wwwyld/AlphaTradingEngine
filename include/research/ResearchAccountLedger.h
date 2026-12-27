@@ -226,7 +226,7 @@ public:
             candidateGross * config_.maintenanceMarginRate;
         const double candidateAvailable = candidateEquity - candidateInitialMargin;
         const double adverseMove =
-            candidateMark * config_.closeSlippageBps / 10000.0;
+            candidateMark * (config_.closeSlippageBps / 10000.0);
         const double candidateClosePrice = normalizedNewQty > 0.0
             ? candidateMark - adverseMove : candidateMark + adverseMove;
         const double candidateCloseFee =
@@ -288,7 +288,7 @@ public:
         const double candidateAvailable =
             candidateEquity - state_.initialMargin;
         const double adverseMove =
-            state_.markPrice * config_.closeSlippageBps / 10000.0;
+            state_.markPrice * (config_.closeSlippageBps / 10000.0);
         const double closePrice = state_.signedPositionQty > 0.0
             ? state_.markPrice - adverseMove : state_.markPrice + adverseMove;
         const double closeFee =
@@ -375,7 +375,7 @@ public:
             grossNotional * config_.maintenanceMarginRate;
         const double availableBalance = equity - initialMargin;
         const double adverseMove =
-            markPrice * config_.closeSlippageBps / 10000.0;
+            markPrice * (config_.closeSlippageBps / 10000.0);
         const double closePrice = qty > 0.0
             ? markPrice - adverseMove : markPrice + adverseMove;
         const double closeFee =
@@ -447,7 +447,7 @@ private:
             state_.liquidationEquity = state_.equity;
             return;
         }
-        const double adverseMove = mark * config_.closeSlippageBps / 10000.0;
+        const double adverseMove = mark * (config_.closeSlippageBps / 10000.0);
         const double closePrice = qty > 0.0 ? mark - adverseMove : mark + adverseMove;
         const double closeFee =
             std::abs(qty * closePrice) * config_.closeTakerFeeRate;
