@@ -219,7 +219,7 @@ int testLiquidationExecutionAndDeduplication() {
 
     const auto before = ledger.snapshot();
     const double expectedFillPrice = 160000.0 * 1.0002;
-    const double expectedFee = 1.00 * expectedFillPrice * 0.0005;
+    const double expectedFee = 0.10 * expectedFillPrice * 0.0005;
     const double expectedRealized = 0.10 * (60000.0 - expectedFillPrice);
     if (ledger.executeLiquidation("liq-event-1", 2000) !=
         research::LedgerResult::Applied) return 3;
@@ -251,7 +251,7 @@ int testLongLiquidationExecution() {
         ledger.riskMode() != research::RiskMode::Liquidating) return 2;
 
     const double expectedFillPrice = 10000.0 * 0.9998;
-    const double expectedFee = 0.10 * expectedFillPrice * 0.0005;
+    const double expectedFee = 1.00 * expectedFillPrice * 0.0005;
     const double expectedRealized = 1.00 * (expectedFillPrice - 60000.0);
     if (ledger.executeLiquidation("liq-long-1", 3000) !=
         research::LedgerResult::Applied) return 3;
@@ -273,6 +273,22 @@ int testLiquidationConfigRejectsNonPositiveClosePrice() {
     badConfig.closeSlippageBps = 9999.0;
     research::ResearchAccountLedger validNearLimit(10000.0, badConfig);
     if (!validNearLimit.valid()) return 2;
+    return 0;
+}
+
+int testLedgerRejectsOutOfOrderEvents() {
+    research::ResearchAccountLedger ledger(10000.0);
+    if (ledger.applyFill(makeFill("TIME-OPEN", true, 0.01, 60000.0, 0.0, 2000)) !=
+        research::LedgerResult::Applied) return 1;
+
+    const double walletBefore = ledger.snapshot().walletBalance;
+    if (ledger.applyFunding({"TIME-OLD-FUNDING", 1000, 0.0001}) !=
+        research::LedgerResult::InvalidInput) return 2;
+    if (!closeTo(ledger.snapshot().walletBalance, walletBefore)) return 3;
+
+    if (ledger.applyFill(makeFill("TIME-OLD-FILL", false, 0.001, 61000.0, 0.0, 1500)) !=
+        research::LedgerResult::InvalidInput) return 4;
+    if (!closeTo(ledger.snapshot().signedPositionQty, 0.01)) return 5;
     return 0;
 }
 
@@ -305,6 +321,7 @@ int main() {
         {"liquidation execution and deduplication", testLiquidationExecutionAndDeduplication},
         {"long liquidation execution", testLongLiquidationExecution},
         {"liquidation config rejects non-positive close price", testLiquidationConfigRejectsNonPositiveClosePrice},
+        {"ledger rejects out-of-order events", testLedgerRejectsOutOfOrderEvents},
         {"validation and symbol scope", testValidationAndSymbolScope}
     };
     for (const auto& test : tests) {
