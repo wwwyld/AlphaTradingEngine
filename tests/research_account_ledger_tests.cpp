@@ -405,11 +405,14 @@ int testOrderRiskRejectsOverflow() {
     const auto result = ledger.checkOrderRisk(1e308, 1e308, 1e307);
     if (result != research::RiskCheckResult::ExposureLimit) return 1;
 
-    // A finite input pair may still overflow while deriving the projected quantity.
+    // Two individually finite quantities can overflow when combined.
     research::ResearchAccountLedger largeLedger(1.0e308);
+    if (largeLedger.applyFill(makeFill("LARGE-BASE", true,
+                                       1.0e308, 1.0e-308, 0.0, 1)) !=
+        research::LedgerResult::Applied) return 2;
     const auto quantityOverflow =
         largeLedger.checkOrderRisk(1.0e308, 1.0, 0.5);
-    if (quantityOverflow != research::RiskCheckResult::InvalidInput) return 2;
+    if (quantityOverflow != research::RiskCheckResult::InvalidInput) return 3;
     return 0;
 }
 
