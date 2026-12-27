@@ -21,7 +21,8 @@ struct ResearchLedgerConfig {
     double maxLeverage = 1.0;
     double maintenanceMarginRate = 0.005;
     double closeTakerFeeRate = 0.0005;
-    double closeSlippageBps = 2.0;\n    double maxRiskFraction = 0.01;
+    double closeSlippageBps = 2.0;
+    double maxRiskFraction = 0.01;
 };
 
 struct ResearchFill {
@@ -285,7 +286,8 @@ private:
     std::unordered_set<std::string> appliedFillIds_;
     std::unordered_set<std::string> appliedFundingIds_;
     std::unordered_set<std::int64_t> appliedFundingTimestamps_;
-    bool valid_ = false;\n    RiskMode riskMode_ = RiskMode::Active;
+    bool valid_ = false;
+    RiskMode riskMode_ = RiskMode::Active;
 };
 
 } // namespace research
