@@ -80,7 +80,8 @@ public:
             !std::isfinite(request.expectedPrice) || !std::isfinite(request.stopPrice) ||
             request.signedQuantity == 0.0 || request.expectedPrice <= 0.0 ||
             request.stopPrice <= 0.0 || request.timestampMs <= 0 ||
-            request.timestampMs < lastEventTimestamp_) {
+            request.timestampMs < lastEventTimestamp_ ||
+            !hasMarkTimestamp_ || lastMarkTimestamp_ != request.timestampMs) {
             out.status = ResearchExecutionStatus::InvalidRequest;
             return out;
         }
