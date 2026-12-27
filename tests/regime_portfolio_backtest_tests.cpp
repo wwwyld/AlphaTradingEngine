@@ -1,6 +1,6 @@
 #include "research/RegimePortfolioBacktest.h"
 
-#include <iostream>
+#include <iostream>\n#include <cmath>
 #include <vector>
 
 int main() {
@@ -36,6 +36,32 @@ int main() {
                    noFunding, excessiveLeverage).valid) {
         std::cerr << "leverage above 1x accepted\\n";
         return 3;
+    }
+
+    // Position sizing must reserve the full 1% risk budget for price loss,
+    // both-side taker fees, and modeled slippage.
+    auto tradeRegimes = regimes;
+    tradeRegimes[0] = market::Regime::Uptrend;
+    auto longSignals = noSignals;
+    longSignals[0] = {research::TradeSide::Long, 59000.0, 62000.0, true};
+    research::RegimeBacktestConfig costConfig;
+    costConfig.takerFeeRate = 0.0005;
+    costConfig.slippageBps = 2.0;
+    const auto costAware = runner.run(bars, tradeRegimes, longSignals,
+                                      noSignals, noSignals, noFunding, costConfig);
+    if (!costAware.valid || costAware.trades != 1) {
+        std::cerr << "cost-aware sizing scenario did not produce one trade\\n";
+        return 4;
+    }
+    const auto& trade = costAware.ledger.front();
+    const double combinedNotionalPerUnit = trade.entryPrice + trade.stopPrice;
+    const double modeledCostPerUnit = combinedNotionalPerUnit *
+        (costConfig.takerFeeRate + costConfig.slippageBps / 10000.0);
+    const double allInRisk = trade.quantity *
+        (std::abs(trade.entryPrice - 59000.0) + modeledCostPerUnit);
+    if (allInRisk > costConfig.initialEquity * costConfig.riskFraction + 1e-8) {
+        std::cerr << "fees and slippage pushed stop risk above 1%\\n";
+        return 5;
     }
 
     std::cout << "regime portfolio backtest tests passed\\n";
