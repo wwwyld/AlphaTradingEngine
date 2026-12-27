@@ -218,7 +218,7 @@ public:
         }
 
         state_.signedPositionQty = std::abs(newQty) <= 1e-12 ? 0.0 : newQty;
-        state_.markPrice = fill.price;
+        // Execution price and mark price are distinct market/accounting inputs.\n        // Keep the latest mark; use the first fill only to initialize an unset mark.\n        if (state_.markPrice <= 0.0) state_.markPrice = fill.price;
         lastLedgerEventTimestamp_ = std::max(lastLedgerEventTimestamp_, fill.timestamp);
         recalculate();
         return LedgerResult::Applied;
