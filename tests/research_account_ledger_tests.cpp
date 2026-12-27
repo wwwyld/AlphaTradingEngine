@@ -295,6 +295,50 @@ int testFillDoesNotOverwriteMarkPrice() {
     return 0;
 }
 
+int testGapThroughMaintenanceAndNegativeWallet() {
+    research::ResearchAccountLedger ledger(10000.0);
+    if (ledger.applyFill(makeFill("GAP-LONG-OPEN", true, 1.0, 60000.0, 3.0, 1)) !=
+        research::LedgerResult::Applied) return 1;
+
+    // A discontinuous gap moves equity below zero before the next simulated action.
+    if (!ledger.markToMarket(50000.0)) return 2;
+    const auto& breached = ledger.snapshot();
+    if (ledger.riskMode() != research::RiskMode::Liquidating ||
+        !(breached.equity < 0.0) ||
+        !(breached.equity < breached.maintenanceMargin)) return 3;
+
+    const double expectedFill = 50000.0 * 0.9998;
+    const double expectedFee = expectedFill * 0.0005;
+    const double expectedRealized = expectedFill - 60000.0;
+    if (ledger.executeLiquidation("gap-long-liquidation", 2000) !=
+        research::LedgerResult::Applied) return 4;
+
+    const auto& liquidated = ledger.snapshot();
+    if (!closeTo(liquidated.signedPositionQty, 0.0) ||
+        !closeTo(liquidated.realizedTradingPnL, expectedRealized) ||
+        !closeTo(liquidated.walletBalance,
+                 10000.0 - 3.0 + expectedRealized - expectedFee) ||
+        !(liquidated.walletBalance < 0.0) ||
+        !closeTo(liquidated.equity, liquidated.walletBalance) ||
+        ledger.riskMode() != research::RiskMode::Liquidating) return 5;
+    return 0;
+}
+
+int testMarkToMarketRejectsOverflowWithoutMutation() {
+    research::ResearchAccountLedger ledger(10000.0);
+    if (ledger.applyFill(makeFill("OVERFLOW-OPEN", true, 1e300, 1.0, 0.0, 1)) !=
+        research::LedgerResult::Applied) return 1;
+    const auto before = ledger.snapshot();
+
+    if (ledger.markToMarket(1e100)) return 2;
+    const auto& after = ledger.snapshot();
+    if (!closeTo(after.markPrice, before.markPrice) ||
+        !closeTo(after.walletBalance, before.walletBalance) ||
+        !closeTo(after.signedPositionQty, before.signedPositionQty) ||
+        !closeTo(after.equity, before.equity)) return 3;
+    return 0;
+}
+
 int testLedgerRejectsOutOfOrderEvents() {
     research::ResearchAccountLedger ledger(10000.0);
     if (ledger.applyFill(makeFill("TIME-OPEN", true, 0.01, 60000.0, 0.0, 2000)) !=
@@ -341,6 +385,8 @@ int main() {
         {"long liquidation execution", testLongLiquidationExecution},
         {"liquidation config rejects non-positive close price", testLiquidationConfigRejectsNonPositiveClosePrice},
         {"fill does not overwrite mark price", testFillDoesNotOverwriteMarkPrice},
+        {"gap through maintenance and negative wallet", testGapThroughMaintenanceAndNegativeWallet},
+        {"mark to market rejects overflow without mutation", testMarkToMarketRejectsOverflowWithoutMutation},
         {"ledger rejects out-of-order events", testLedgerRejectsOutOfOrderEvents},
         {"validation and symbol scope", testValidationAndSymbolScope}
     };
