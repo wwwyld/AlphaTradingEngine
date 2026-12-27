@@ -345,25 +345,28 @@ int testFillRejectsOverflowWithoutMutation() {
 }
 
 int testFundingRejectsDerivedOverflowWithoutMutation() {
-    research::ResearchAccountLedger ledger(1.7e308);
+    research::ResearchLedgerConfig config;
+    config.closeTakerFeeRate = 1.0;
+    research::ResearchAccountLedger ledger(7.0e307, config);
+    if (!ledger.valid()) return 1;
     if (ledger.applyFill(makeFill("FUNDING-OVERFLOW-OPEN", true,
-                                  1.05, 1.7e308, 0.0, 1)) !=
-        research::LedgerResult::Applied) return 1;
+                                  1.0, 1.0e308, 0.0, 1)) !=
+        research::LedgerResult::Applied) return 2;
 
     const auto before = ledger.snapshot();
-    const auto result = ledger.applyFunding({"FUNDING-DERIVED-OVERFLOW", 2, 1.0});
-    if (result != research::LedgerResult::InvalidInput) return 2;
+    const auto result = ledger.applyFunding({"FUNDING-DERIVED-OVERFLOW", 2, 1.7});
+    if (result != research::LedgerResult::InvalidInput) return 3;
 
     const auto& after = ledger.snapshot();
     if (!closeTo(after.walletBalance, before.walletBalance) ||
         !closeTo(after.cumulativeFunding, before.cumulativeFunding) ||
         !closeTo(after.equity, before.equity) ||
         !closeTo(after.availableBalance, before.availableBalance) ||
-        !closeTo(after.liquidationEquity, before.liquidationEquity)) return 3;
+        !closeTo(after.liquidationEquity, before.liquidationEquity)) return 4;
 
     // A rejected event must not consume its ID or advance event time.
     return ledger.applyFunding({"FUNDING-DERIVED-OVERFLOW", 1, 0.0}) ==
-        research::LedgerResult::Applied ? 0 : 4;
+        research::LedgerResult::Applied ? 0 : 5;
 }
 
 int testMarkToMarketRejectsOverflowWithoutMutation() {
