@@ -25,6 +25,8 @@ int main() {
     // Fees must be reserved before admitting an order at the 1x notional boundary.
     research::ResearchAccountLedger boundaryLedger(10000.0);
     research::ResearchExecutionAdapter boundaryAdapter(boundaryLedger);
+    if (boundaryAdapter.markToMarket(60000.0, 900) !=
+        research::ResearchEventResult::Applied) return 17;
     research::ResearchExecutionRequest boundary;
     boundary.requestId = "adapter-one-x-boundary";
     boundary.signedQuantity = 10000.0 / 60012.0;
@@ -33,6 +35,11 @@ int main() {
     boundary.timestampMs = 900;
     if (boundaryAdapter.execute(boundary).status !=
         research::ResearchExecutionStatus::RiskRejected) return 13;
+
+    // A fresh mark at the event timestamp is mandatory before execution.
+    if (adapter.execute({}).status != research::ResearchExecutionStatus::InvalidRequest) return 14;
+    if (adapter.markToMarket(60000.0, 1000) !=
+        research::ResearchEventResult::Applied) return 15;
 
     // A long entry must be risk-approved and apply fee/slippage exactly once.
     research::ResearchExecutionRequest entry;
@@ -59,6 +66,8 @@ int main() {
     oversized.expectedPrice = 60000.0;
     oversized.stopPrice = 59000.0;
     oversized.timestampMs = 1100;
+    if (adapter.markToMarket(60000.0, 1100) !=
+        research::ResearchEventResult::Applied) return 16;
     const auto beforeReject = adapter.snapshot();
     const auto rejected = adapter.execute(oversized);
     if (rejected.status != research::ResearchExecutionStatus::RiskRejected ||
@@ -76,6 +85,8 @@ int main() {
     if (!closeTo(adapter.snapshot().cumulativeFunding, -0.061)) return 8;
 
     // A reduce-only sell closes part of the long without reversing it.
+    if (adapter.markToMarket(61000.0, 3000) !=
+        research::ResearchEventResult::Applied) return 18;
     research::ResearchExecutionRequest partial;
     partial.requestId = "adapter-partial-close";
     partial.signedQuantity = -0.004;
@@ -87,6 +98,8 @@ int main() {
     if (reduced.status != research::ResearchExecutionStatus::Filled ||
         !closeTo(reduced.snapshot.signedPositionQty, 0.006)) return 9;
 
+    if (adapter.markToMarket(61000.0, 4000) !=
+        research::ResearchEventResult::Applied) return 19;
     research::ResearchExecutionRequest reverse;
     reverse.requestId = "adapter-reduce-only-reversal";
     reverse.signedQuantity = -0.01;
