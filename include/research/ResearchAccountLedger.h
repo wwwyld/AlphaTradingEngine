@@ -199,25 +199,68 @@ public:
             !std::isfinite(state_.totalTradingFees + fill.feeAmount))
             return LedgerResult::InvalidInput;
 
+        double newAverageEntryPrice = state_.averageEntryPrice;
+        const double normalizedNewQty = std::abs(newQty) <= 1e-12 ? 0.0 : newQty;
+        if (oldQty == 0.0 ||
+            (oldQty > 0.0 && signedFillQty > 0.0) ||
+            (oldQty < 0.0 && signedFillQty < 0.0)) {
+            newAverageEntryPrice = normalizedNewQty == 0.0 ? 0.0 :
+                (std::abs(oldQty) * state_.averageEntryPrice +
+                 fill.quantity * fill.price) / std::abs(newQty);
+        } else if (normalizedNewQty == 0.0) {
+            newAverageEntryPrice = 0.0;
+        } else if ((oldQty > 0.0 && newQty < 0.0) ||
+                   (oldQty < 0.0 && newQty > 0.0)) {
+            newAverageEntryPrice = fill.price;
+        }
+
+        // Validate the complete candidate snapshot before changing any ledger state.
+        const double candidateMark = state_.markPrice > 0.0
+            ? state_.markPrice : fill.price;
+        const double candidateGross = std::abs(normalizedNewQty * candidateMark);
+        const double candidateUnrealized = normalizedNewQty == 0.0 ? 0.0 :
+            normalizedNewQty * (candidateMark - newAverageEntryPrice);
+        const double candidateEquity = newWallet + candidateUnrealized;
+        const double candidateInitialMargin = candidateGross / config_.maxLeverage;
+        const double candidateMaintenanceMargin =
+            candidateGross * config_.maintenanceMarginRate;
+        const double candidateAvailable = candidateEquity - candidateInitialMargin;
+        const double adverseMove =
+            candidateMark * config_.closeSlippageBps / 10000.0;
+        const double candidateClosePrice = normalizedNewQty > 0.0
+            ? candidateMark - adverseMove : candidateMark + adverseMove;
+        const double candidateCloseFee =
+            std::abs(normalizedNewQty * candidateClosePrice) *
+            config_.closeTakerFeeRate;
+        const double candidateSlippageCost =
+            std::abs(normalizedNewQty) * adverseMove;
+        const double candidateLiquidationEquity =
+            candidateEquity - candidateCloseFee - candidateSlippageCost;
+        const double candidateExposureRatio = candidateEquity > 0.0
+            ? candidateGross / candidateEquity
+            : (candidateGross > 0.0 ? INFINITY : 0.0);
+
+        if (!std::isfinite(newAverageEntryPrice) ||
+            !std::isfinite(candidateGross) ||
+            !std::isfinite(candidateUnrealized) ||
+            !std::isfinite(candidateEquity) ||
+            !std::isfinite(candidateInitialMargin) ||
+            !std::isfinite(candidateMaintenanceMargin) ||
+            !std::isfinite(candidateAvailable) ||
+            !std::isfinite(adverseMove) ||
+            !std::isfinite(candidateClosePrice) ||
+            !std::isfinite(candidateCloseFee) ||
+            !std::isfinite(candidateSlippageCost) ||
+            !std::isfinite(candidateLiquidationEquity) ||
+            !std::isfinite(candidateExposureRatio))
+            return LedgerResult::InvalidInput;
+
         appliedFillIds_.insert(fill.fillId);
         state_.walletBalance = newWallet;
         state_.realizedTradingPnL += realizedDelta;
         state_.totalTradingFees += fill.feeAmount;
-
-        if (oldQty == 0.0 ||
-            (oldQty > 0.0 && signedFillQty > 0.0) ||
-            (oldQty < 0.0 && signedFillQty < 0.0)) {
-            state_.averageEntryPrice = std::abs(newQty) <= 1e-12 ? 0.0 :
-                (std::abs(oldQty) * state_.averageEntryPrice +
-                 fill.quantity * fill.price) / std::abs(newQty);
-        } else if (std::abs(newQty) <= 1e-12) {
-            state_.averageEntryPrice = 0.0;
-        } else if ((oldQty > 0.0 && newQty < 0.0) ||
-                   (oldQty < 0.0 && newQty > 0.0)) {
-            state_.averageEntryPrice = fill.price;
-        }
-
-        state_.signedPositionQty = std::abs(newQty) <= 1e-12 ? 0.0 : newQty;
+        state_.averageEntryPrice = newAverageEntryPrice;
+        state_.signedPositionQty = normalizedNewQty;
         // Execution price and mark price are distinct market/accounting inputs.
         // Keep the latest mark; use the first fill only to initialize an unset mark.
         if (state_.markPrice <= 0.0) state_.markPrice = fill.price;
@@ -239,9 +282,11 @@ public:
 
         const double cashFlow =
             -state_.signedPositionQty * state_.markPrice * event.rate;
-        if (!std::isfinite(cashFlow) ||
-            !std::isfinite(state_.walletBalance + cashFlow) ||
-            !std::isfinite(state_.cumulativeFunding + cashFlow))
+        const double candidateWallet = state_.walletBalance + cashFlow;
+        const double candidateFunding = state_.cumulativeFunding + cashFlow;
+        const double candidateEquity = candidateWallet + state_.unrealizedPnL;
+        if (!std::isfinite(cashFlow) || !std::isfinite(candidateWallet) ||
+            !std::isfinite(candidateFunding) || !std::isfinite(candidateEquity))
             return LedgerResult::InvalidInput;
 
         appliedFundingIds_.insert(event.eventId);
@@ -320,8 +365,12 @@ public:
             std::abs(qty * closePrice) * config_.closeTakerFeeRate;
         const double slippageCost = std::abs(qty) * adverseMove;
         const double liquidationEquity = equity - closeFee - slippageCost;
+        const double grossExposureRatio = equity > 0.0
+            ? grossNotional / equity
+            : (grossNotional > 0.0 ? INFINITY : 0.0);
 
-        if (!std::isfinite(grossNotional) || !std::isfinite(unrealizedPnL) ||
+        if (!std::isfinite(grossExposureRatio) ||
+            !std::isfinite(grossNotional) || !std::isfinite(unrealizedPnL) ||
             !std::isfinite(equity) || !std::isfinite(initialMargin) ||
             !std::isfinite(maintenanceMargin) || !std::isfinite(availableBalance) ||
             !std::isfinite(adverseMove) || !std::isfinite(closePrice) ||
