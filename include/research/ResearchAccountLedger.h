@@ -285,8 +285,14 @@ public:
         const double candidateWallet = state_.walletBalance + cashFlow;
         const double candidateFunding = state_.cumulativeFunding + cashFlow;
         const double candidateEquity = candidateWallet + state_.unrealizedPnL;
+        const double candidateAvailable =
+            candidateEquity - state_.initialMargin;
+        const double candidateLiquidationEquity =
+            candidateEquity - (state_.equity - state_.liquidationEquity);
         if (!std::isfinite(cashFlow) || !std::isfinite(candidateWallet) ||
-            !std::isfinite(candidateFunding) || !std::isfinite(candidateEquity))
+            !std::isfinite(candidateFunding) || !std::isfinite(candidateEquity) ||
+            !std::isfinite(candidateAvailable) ||
+            !std::isfinite(candidateLiquidationEquity))
             return LedgerResult::InvalidInput;
 
         appliedFundingIds_.insert(event.eventId);
