@@ -121,6 +121,45 @@ int testLiquidationEquity() {
     return 0;
 }
 
+int testExposureAndStopRiskLimits() {
+    research::ResearchAccountLedger ledger(10000.0);
+    if (ledger.checkOrderRisk(0.01, 60000.0, 59000.0) !=
+        research::RiskCheckResult::Approved) return 1;
+    if (ledger.checkOrderRisk(0.10, 60000.0, 59000.0) !=
+        research::RiskCheckResult::StopRiskLimit) return 2;
+    if (ledger.checkOrderRisk(0.20, 60000.0, 59000.0) !=
+        research::RiskCheckResult::ExposureLimit) return 3;
+    if (ledger.checkOrderRisk(0.01, 60000.0, 61000.0) !=
+        research::RiskCheckResult::InvalidInput) return 4;
+    return 0;
+}
+
+int testRiskModes() {
+    research::ResearchAccountLedger ledger(10000.0);
+    if (ledger.applyFill(makeFill("MODE-OPEN", true, 0.10, 60000.0, 0.30)) !=
+        research::LedgerResult::Applied) return 1;
+
+    ledger.setRiskMode(research::RiskMode::ReduceOnly);
+    if (ledger.checkOrderRisk(-0.05, 60000.0, 59000.0) !=
+        research::RiskCheckResult::Approved) return 2;
+    if (ledger.checkOrderRisk(0.01, 60000.0, 59000.0) !=
+        research::RiskCheckResult::ReduceOnlyViolation) return 3;
+
+    ledger.setRiskMode(research::RiskMode::Liquidating);
+    if (ledger.checkOrderRisk(-0.10, 60000.0, 59000.0) !=
+        research::RiskCheckResult::Approved) return 4;
+    if (ledger.checkOrderRisk(-0.11, 60000.0, 59000.0) !=
+        research::RiskCheckResult::ReduceOnlyViolation) return 5;
+
+    ledger.setRiskMode(research::RiskMode::Paused);
+    if (ledger.checkOrderRisk(-0.05, 60000.0, 59000.0) !=
+        research::RiskCheckResult::TradingPaused) return 6;
+    ledger.setRiskMode(research::RiskMode::Halted);
+    if (ledger.checkOrderRisk(-0.05, 60000.0, 59000.0) !=
+        research::RiskCheckResult::TradingPaused) return 7;
+    return 0;
+}
+
 int testValidationAndSymbolScope() {
     research::ResearchAccountLedger ledger(10000.0);
     if (ledger.applyFill(makeFill("", true, 0.01, 60000.0, 0.0)) != research::LedgerResult::InvalidInput) return 1;
@@ -143,7 +182,7 @@ int main() {
         {"duplicate fill", testDuplicateFill},
         {"funding and deduplication", testFundingAndDeduplication},
         {"liquidation equity", testLiquidationEquity},
-        {"validation and symbol scope", testValidationAndSymbolScope}
+        {"exposure and stop risk limits", testExposureAndStopRiskLimits},\n        {"risk modes", testRiskModes},\n        {"validation and symbol scope", testValidationAndSymbolScope}
     };
     for (const auto& test : tests) {
         const int result = test.run();
