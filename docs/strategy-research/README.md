@@ -46,7 +46,9 @@ A GitHub README, author's equity curve, notebook, or chat summary is not proof o
 | Volatility expansion | ATR expansion + breakout | Candidate/source notes | Check volume filters and intrabar execution |
 | Bollinger | Bandwidth expansion | Candidate/source notes | Distinguish volatility expansion from mean reversion |
 | Mean reversion | Bollinger + RSI | Candidate/source notes | Trend-regime losses are a key risk |
-| Grid | Fixed arithmetic grid | Source reviewed (external backtester) | Spot implementation; inventory and OHLC execution assumptions need adaptation |\n| Grid | Dynamic boundary-reset grid | Source reviewed (external implementation) | Spot-only accounting; reset/settlement ledger needs independent reconciliation |\n| Grid | ATR-adaptive trend-gated grid | Source reviewed (external implementation) | Same-close fill timing must be corrected before evaluation |
+| Grid | Fixed arithmetic grid | Source reviewed (external backtester) | Spot implementation; inventory and OHLC execution assumptions need adaptation |
+| Grid | Dynamic boundary-reset grid | Source reviewed (external implementation) | Spot-only accounting; reset/settlement ledger needs independent reconciliation |
+| Grid | ATR-adaptive trend-gated grid | Source reviewed (external implementation) | Same-close fill timing must be corrected before evaluation |
 | Statistical arbitrage | Z-score / cointegration pairs | Source reviewed (external crypto-futures framework) | Requires two instruments; funding/liquidation incomplete; defer under BTC-only data contract |
 
 This table is deliberately conservative. It does not claim that all candidates have been fetched, independently reproduced, ported, or backtested.
@@ -112,3 +114,4 @@ Each dated log should include:
 
 - `README.md`: project constraints, status definitions, review checklist, and AI handoff.
 - `2026-12-28-source-review.md`: initial consolidated source-review record for Turtle/Donchian and TSMOM.
+- `2026-12-28-grid-and-stat-arb-review.md`: source-level review of fixed/dynamic/adaptive grids and crypto-futures cointegration pairs.
