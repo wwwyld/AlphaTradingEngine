@@ -1,6 +1,7 @@
 #include "research/RegimePortfolioBacktest.h"
 
-#include <iostream>\n#include <cmath>
+#include <iostream>
+#include <cmath>
 #include <vector>
 
 int main() {
