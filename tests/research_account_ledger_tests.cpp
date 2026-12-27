@@ -340,16 +340,19 @@ int main() {
         {"liquidation execution and deduplication", testLiquidationExecutionAndDeduplication},
         {"long liquidation execution", testLongLiquidationExecution},
         {"liquidation config rejects non-positive close price", testLiquidationConfigRejectsNonPositiveClosePrice},
-        {"fill does not overwrite mark price", testFillDoesNotOverwriteMarkPrice},\n        {"ledger rejects out-of-order events", testLedgerRejectsOutOfOrderEvents},
+        {"fill does not overwrite mark price", testFillDoesNotOverwriteMarkPrice},
+        {"ledger rejects out-of-order events", testLedgerRejectsOutOfOrderEvents},
         {"validation and symbol scope", testValidationAndSymbolScope}
     };
     for (const auto& test : tests) {
         const int result = test.run();
         if (result != 0) {
-            std::cerr << test.name << " failed: " << result << '\n';
+            std::cerr << test.name << " failed: " << result << '
+';
             return result;
         }
     }
-    std::cout << "research account ledger tests passed\n";
+    std::cout << "research account ledger tests passed
+";
     return 0;
 }
