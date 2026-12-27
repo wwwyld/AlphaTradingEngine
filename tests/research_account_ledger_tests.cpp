@@ -189,12 +189,10 @@ int main() {
     for (const auto& test : tests) {
         const int result = test.run();
         if (result != 0) {
-            std::cerr << test.name << " failed: " << result << '
-';
+            std::cerr << test.name << " failed: " << result << '\n';
             return result;
         }
     }
-    std::cout << "research account ledger tests passed
-";
+    std::cout << "research account ledger tests passed\n";
     return 0;
 }
