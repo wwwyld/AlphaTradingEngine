@@ -118,6 +118,28 @@ int main() {
         research::ResearchExecutionStatus::RiskRejected ||
         !closeTo(adapter.snapshot().signedPositionQty, 0.006)) return 10;
 
+    // Short execution must apply adverse sell slippage and receive positive funding.
+    research::ResearchAccountLedger shortLedger(10000.0);
+    research::ResearchExecutionAdapter shortAdapter(shortLedger);
+    if (shortAdapter.markToMarket(60000.0, 1000) !=
+        research::ResearchEventResult::Applied) return 20;
+    research::ResearchExecutionRequest shortEntry;
+    shortEntry.requestId = "adapter-short-entry";
+    shortEntry.signedQuantity = -0.01;
+    shortEntry.expectedPrice = 60000.0;
+    shortEntry.stopPrice = 61000.0;
+    shortEntry.timestampMs = 1000;
+    const auto shortOpened = shortAdapter.execute(shortEntry);
+    if (shortOpened.status != research::ResearchExecutionStatus::Filled ||
+        !closeTo(shortOpened.fill.price, 59988.0) ||
+        !closeTo(shortOpened.fill.feeAmount, 0.29994) ||
+        !closeTo(shortOpened.snapshot.signedPositionQty, -0.01)) return 21;
+    if (shortAdapter.markToMarket(59000.0, 2000) !=
+        research::ResearchEventResult::Applied) return 22;
+    if (shortAdapter.applyFunding({"adapter-short-funding", 2000, 0.0001}) !=
+        research::ResearchEventResult::Applied ||
+        !closeTo(shortAdapter.snapshot().cumulativeFunding, 0.059)) return 23;
+
     // Older events are rejected before they reach the ledger.
     if (adapter.markToMarket(60000.0, 2500) !=
         research::ResearchEventResult::InvalidInput) return 11;
