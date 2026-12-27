@@ -243,6 +243,39 @@ int testLiquidationExecutionAndDeduplication() {
     return 0;
 }
 
+int testLongLiquidationExecution() {
+    research::ResearchAccountLedger ledger(10000.0);
+    if (ledger.applyFill(makeFill("FORCE-LONG", true, 0.10, 60000.0, 0.30)) !=
+        research::LedgerResult::Applied) return 1;
+    if (!ledger.markToMarket(10000.0) ||
+        ledger.riskMode() != research::RiskMode::Liquidating) return 2;
+
+    const double expectedFillPrice = 10000.0 * 0.9998;
+    const double expectedFee = 0.10 * expectedFillPrice * 0.0005;
+    const double expectedRealized = 0.10 * (expectedFillPrice - 60000.0);
+    if (ledger.executeLiquidation("liq-long-1", 3000) !=
+        research::LedgerResult::Applied) return 3;
+    const auto& after = ledger.snapshot();
+    if (!closeTo(after.signedPositionQty, 0.0) ||
+        !closeTo(after.realizedTradingPnL, expectedRealized) ||
+        !closeTo(after.totalTradingFees, 0.30 + expectedFee) ||
+        !closeTo(after.walletBalance, 10000.0 + expectedRealized - 0.30 - expectedFee))
+        return 4;
+    return 0;
+}
+
+int testLiquidationConfigRejectsNonPositiveClosePrice() {
+    research::ResearchLedgerConfig badConfig;
+    badConfig.closeSlippageBps = 10000.0;
+    research::ResearchAccountLedger invalid(10000.0, badConfig);
+    if (invalid.valid()) return 1;
+
+    badConfig.closeSlippageBps = 9999.0;
+    research::ResearchAccountLedger validNearLimit(10000.0, badConfig);
+    if (!validNearLimit.valid()) return 2;
+    return 0;
+}
+
 int testValidationAndSymbolScope() {
     research::ResearchAccountLedger ledger(10000.0);
     if (ledger.applyFill(makeFill("", true, 0.01, 60000.0, 0.0)) != research::LedgerResult::InvalidInput) return 1;
@@ -270,6 +303,8 @@ int main() {
         {"automatic margin risk escalation", testAutomaticMarginRiskEscalation},
         {"risk mode recovery requires healthy margin", testRiskModeRecoveryRequiresHealthyMargin},
         {"liquidation execution and deduplication", testLiquidationExecutionAndDeduplication},
+        {"long liquidation execution", testLongLiquidationExecution},
+        {"liquidation config rejects non-positive close price", testLiquidationConfigRejectsNonPositiveClosePrice},
         {"validation and symbol scope", testValidationAndSymbolScope}
     };
     for (const auto& test : tests) {
