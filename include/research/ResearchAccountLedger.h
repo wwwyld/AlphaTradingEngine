@@ -287,11 +287,22 @@ public:
         const double candidateEquity = candidateWallet + state_.unrealizedPnL;
         const double candidateAvailable =
             candidateEquity - state_.initialMargin;
+        const double adverseMove =
+            state_.markPrice * config_.closeSlippageBps / 10000.0;
+        const double closePrice = state_.signedPositionQty > 0.0
+            ? state_.markPrice - adverseMove : state_.markPrice + adverseMove;
+        const double closeFee =
+            std::abs(state_.signedPositionQty * closePrice) *
+            config_.closeTakerFeeRate;
+        const double slippageCost =
+            std::abs(state_.signedPositionQty) * adverseMove;
         const double candidateLiquidationEquity =
-            candidateEquity - (state_.equity - state_.liquidationEquity);
+            candidateEquity - closeFee - slippageCost;
         if (!std::isfinite(cashFlow) || !std::isfinite(candidateWallet) ||
             !std::isfinite(candidateFunding) || !std::isfinite(candidateEquity) ||
-            !std::isfinite(candidateAvailable) ||
+            !std::isfinite(candidateAvailable) || !std::isfinite(adverseMove) ||
+            !std::isfinite(closePrice) || !std::isfinite(closeFee) ||
+            !std::isfinite(slippageCost) ||
             !std::isfinite(candidateLiquidationEquity))
             return LedgerResult::InvalidInput;
 
