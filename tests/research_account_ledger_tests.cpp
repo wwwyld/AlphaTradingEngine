@@ -1,0 +1,157 @@
+#include "research/ResearchAccountLedger.h"
+
+#include <cmath>
+#include <iostream>
+#include <string>
+#include <utility>
+
+namespace {
+bool closeTo(double a, double b, double eps = 1e-8) {
+    return std::abs(a - b) <= eps;
+}
+
+research::ResearchFill makeFill(std::string id, bool buy, double qty,
+                                double price, double fee, std::int64_t ts = 1) {
+    research::ResearchFill f;
+    f.fillId = std::move(id);
+    f.orderId = "order-" + f.fillId;
+    f.timestamp = ts;
+    f.quantity = qty;
+    f.price = price;
+    f.feeAmount = fee;
+    f.isBuy = buy;
+    return f;
+}
+
+int testLongRoundTrip() {
+    research::ResearchAccountLedger ledger(10000.0);
+    if (!ledger.valid()) return 1;
+    if (ledger.applyFill(makeFill("L-OPEN", true, 0.01, 60000.0, 0.30)) != research::LedgerResult::Applied) return 2;
+    if (!ledger.markToMarket(61000.0)) return 3;
+    const auto& open = ledger.snapshot();
+    if (!closeTo(open.walletBalance, 9999.70) || !closeTo(open.unrealizedPnL, 10.0) ||
+        !closeTo(open.equity, 10009.70) || !closeTo(open.grossNotional, 610.0) ||
+        !closeTo(open.initialMargin, 610.0) || !closeTo(open.availableBalance, 9399.70)) return 4;
+    if (ledger.applyFill(makeFill("L-CLOSE", false, 0.01, 60900.0, 0.3045, 2)) != research::LedgerResult::Applied) return 5;
+    const auto& closed = ledger.snapshot();
+    if (!closeTo(closed.realizedTradingPnL, 9.0) ||
+        !closeTo(closed.totalTradingFees, 0.6045) ||
+        !closeTo(closed.walletBalance, 10008.3955) ||
+        !closeTo(closed.equity, 10008.3955) ||
+        !closeTo(closed.signedPositionQty, 0.0)) return 6;
+    return 0;
+}
+
+int testShortRoundTrip() {
+    research::ResearchAccountLedger ledger(10000.0);
+    if (ledger.applyFill(makeFill("S-OPEN", false, 0.01, 60000.0, 0.30)) != research::LedgerResult::Applied) return 1;
+    if (!ledger.markToMarket(59000.0)) return 2;
+    if (!closeTo(ledger.snapshot().walletBalance, 9999.70) ||
+        !closeTo(ledger.snapshot().unrealizedPnL, 10.0) ||
+        !closeTo(ledger.snapshot().equity, 10009.70) ||
+        !closeTo(ledger.snapshot().initialMargin, 590.0)) return 3;
+    if (ledger.applyFill(makeFill("S-CLOSE", true, 0.01, 59100.0, 0.2955, 2)) != research::LedgerResult::Applied) return 4;
+    if (!closeTo(ledger.snapshot().realizedTradingPnL, 9.0) ||
+        !closeTo(ledger.snapshot().totalTradingFees, 0.5955) ||
+        !closeTo(ledger.snapshot().equity, 10008.4045) ||
+        !closeTo(ledger.snapshot().signedPositionQty, 0.0)) return 5;
+    return 0;
+}
+
+int testPartialCloseAndReversal() {
+    research::ResearchAccountLedger ledger(10000.0);
+    ledger.applyFill(makeFill("P-OPEN", true, 0.02, 60000.0, 0.0));
+    ledger.applyFill(makeFill("P-CLOSE", false, 0.005, 61000.0, 0.0, 2));
+    if (!closeTo(ledger.snapshot().realizedTradingPnL, 5.0) ||
+        !closeTo(ledger.snapshot().signedPositionQty, 0.015) ||
+        !closeTo(ledger.snapshot().averageEntryPrice, 60000.0)) return 1;
+    ledger.markToMarket(61000.0);
+    if (!closeTo(ledger.snapshot().unrealizedPnL, 15.0)) return 2;
+    ledger.applyFill(makeFill("P-REVERSE", false, 0.02, 59000.0, 0.0, 3));
+    if (!closeTo(ledger.snapshot().realizedTradingPnL, -10.0) ||
+        !closeTo(ledger.snapshot().signedPositionQty, -0.005) ||
+        !closeTo(ledger.snapshot().averageEntryPrice, 59000.0) ||
+        !closeTo(ledger.snapshot().unrealizedPnL, 0.0)) return 3;
+    return 0;
+}
+
+int testDuplicateFill() {
+    research::ResearchAccountLedger ledger(10000.0);
+    const auto f = makeFill("DUP-1", true, 0.01, 60000.0, 0.30);
+    if (ledger.applyFill(f) != research::LedgerResult::Applied) return 1;
+    const auto before = ledger.snapshot();
+    if (ledger.applyFill(f) != research::LedgerResult::Duplicate) return 2;
+    const auto& after = ledger.snapshot();
+    if (!closeTo(after.walletBalance, before.walletBalance) ||
+        !closeTo(after.signedPositionQty, before.signedPositionQty) ||
+        !closeTo(after.totalTradingFees, before.totalTradingFees) ||
+        !closeTo(after.realizedTradingPnL, before.realizedTradingPnL)) return 3;
+    return 0;
+}
+
+int testFundingAndDeduplication() {
+    research::ResearchAccountLedger longs(10000.0);
+    longs.applyFill(makeFill("F-LONG", true, 0.01, 60000.0, 0.0));
+    research::FundingEvent event{"funding-1", 1000, 0.0001};
+    if (longs.applyFunding(event) != research::LedgerResult::Applied ||
+        !closeTo(longs.snapshot().cumulativeFunding, -0.06)) return 1;
+    const double wallet = longs.snapshot().walletBalance;
+    if (longs.applyFunding(event) != research::LedgerResult::Duplicate ||
+        !closeTo(longs.snapshot().walletBalance, wallet)) return 2;
+    if (longs.applyFunding({"other-id-same-time", 1000, 0.0001}) != research::LedgerResult::Duplicate) return 3;
+
+    research::ResearchAccountLedger shorts(10000.0);
+    shorts.applyFill(makeFill("F-SHORT", false, 0.01, 60000.0, 0.0));
+    if (shorts.applyFunding({"funding-short", 1000, 0.0001}) != research::LedgerResult::Applied ||
+        !closeTo(shorts.snapshot().cumulativeFunding, 0.06)) return 4;
+    return 0;
+}
+
+int testLiquidationEquity() {
+    research::ResearchAccountLedger ledger(10000.0);
+    ledger.applyFill(makeFill("LIQ-OPEN", true, 0.01, 60000.0, 0.30));
+    ledger.markToMarket(61000.0);
+    const auto& s = ledger.snapshot();
+    const double adverseMove = 61000.0 * 2.0 / 10000.0;
+    const double closePrice = 61000.0 - adverseMove;
+    const double closeFee = 0.01 * closePrice * 0.0005;
+    const double expected = s.equity - 0.01 * adverseMove - closeFee;
+    if (!closeTo(s.liquidationEquity, expected) ||
+        !(s.liquidationEquity < s.equity)) return 1;
+    return 0;
+}
+
+int testValidationAndSymbolScope() {
+    research::ResearchAccountLedger ledger(10000.0);
+    if (ledger.applyFill(makeFill("", true, 0.01, 60000.0, 0.0)) != research::LedgerResult::InvalidInput) return 1;
+    if (ledger.applyFill(makeFill("BAD-QTY", true, -0.01, 60000.0, 0.0)) != research::LedgerResult::InvalidInput) return 2;
+    auto other = makeFill("OTHER-SYMBOL", true, 0.01, 60000.0, 0.0);
+    other.symbol = "ETHUSDT";
+    if (ledger.applyFill(other) != research::LedgerResult::UnsupportedSymbol) return 3;
+    research::ResearchLedgerConfig badConfig;
+    badConfig.maxLeverage = 0.5;
+    if (research::ResearchAccountLedger invalid(10000.0, badConfig); invalid.valid()) return 4;
+    return 0;
+}
+}
+
+int main() {
+    const struct { const char* name; int (*run)(); } tests[] = {
+        {"long round trip", testLongRoundTrip},
+        {"short round trip", testShortRoundTrip},
+        {"partial close and reversal", testPartialCloseAndReversal},
+        {"duplicate fill", testDuplicateFill},
+        {"funding and deduplication", testFundingAndDeduplication},
+        {"liquidation equity", testLiquidationEquity},
+        {"validation and symbol scope", testValidationAndSymbolScope}
+    };
+    for (const auto& test : tests) {
+        const int result = test.run();
+        if (result != 0) {
+            std::cerr << test.name << " failed: " << result << '\n';
+            return result;
+        }
+    }
+    std::cout << "research account ledger tests passed\n";
+    return 0;
+}
