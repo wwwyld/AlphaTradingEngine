@@ -63,7 +63,10 @@ public:
             std::isfinite(config_.takerFeeRate) &&
             config_.takerFeeRate >= 0.0 && config_.takerFeeRate <= 0.1 &&
             std::isfinite(config_.slippageBps) &&
-            config_.slippageBps >= 0.0 && config_.slippageBps < 10000.0;
+            config_.slippageBps >= 0.0 && config_.slippageBps < 10000.0 &&
+            config_.symbol == ledger_.config().symbol &&
+            std::abs(config_.takerFeeRate - ledger_.config().closeTakerFeeRate) <= 1e-12 &&
+            std::abs(config_.slippageBps - ledger_.config().closeSlippageBps) <= 1e-12;
     }
 
     bool valid() const { return valid_; }
@@ -87,20 +90,26 @@ public:
         }
         seenRequestIds_.insert(request.requestId);
 
+        const bool isBuy = request.signedQuantity > 0.0;
+        const double slip = config_.slippageBps / 10000.0;
+        const double fillPrice = request.expectedPrice *
+            (isBuy ? 1.0 + slip : 1.0 - slip);
+        const double quantity = std::abs(request.signedQuantity);
+        if (!std::isfinite(fillPrice) || fillPrice <= 0.0) {
+            out.status = ResearchExecutionStatus::InvalidRequest;
+            return out;
+        }
+
+        // Check exposure and stop risk against the adverse simulated fill price,
+        // not the pre-slippage reference price.
         out.riskResult = ledger_.checkOrderRisk(
-            request.signedQuantity, request.expectedPrice,
+            request.signedQuantity, fillPrice,
             request.stopPrice, request.reduceOnly);
         if (out.riskResult != RiskCheckResult::Approved) {
             out.status = ResearchExecutionStatus::RiskRejected;
             out.snapshot = ledger_.snapshot();
             return out;
         }
-
-        const bool isBuy = request.signedQuantity > 0.0;
-        const double slip = config_.slippageBps / 10000.0;
-        const double fillPrice = request.expectedPrice *
-            (isBuy ? 1.0 + slip : 1.0 - slip);
-        const double quantity = std::abs(request.signedQuantity);
         const double fee = quantity * fillPrice * config_.takerFeeRate;
         if (!std::isfinite(fillPrice) || fillPrice <= 0.0 ||
             !std::isfinite(fee) || fee < 0.0) {
