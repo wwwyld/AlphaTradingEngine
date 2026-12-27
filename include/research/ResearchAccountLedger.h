@@ -268,6 +268,15 @@ private:
             ? state_.grossNotional / state_.equity
             : (state_.grossNotional > 0.0 ? INFINITY : 0.0);
 
+        // Escalate risk automatically; recovery requires an explicit operator reset.
+        if (riskMode_ == RiskMode::Active) {
+            if (state_.equity <= state_.maintenanceMargin) {
+                riskMode_ = RiskMode::Liquidating;
+            } else if (state_.availableBalance < 0.0) {
+                riskMode_ = RiskMode::ReduceOnly;
+            }
+        }
+
         if (qty == 0.0 || mark <= 0.0) {
             state_.liquidationEquity = state_.equity;
             return;
