@@ -400,6 +400,19 @@ int testLedgerRejectsOutOfOrderEvents() {
     return 0;
 }
 
+int testOrderRiskRejectsOverflow() {
+    research::ResearchAccountLedger ledger(10000.0);
+    const auto result = ledger.checkOrderRisk(1e308, 1e308, 1e307);
+    if (result != research::RiskCheckResult::ExposureLimit) return 1;
+
+    // A finite input pair may still overflow while deriving the projected quantity.
+    research::ResearchAccountLedger largeLedger(1.0e308);
+    const auto quantityOverflow =
+        largeLedger.checkOrderRisk(1.0e308, 1.0, 0.5);
+    if (quantityOverflow != research::RiskCheckResult::InvalidInput) return 2;
+    return 0;
+}
+
 int testValidationAndSymbolScope() {
     research::ResearchAccountLedger ledger(10000.0);
     if (ledger.applyFill(makeFill("", true, 0.01, 60000.0, 0.0)) != research::LedgerResult::InvalidInput) return 1;
@@ -435,6 +448,7 @@ int main() {
         {"funding rejects derived overflow without mutation", testFundingRejectsDerivedOverflowWithoutMutation},
         {"mark to market rejects overflow without mutation", testMarkToMarketRejectsOverflowWithoutMutation},
         {"ledger rejects out-of-order events", testLedgerRejectsOutOfOrderEvents},
+        {"order risk rejects overflow", testOrderRiskRejectsOverflow},
         {"validation and symbol scope", testValidationAndSymbolScope}
     };
     for (const auto& test : tests) {
