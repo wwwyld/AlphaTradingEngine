@@ -100,10 +100,10 @@ public:
             return out;
         }
 
-        // Check exposure and stop risk against the adverse simulated fill price,
-        // not the pre-slippage reference price.
+        // The ledger risk check models adverse entry slippage internally.
+        // Pass the unslipped reference price so stop-risk costs are not counted twice.
         out.riskResult = ledger_.checkOrderRisk(
-            request.signedQuantity, fillPrice,
+            request.signedQuantity, request.expectedPrice,
             request.stopPrice, request.reduceOnly);
         if (out.riskResult != RiskCheckResult::Approved) {
             out.status = ResearchExecutionStatus::RiskRejected;
