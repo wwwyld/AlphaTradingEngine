@@ -185,6 +185,31 @@ int testAutomaticMarginRiskEscalation() {
     return 0;
 }
 
+int testRiskModeRecoveryRequiresHealthyMargin() {
+    research::ResearchAccountLedger ledger(10000.0);
+    if (ledger.applyFill(makeFill("RECOVERY-SHORT", false, 0.10, 60000.0, 0.30)) !=
+        research::LedgerResult::Applied) return 1;
+
+    if (!ledger.markToMarket(100000.0) ||
+        ledger.riskMode() != research::RiskMode::ReduceOnly) return 2;
+    if (ledger.setRiskMode(research::RiskMode::Active)) return 3;
+    if (ledger.riskMode() != research::RiskMode::ReduceOnly) return 4;
+
+    // Favorable recovery alone does not silently clear the restrictive mode.
+    if (!ledger.markToMarket(50000.0) ||
+        ledger.riskMode() != research::RiskMode::ReduceOnly) return 5;
+    if (!ledger.setRiskMode(research::RiskMode::Active)) return 6;
+    if (ledger.riskMode() != research::RiskMode::Active) return 7;
+
+    // The same guard also applies after liquidation mode has been entered.
+    if (!ledger.markToMarket(160000.0) ||
+        ledger.riskMode() != research::RiskMode::Liquidating) return 8;
+    if (ledger.setRiskMode(research::RiskMode::Active)) return 9;
+    if (!ledger.markToMarket(50000.0)) return 10;
+    if (!ledger.setRiskMode(research::RiskMode::Active)) return 11;
+    return 0;
+}
+
 int testValidationAndSymbolScope() {
     research::ResearchAccountLedger ledger(10000.0);
     if (ledger.applyFill(makeFill("", true, 0.01, 60000.0, 0.0)) != research::LedgerResult::InvalidInput) return 1;
@@ -210,6 +235,7 @@ int main() {
         {"exposure and stop risk limits", testExposureAndStopRiskLimits},
         {"risk modes", testRiskModes},
         {"automatic margin risk escalation", testAutomaticMarginRiskEscalation},
+        {"risk mode recovery requires healthy margin", testRiskModeRecoveryRequiresHealthyMargin},
         {"validation and symbol scope", testValidationAndSymbolScope}
     };
     for (const auto& test : tests) {
