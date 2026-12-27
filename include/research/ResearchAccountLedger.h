@@ -281,11 +281,13 @@ private:
             ? state_.grossNotional / state_.equity
             : (state_.grossNotional > 0.0 ? INFINITY : 0.0);
 
-        // Escalate risk automatically; recovery requires an explicit operator reset.
-        if (riskMode_ == RiskMode::Active) {
+        // Escalate monotonically: ReduceOnly can still deteriorate into
+        // Liquidating. Recovery requires an explicit, health-checked reset.
+        if (riskMode_ == RiskMode::Active || riskMode_ == RiskMode::ReduceOnly) {
             if (state_.equity <= state_.maintenanceMargin) {
                 riskMode_ = RiskMode::Liquidating;
-            } else if (state_.availableBalance < 0.0) {
+            } else if (riskMode_ == RiskMode::Active &&
+                       state_.availableBalance < 0.0) {
                 riskMode_ = RiskMode::ReduceOnly;
             }
         }
