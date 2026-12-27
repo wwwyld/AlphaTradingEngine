@@ -92,7 +92,7 @@ int testDuplicateFill() {
 int testFundingAndDeduplication() {
     research::ResearchAccountLedger longs(10000.0);
     longs.applyFill(makeFill("F-LONG", true, 0.01, 60000.0, 0.0));
-    research::FundingEvent event{"funding-1", 1000, 0.0001};
+    research::LedgerFundingEvent event{"funding-1", 1000, 0.0001};
     if (longs.applyFunding(event) != research::LedgerResult::Applied ||
         !closeTo(longs.snapshot().cumulativeFunding, -0.06)) return 1;
     const double wallet = longs.snapshot().walletBalance;
