@@ -80,6 +80,8 @@ public:
 
     RiskMode riskMode() const { return riskMode_; }
 
+    const ResearchLedgerConfig& config() const { return config_; }
+
     // Operator-controlled modes may be entered at any time, but Active can
     // only be restored after margin health has recovered.
     bool setRiskMode(RiskMode mode)
