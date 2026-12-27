@@ -1,0 +1,38 @@
+name: Round 51 Metrics daily archive seam audit
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/recursive-market-structure
+    paths:
+      - .github/workflows/round51-daily-seam-audit.yml
+permissions:
+  contents: read
+jobs:
+  seam:
+    runs-on: ubuntu-latest
+    timeout-minutes: 31
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download adjacent daily Metrics and aggTrades
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/round51-data
+          base="https://data.binance.vision/data/futures/um"
+          dates=("2026-06-24" "2026-06-25" "2026-06-26" "2026-11-15" "2026-11-16" "2026-11-17")
+          for day in "${dates[@]}"; do
+            for rel in "daily/metrics/BTCUSDT/BTCUSDT-metrics-${day}.zip" "daily/aggTrades/BTCUSDT/BTCUSDT-aggTrades-${day}.zip"; do
+              name="${rel##*/}"
+              curl -fsSL --retry 2 "${base}/${rel}" -o "/tmp/round51-data/${name}"
+              curl -fsSL --retry 2 "${base}/${rel}.CHECKSUM" -o "/tmp/round51-data/${name}.CHECKSUM"
+              (cd /tmp/round51-data && sha256sum -c "${name}.CHECKSUM")
+            done
+          done
+      - name: Inspect midnight seams
+        run: python tools/research/daily_metrics_boundary_seam_audit51.py | tee /tmp/round51-data/seams.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round51-daily-seam-audit-${{ github.run_id }}
+          path: /tmp/round51-data/
+          retention-days: 30

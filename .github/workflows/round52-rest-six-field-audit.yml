@@ -1,0 +1,35 @@
+name: Round 52 Metrics six-field REST semantics audit
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/recursive-market-structure
+    paths:
+      - .github/workflows/round52-rest-six-field-audit.yml
+permissions:
+  contents: read
+jobs:
+  rest_audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 27
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Metrics archive and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/round52-data
+          base="https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT"
+          name="BTCUSDT-metrics-2026-12-20.zip"
+          curl -fsSL --retry 2 "${base}/${name}" -o "/tmp/round52-data/${name}"
+          curl -fsSL --retry 2 "${base}/${name}.CHECKSUM" -o "/tmp/round52-data/${name}.CHECKSUM"
+          (cd /tmp/round52-data && sha256sum -c "${name}.CHECKSUM")
+      - name: Compare all six fields with official REST endpoints
+        run: |
+          set -euo pipefail
+          python tools/research/metrics_rest_six_field_semantics52.py | tee /tmp/round52-data/rest-field-comparison.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round52-rest-six-field-audit-${{ github.run_id }}
+          path: /tmp/round52-data/
+          retention-days: 30

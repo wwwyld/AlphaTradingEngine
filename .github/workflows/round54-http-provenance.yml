@@ -1,0 +1,38 @@
+name: Round 54 Metrics archive HTTP provenance audit
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/recursive-market-structure
+    paths:
+      - .github/workflows/round54-http-provenance.yml
+permissions:
+  contents: read
+jobs:
+  provenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 21
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Metrics objects with headers and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/round54-data
+          base="https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT"
+          dates=("2026-06-23" "2026-06-24" "2026-06-25" "2026-06-26" "2026-11-14" "2026-11-15" "2026-11-16" "2026-11-17")
+          for day in "${dates[@]}"; do
+            name="BTCUSDT-metrics-${day}.zip"
+            curl -fsSL --retry 2 -D "/tmp/round54-data/${name}.headers" "${base}/${name}" -o "/tmp/round54-data/${name}"
+            curl -fsSL --retry 2 "${base}/${name}.CHECKSUM" -o "/tmp/round54-data/${name}.CHECKSUM"
+          done
+      - name: Verify and summarize object provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/research/metrics_archive_http_provenance54.py | tee /tmp/round54-data/provenance.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round54-http-provenance-${{ github.run_id }}
+          path: /tmp/round54-data/
+          retention-days: 30

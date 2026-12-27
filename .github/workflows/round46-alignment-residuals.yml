@@ -1,0 +1,38 @@
+name: Round 46 Metrics Kline residual diagnostics
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/recursive-market-structure
+    paths:
+      - .github/workflows/round46-alignment-residuals.yml
+permissions:
+  contents: read
+jobs:
+  residuals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download six cross-year samples
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/round46-data
+          base="https://data.binance.vision/data/futures/um"
+          dates=("2024-03-15" "2024-09-15" "2025-03-15" "2025-09-15" "2026-03-15" "2026-09-15")
+          for day in "${dates[@]}"; do
+            for rel in "daily/metrics/BTCUSDT/BTCUSDT-metrics-${day}.zip" "daily/klines/BTCUSDT/5m/BTCUSDT-5m-${day}.zip"; do
+              name="${rel##*/}"
+              curl -fsSL --retry 2 "${base}/${rel}" -o "/tmp/round46-data/${name}"
+              curl -fsSL --retry 2 "${base}/${rel}.CHECKSUM" -o "/tmp/round46-data/${name}.CHECKSUM"
+              (cd /tmp/round46-data && sha256sum -c "${name}.CHECKSUM")
+            done
+          done
+      - name: Calculate aligned residual distribution
+        run: python tools/research/alignment_residual_diagnostics46.py | tee /tmp/round46-data/residuals.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round46-alignment-residuals-${{ github.run_id }}
+          path: /tmp/round46-data/
+          retention-days: 30

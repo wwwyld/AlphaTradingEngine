@@ -1,0 +1,41 @@
+name: Round 58 Cross-year OI mark-price alignment
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/recursive-market-structure
+    paths:
+      - .github/workflows/round58-cross-year-oi-alignment.yml
+permissions:
+  contents: read
+jobs:
+  cross_year:
+    runs-on: ubuntu-latest
+    timeout-minutes: 36
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Metrics and mark-price archives across years
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/round58-data
+          base="https://data.binance.vision/data/futures/um/daily"
+          dates=("2023-03-15" "2023-09-15" "2024-03-15" "2024-09-15" "2025-03-15" "2025-09-15" "2026-03-15" "2026-06-24" "2026-06-25" "2026-09-28" "2026-11-15" "2026-11-16")
+          for day in "${dates[@]}"; do
+            for rel in "metrics/BTCUSDT/BTCUSDT-metrics-${day}.zip" "markPriceKlines/BTCUSDT/5m/BTCUSDT-5m-${day}.zip"; do
+              name="${rel##*/}"
+              curl -fsSL --retry 2 "${base}/${rel}" -o "/tmp/round58-data/${name}"
+              curl -fsSL --retry 2 "${base}/${rel}.CHECKSUM" -o "/tmp/round58-data/${name}.CHECKSUM"
+              (cd /tmp/round58-data && sha256sum -c "${name}.CHECKSUM")
+            done
+          done
+      - name: Compare OI valuation timestamps
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/research/cross_year_oi_markprice_alignment58.py | tee /tmp/round58-data/cross-year-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: round58-cross-year-oi-alignment-${{ github.run_id }}
+          path: /tmp/round58-data/
+          retention-days: 30

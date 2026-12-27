@@ -21,3 +21,148 @@ jobs:
         run: cmake --build build --parallel 2
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  round63-long-short-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run checksum-verified Round 63 audit
+        run: |
+          set -o pipefail
+          python tools/research/long_short_disagreement63.py | tee /tmp/round63-console.json
+      - name: Upload Round 63 results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: round63-long-short-disagreement-${{ github.run_id }}
+          path: /tmp/round63/
+          retention-days: 30
+
+  round64-monthly-long-short-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run 36-month checksum-verified audit
+        run: |
+          set -o pipefail
+          python tools/research/long_short_monthly_audit64.py | tee /tmp/round64-console.json
+      - name: Upload Round 64 results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: round64-monthly-long-short-${{ github.run_id }}
+          path: /tmp/round64/
+          retention-days: 30
+
+  round65-random-monthly-long-short-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run seeded random-day monthly audit
+        run: |
+          set -o pipefail
+          python tools/research/long_short_random_monthly_audit65.py | tee /tmp/round65-console.json
+      - name: Upload Round 65 results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: round65-random-monthly-long-short-${{ github.run_id }}
+          path: /tmp/round65/
+          retention-days: 30
+
+  round66-account-position-context-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compare account-position gap with OI, taker flow and price context
+        run: |
+          set -o pipefail
+          python tools/research/account_position_gap_context66.py | tee /tmp/round66-console.json
+      - name: Upload Round 66 results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: round66-account-position-context-${{ github.run_id }}
+          path: /tmp/round66/
+          retention-days: 30
+
+  round67-ratio-gap-transition-event-study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run transition event study with matched controls
+        run: |
+          set -o pipefail
+          python tools/research/ratio_gap_transition_event_study67.py | tee /tmp/round67-console.json
+      - name: Upload Round 67 results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: round67-ratio-gap-transition-${{ github.run_id }}
+          path: /tmp/round67/
+          retention-days: 30
+  round68-ratio-gap-transition-matched-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run one-to-one non-overlapping matched transition study
+        run: |
+          set -o pipefail
+          python tools/research/ratio_gap_transition_event_study68.py | tee /tmp/round68-console.json
+      - name: Upload Round 68 results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: round68-ratio-gap-transition-matched-${{ github.run_id }}
+          path: /tmp/round68/
+          retention-days: 30
+  round70-ratio-gap-joint-matching-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run joint volatility and absolute-return matched transition study
+        run: |
+          set -o pipefail
+          python tools/research/ratio_gap_transition_event_study70.py | tee /tmp/round70-console.json
+      - name: Upload Round 70 results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: round70-ratio-gap-joint-matching-${{ github.run_id }}
+          path: /tmp/round70/
+          retention-days: 30
