@@ -118,6 +118,96 @@ int main() {
         return 11;
     }
 
+    // Deterministic short trade: reconcile the legacy backtest against the
+    // adapter and ledger, including a positive funding payment to the short.
+    auto shortBars = bars;
+    std::vector<market::Regime> shortRegimes(3, market::Regime::Unknown);
+    shortRegimes[0] = market::Regime::Downtrend;
+    std::vector<research::BacktestSignal> shortSignals(3);
+    shortSignals[0] = {research::TradeSide::Short, 62000.0, 58000.0, true};
+    const auto shortBacktest = runner.run(
+        shortBars, shortRegimes, noSignals, shortSignals, noSignals,
+        std::vector<research::FundingEvent>{backtestFunding});
+    if (!shortBacktest.valid || shortBacktest.trades != 1 ||
+        shortBacktest.ledger.front().side != research::TradeSide::Short) return 20;
+
+    const auto& shortTrade = shortBacktest.ledger.front();
+    research::ResearchAccountLedger shortParityLedger(shortBacktest.initialEquity);
+    research::ResearchExecutionAdapter shortAdapter(shortParityLedger);
+    if (!shortAdapter.valid()) return 21;
+
+    const double shortRawEntry = shortTrade.entryPrice / (1.0 - slip);
+    const double shortRawExit = shortTrade.exitPrice / (1.0 + slip);
+    const auto shortEntryTimestamp = shortBars.candles[shortTrade.entryBar].openTimeMs;
+    if (shortAdapter.markToMarket(shortRawEntry, shortEntryTimestamp) !=
+        research::ResearchEventResult::Applied) return 22;
+
+    research::ResearchExecutionRequest shortEntryRequest;
+    shortEntryRequest.requestId = "short-reconcile-entry";
+    shortEntryRequest.symbol = shortBars.symbol;
+    shortEntryRequest.signedQuantity = -shortTrade.quantity;
+    shortEntryRequest.expectedPrice = shortRawEntry;
+    shortEntryRequest.stopPrice = shortSignals[0].stopPrice;
+    shortEntryRequest.timestampMs = shortEntryTimestamp;
+    const auto shortEntryResult = shortAdapter.execute(shortEntryRequest);
+    if (shortEntryResult.status != research::ResearchExecutionStatus::Filled ||
+        !closeTo(shortEntryResult.fill.price, shortTrade.entryPrice) ||
+        !closeTo(shortEntryResult.fill.feeAmount,
+                 shortTrade.quantity * shortTrade.entryPrice * 0.0005) ||
+        !closeTo(shortEntryResult.snapshot.signedPositionQty, -shortTrade.quantity))
+        return 23;
+
+    const double expectedShortWalletAfterEntry =
+        shortBacktest.initialEquity -
+        shortTrade.quantity * shortTrade.entryPrice * 0.0005;
+    if (!closeTo(shortEntryResult.snapshot.walletBalance,
+                 expectedShortWalletAfterEntry)) return 24;
+
+    if (shortAdapter.markToMarket(backtestFunding.markPrice,
+                                  backtestFunding.timestampMs) !=
+        research::ResearchEventResult::Applied) return 25;
+    const research::LedgerFundingEvent shortParityFunding{
+        "short-reconcile-funding", backtestFunding.timestampMs,
+        backtestFunding.fundingRate};
+    if (shortAdapter.applyFunding(shortParityFunding) !=
+        research::ResearchEventResult::Applied) return 26;
+    if (!closeTo(shortAdapter.snapshot().cumulativeFunding, shortTrade.funding) ||
+        shortTrade.funding <= 0.0) return 27;
+
+    const auto shortExitTimestamp =
+        shortBars.candles[shortTrade.exitBar].closeTimeMs;
+    if (shortAdapter.markToMarket(shortRawExit, shortExitTimestamp) !=
+        research::ResearchEventResult::Applied) return 28;
+
+    research::ResearchExecutionRequest shortExitRequest;
+    shortExitRequest.requestId = "short-reconcile-exit";
+    shortExitRequest.symbol = shortBars.symbol;
+    shortExitRequest.signedQuantity = shortTrade.quantity;
+    shortExitRequest.expectedPrice = shortRawExit;
+    shortExitRequest.stopPrice = shortSignals[0].stopPrice;
+    shortExitRequest.timestampMs = shortExitTimestamp;
+    shortExitRequest.reduceOnly = true;
+    const auto shortExitResult = shortAdapter.execute(shortExitRequest);
+    if (shortExitResult.status != research::ResearchExecutionStatus::Filled ||
+        !closeTo(shortExitResult.fill.price, shortTrade.exitPrice) ||
+        !closeTo(shortExitResult.fill.feeAmount,
+                 shortTrade.quantity * shortTrade.exitPrice * 0.0005)) return 29;
+
+    const auto& shortParitySnapshot = shortAdapter.snapshot();
+    if (!closeTo(shortParitySnapshot.signedPositionQty, 0.0) ||
+        !closeTo(shortParitySnapshot.walletBalance, shortBacktest.finalEquity) ||
+        !closeTo(shortParitySnapshot.equity, shortBacktest.finalEquity) ||
+        !closeTo(shortParitySnapshot.realizedTradingPnL, shortTrade.grossPnl) ||
+        !closeTo(shortParitySnapshot.totalTradingFees, shortTrade.fees) ||
+        !closeTo(shortParitySnapshot.cumulativeFunding, shortTrade.funding) ||
+        !closeTo(shortTrade.netPnl,
+                 shortBacktest.finalEquity - shortBacktest.initialEquity)) {
+        std::cerr << "short adapter/backtest reconciliation mismatch: backtest="
+                  << shortBacktest.finalEquity
+                  << " ledger=" << shortParitySnapshot.equity << '\n';
+        return 30;
+    }
+
     std::cout << "research ledger reconciliation tests passed\n";
 
     // Short position: two funding settlements and a partial close.
