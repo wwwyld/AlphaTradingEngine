@@ -116,9 +116,10 @@ Not implemented yet:
 - Partial fills and multi-fill order lifecycle.
 - `ResearchReportProjector` and ledger-snapshot-based report generation.
 - Adapter integration into `RegimePortfolioBacktest`.
-- Per-event parity fixtures covering stop/target/gap exits and end-of-data liquidation.
+- Adapter/backtest parity fixtures for short trades, stop exits, target exits, gap-through-stop, and end-of-data liquidation.
+- Per-event snapshot comparison across every intermediate checkpoint; the current long fixture compares selected checkpoints and final totals.
 
-The adapter implementation passed 8/8 CTest cases on commit `c05bd72`. The exact latest documentation commit must also pass CI before this PR stage is considered verified.
+The adapter implementation passed 8/8 CTest cases on commit `c05bd72`. Commit `2b62ad2` adds and passes a deterministic long-trade reconciliation fixture that drives entry, funding, and exit through `ResearchExecutionAdapter` into `ResearchAccountLedger`, then compares final wallet/equity, realized PnL, fees, funding, and flat position against the legacy backtest result. The fixture also checks entry/exit fill prices and fees plus the post-entry wallet and funding checkpoint. The same test executable contains a separate short-ledger scenario covering two funding settlements and a partial close; that short scenario currently exercises the ledger directly, not adapter/backtest parity. CI run `52190078684` completed successfully for exact HEAD `2b62ad2079d1fe5cb25f93d7a14a0a908008f143` (Configure, Build, Test all passed).
 
 ## 9. Exit criteria
 
