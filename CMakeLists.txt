@@ -57,9 +57,33 @@ add_executable(account_tests
 target_include_directories(account_tests PRIVATE include)
 add_test(NAME account_tests COMMAND account_tests)
 
+add_executable(research_account_ledger_tests
+  tests/research_account_ledger_tests.cpp
+)
+target_include_directories(research_account_ledger_tests PRIVATE include)
+add_test(NAME research_account_ledger_tests COMMAND research_account_ledger_tests)
+
+add_executable(regime_portfolio_backtest_tests
+  tests/regime_portfolio_backtest_tests.cpp
+)
+target_include_directories(regime_portfolio_backtest_tests PRIVATE include)
+add_test(NAME regime_portfolio_backtest_tests COMMAND regime_portfolio_backtest_tests)
+
 add_executable(execution_tests tests/execution_tests.cpp)
 target_include_directories(execution_tests PRIVATE include)
 add_test(NAME execution_tests COMMAND execution_tests)
 
 # WebSocket parser tests are temporarily excluded from the MVP CI gate.
 # The REST-based PAPER runtime does not depend on this experimental path.
+
+add_executable(research_ledger_reconciliation_tests
+  tests/research_ledger_reconciliation_tests.cpp
+)
+target_include_directories(research_ledger_reconciliation_tests PRIVATE include)
+add_test(NAME research_ledger_reconciliation_tests COMMAND research_ledger_reconciliation_tests)
+
+add_executable(research_execution_adapter_tests
+  tests/research_execution_adapter_tests.cpp
+)
+target_include_directories(research_execution_adapter_tests PRIVATE include)
+add_test(NAME research_execution_adapter_tests COMMAND research_execution_adapter_tests)
