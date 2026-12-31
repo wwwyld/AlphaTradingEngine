@@ -208,6 +208,82 @@ int main() {
         return 30;
     }
 
+
+    // Barrier parity matrix: ordinary stop, target, and gap-through-stop.
+    // Each fixture compares the legacy OHLC exit decision with an adapter fill.
+    const auto verifyBarrierParity = [&](const char* id, double stop, double target,
+                                         double barOpen, double barHigh, double barLow,
+                                         bool expectStop, bool expectGap) -> bool {
+        auto scenarioBars = bars;
+        scenarioBars.candles[2].open = barOpen;
+        scenarioBars.candles[2].high = barHigh;
+        scenarioBars.candles[2].low = barLow;
+        scenarioBars.candles[2].close = barOpen;
+        std::vector<research::BacktestSignal> scenarioSignals(3);
+        scenarioSignals[0] = {research::TradeSide::Long, stop, target, true};
+        const auto scenario = runner.run(
+            scenarioBars, regimes, scenarioSignals, noSignals, noSignals, {});
+        if (!scenario.valid || scenario.trades != 1 ||
+            (expectStop && scenario.stopExits != 1) ||
+            (!expectStop && scenario.targetExits != 1)) return false;
+
+        const auto& t = scenario.ledger.front();
+        if (t.exitBar != 2) return false;
+        const double rawEntryPrice = scenarioBars.candles[1].open;
+        const double rawExitPrice = t.exitPrice / (1.0 - slip);
+        research::ResearchAccountLedger scenarioLedger(scenario.initialEquity);
+        research::ResearchExecutionAdapter scenarioAdapter(scenarioLedger);
+        if (!scenarioAdapter.valid()) return false;
+        if (scenarioAdapter.markToMarket(rawEntryPrice,
+                scenarioBars.candles[1].openTimeMs) !=
+            research::ResearchEventResult::Applied) return false;
+
+        research::ResearchExecutionRequest openRequest;
+        openRequest.requestId = std::string(id) + "-entry";
+        openRequest.symbol = scenarioBars.symbol;
+        openRequest.signedQuantity = t.quantity;
+        openRequest.expectedPrice = rawEntryPrice;
+        openRequest.stopPrice = stop;
+        openRequest.timestampMs = scenarioBars.candles[1].openTimeMs;
+        const auto opened = scenarioAdapter.execute(openRequest);
+        if (opened.status != research::ResearchExecutionStatus::Filled ||
+            !closeTo(opened.fill.price, t.entryPrice) ||
+            !closeTo(opened.snapshot.signedPositionQty, t.quantity)) return false;
+
+        const auto exitTime = scenarioBars.candles[2].closeTimeMs;
+        if (scenarioAdapter.markToMarket(rawExitPrice, exitTime) !=
+            research::ResearchEventResult::Applied) return false;
+        research::ResearchExecutionRequest closeRequest;
+        closeRequest.requestId = std::string(id) + "-exit";
+        closeRequest.symbol = scenarioBars.symbol;
+        closeRequest.signedQuantity = -t.quantity;
+        closeRequest.expectedPrice = rawExitPrice;
+        closeRequest.stopPrice = stop;
+        closeRequest.timestampMs = exitTime;
+        closeRequest.reduceOnly = true;
+        const auto closed = scenarioAdapter.execute(closeRequest);
+        if (closed.status != research::ResearchExecutionStatus::Filled ||
+            !closeTo(closed.fill.price, t.exitPrice) ||
+            !closeTo(closed.snapshot.signedPositionQty, 0.0) ||
+            !closeTo(closed.snapshot.walletBalance, scenario.finalEquity) ||
+            !closeTo(closed.snapshot.equity, scenario.finalEquity) ||
+            !closeTo(closed.snapshot.realizedTradingPnL, t.grossPnl) ||
+            !closeTo(closed.snapshot.totalTradingFees, t.fees) ||
+            !closeTo(t.netPnl, scenario.finalEquity - scenario.initialEquity))
+            return false;
+
+        if (expectGap && !closeTo(t.exitPrice, barOpen * (1.0 - slip)))
+            return false;
+        return true;
+    };
+
+    if (!verifyBarrierParity("stop-parity", 59900.0, 62000.0,
+                             60000.0, 60100.0, 59800.0, true, false)) return 31;
+    if (!verifyBarrierParity("target-parity", 59000.0, 60550.0,
+                             60000.0, 60600.0, 59950.0, false, false)) return 32;
+    if (!verifyBarrierParity("gap-stop-parity", 59900.0, 62000.0,
+                             59800.0, 60000.0, 59700.0, true, true)) return 33;
+
     std::cout << "research ledger reconciliation tests passed\n";
 
     // Short position: two funding settlements and a partial close.
